@@ -1,16 +1,16 @@
 // src/App.tsx
 
-import { startTransition, useEffect, useMemo, useState } from "react";
-import Fretboard from "./components/Fretboard";
-import { SettingsDialog } from "./components/SettingsDialog";
-import { HeaderBar } from "./components/HeaderBar";
-import { BackingTrackDialog } from "./components/BackingTrackDialog";
-import { SplashScreen } from "./components/SplashScreen";
+import { startTransition, useEffect, useMemo, useState } from 'react'
+import Fretboard from './components/Fretboard'
+import { SettingsDialog } from './components/SettingsDialog'
+import { HeaderBar } from './components/HeaderBar'
+import { BackingTrackDialog } from './components/BackingTrackDialog'
+import { SplashScreen } from './components/SplashScreen'
 
-import { getScaleNotes } from "./utils/music";
-import type { ScaleKey } from "./utils/scales";
-import { getScaleLabel, isPentatonicScaleKey } from "./utils/scales";
-import type { KeyName } from "./utils/keys";
+import { getScaleNotes } from './utils/music'
+import type { ScaleKey } from './utils/scales'
+import { getScaleLabel, isPentatonicScaleKey } from './utils/scales'
+import type { KeyName } from './utils/keys'
 
 import {
   btnClass,
@@ -18,14 +18,14 @@ import {
   chipClass,
   clampMod,
   panelClass,
-} from "./utils/ui";
+} from './utils/ui'
 
-import type { BackingTrack } from "./utils/backingTracks";
+import type { BackingTrack } from './utils/backingTracks'
 import {
   getBackingTracks,
   hasBackingTracksCached,
   validateBackingTracks,
-} from "./utils/backingTracks";
+} from './utils/backingTracks'
 
 function applyValidationToTracks(
   tracks: BackingTrack[],
@@ -34,153 +34,153 @@ function applyValidationToTracks(
   // Keep placeholders so “Alternates coming soon” stays visible.
   // Keep any playable track that validates true.
   return tracks.filter((t) => {
-    if (!t.url || t.kind === "placeholder") return true;
-    return playableByUrl[t.url] === true;
-  });
+    if (!t.url || t.kind === 'placeholder') return true
+    return playableByUrl[t.url] === true
+  })
 }
 
 export default function App() {
-  const [showSplash, setShowSplash] = useState<boolean>(true);
+  const [showSplash, setShowSplash] = useState<boolean>(true)
 
-  const [isLandscape, setIsLandscape] = useState<boolean>(true);
+  const [isLandscape, setIsLandscape] = useState<boolean>(true)
 
   useEffect(() => {
-    const mq = window.matchMedia("(orientation: landscape)");
-    const onChange = () => setIsLandscape(mq.matches);
+    const mq = window.matchMedia('(orientation: landscape)')
+    const onChange = () => setIsLandscape(mq.matches)
 
-    setIsLandscape(mq.matches);
+    setIsLandscape(mq.matches)
 
-    if (typeof mq.addEventListener === "function") {
-      mq.addEventListener("change", onChange);
-      return () => mq.removeEventListener("change", onChange);
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', onChange)
+      return () => mq.removeEventListener('change', onChange)
     } else {
-      mq.addListener(onChange);
-      return () => mq.removeListener(onChange);
+      mq.addListener(onChange)
+      return () => mq.removeListener(onChange)
     }
-  }, []);
+  }, [])
 
   useEffect(() => {
-    if (!isLandscape) return;
+    if (!isLandscape) return
 
     const anyScreen = screen as unknown as {
-      orientation?: { lock?: (v: "landscape") => Promise<void> };
-    };
+      orientation?: { lock?: (v: 'landscape') => Promise<void> }
+    }
 
-    anyScreen.orientation?.lock?.("landscape").catch(() => {});
-  }, [isLandscape]);
+    anyScreen.orientation?.lock?.('landscape').catch(() => {})
+  }, [isLandscape])
 
   // Defaults
-  const defaultLabelType = useMemo(() => "note" as const, []);
-  const defaultFrets = useMemo(() => 20, []);
+  const defaultLabelType = useMemo(() => 'note' as const, [])
+  const defaultFrets = useMemo(() => 20, [])
 
   // Fretboard state
-  const [root, setRoot] = useState<KeyName>("G");
-  const [scale, setScale] = useState<ScaleKey>("major");
-  const [labelType, setLabelType] = useState<"note" | "interval">(
+  const [root, setRoot] = useState<KeyName>('G')
+  const [scale, setScale] = useState<ScaleKey>('major')
+  const [labelType, setLabelType] = useState<'note' | 'interval'>(
     defaultLabelType,
-  );
-  const [theme] = useState<"dark" | "light">("dark");
-  const [fretsCount, setFretsCount] = useState<number>(defaultFrets);
+  )
+  const [theme] = useState<'dark' | 'light'>('dark')
+  const [fretsCount, setFretsCount] = useState<number>(defaultFrets)
 
   // Pattern state
-  const [patternEnabled, setPatternEnabled] = useState<boolean>(true);
-  const [patternOffset, setPatternOffset] = useState<number>(0);
+  const [patternEnabled, setPatternEnabled] = useState<boolean>(true)
+  const [patternOffset, setPatternOffset] = useState<number>(0)
 
   // Settings + Focus
-  const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
-  const [focusMode, setFocusMode] = useState<boolean>(false);
+  const [settingsOpen, setSettingsOpen] = useState<boolean>(false)
+  const [focusMode, setFocusMode] = useState<boolean>(false)
 
   // Backing tracks dialog
-  const [btOpen, setBtOpen] = useState<boolean>(false);
+  const [btOpen, setBtOpen] = useState<boolean>(false)
 
   // Base tracks (unvalidated)
   const btTracks = useMemo(() => {
-    return getBackingTracks(root, scale);
-  }, [root, scale]);
+    return getBackingTracks(root, scale)
+  }, [root, scale])
 
   // Validated tracks state (what the dialog renders)
   const [btTracksValidated, setBtTracksValidated] = useState<BackingTrack[]>(
     () => btTracks,
-  );
+  )
 
   useEffect(() => {
-    if (!settingsOpen) return;
+    if (!settingsOpen) return
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSettingsOpen(false);
-    };
+      if (e.key === 'Escape') setSettingsOpen(false)
+    }
 
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [settingsOpen]);
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [settingsOpen])
 
-  const dark = theme === "dark";
+  const dark = theme === 'dark'
 
-  const isPentatonic = isPentatonicScaleKey(scale);
-  const boxCount = isPentatonic ? 5 : getScaleNotes(root, scale).length;
-  const actualOffset = clampMod(patternOffset, boxCount);
-  const positionLabel = `Pos ${actualOffset + 1}`;
+  const isPentatonic = isPentatonicScaleKey(scale)
+  const boxCount = isPentatonic ? 5 : getScaleNotes(root, scale).length
+  const actualOffset = clampMod(patternOffset, boxCount)
+  const positionLabel = `Pos ${actualOffset + 1}`
 
-  const modeLabel = `${root} ${getScaleLabel(scale)}`;
+  const modeLabel = `${root} ${getScaleLabel(scale)}`
 
-  const canShift = patternEnabled;
+  const canShift = patternEnabled
 
-  const clsPanel = panelClass(dark);
-  const clsChip = chipClass(dark);
-  const clsBtn = btnClass(dark);
-  const clsBtnPrimary = btnPrimaryClass();
+  const clsPanel = panelClass(dark)
+  const clsChip = chipClass(dark)
+  const clsBtn = btnClass(dark)
+  const clsBtnPrimary = btnPrimaryClass()
 
   // For header enable/disable styling: use first playable url if present
   const btUrl = useMemo(() => {
-    const firstPlayable = btTracksValidated.find((t) => !!t.url);
-    return firstPlayable?.url ?? null;
-  }, [btTracksValidated]);
+    const firstPlayable = btTracksValidated.find((t) => !!t.url)
+    return firstPlayable?.url ?? null
+  }, [btTracksValidated])
 
   // Keep validated list in sync when root/scale changes (optimistic, unvalidated)
   useEffect(() => {
     startTransition(() => {
-      setBtTracksValidated(btTracks);
-    });
-  }, [btTracks]);
+      setBtTracksValidated(btTracks)
+    })
+  }, [btTracks])
 
   // Validate when dialog opens (or when root/scale changes while open)
   useEffect(() => {
-    if (!btOpen) return;
+    if (!btOpen) return
 
-    let alive = true;
+    let alive = true
 
-    (async () => {
-      const playableByUrl = await validateBackingTracks(btTracks);
-      if (!alive) return;
+    ;(async () => {
+      const playableByUrl = await validateBackingTracks(btTracks)
+      if (!alive) return
 
-      const filtered = applyValidationToTracks(btTracks, playableByUrl);
+      const filtered = applyValidationToTracks(btTracks, playableByUrl)
 
       startTransition(() => {
-        setBtTracksValidated(filtered);
-      });
-    })();
+        setBtTracksValidated(filtered)
+      })
+    })()
 
     return () => {
-      alive = false;
-    };
-  }, [btOpen, btTracks]);
+      alive = false
+    }
+  }, [btOpen, btTracks])
 
   // Key dropdown “♪” indicator:
   // Use cache-only sync check; optimistic if unknown.
   const hasBtForKey = useMemo(() => {
-    return (k: KeyName) => hasBackingTracksCached(k, scale);
-  }, [scale]);
+    return (k: KeyName) => hasBackingTracksCached(k, scale)
+  }, [scale])
 
   function onOpenBackingTrack() {
-    setBtOpen(true);
+    setBtOpen(true)
   }
 
   function onOpenTrackUrl(url: string) {
-    window.open(url, "_blank", "noopener,noreferrer");
+    window.open(url, '_blank', 'noopener,noreferrer')
   }
 
   if (showSplash) {
-    return <SplashScreen onDoneAction={() => setShowSplash(false)} />;
+    return <SplashScreen onDoneAction={() => setShowSplash(false)} />
   }
 
   return (
@@ -204,12 +204,12 @@ export default function App() {
           root={root}
           scale={scale}
           onRootChange={(newRoot) => {
-            setRoot(newRoot);
-            setPatternOffset(0);
+            setRoot(newRoot)
+            setPatternOffset(0)
           }}
           onScaleChange={(newScale) => {
-            setScale(newScale);
-            setPatternOffset(0);
+            setScale(newScale)
+            setPatternOffset(0)
           }}
           modeLabel={modeLabel}
           patternEnabled={patternEnabled}
@@ -253,10 +253,10 @@ export default function App() {
         fretsCount={fretsCount}
         onFretsCountChange={setFretsCount}
         onResetDefaults={() => {
-          setPatternEnabled(true);
-          setLabelType(defaultLabelType);
-          setFretsCount(defaultFrets);
-          setPatternOffset(0);
+          setPatternEnabled(true)
+          setLabelType(defaultLabelType)
+          setFretsCount(defaultFrets)
+          setPatternOffset(0)
         }}
         onClose={() => setSettingsOpen(false)}
         clsBtn={clsBtn}
@@ -272,5 +272,5 @@ export default function App() {
         clsBtn={clsBtn}
       />
     </div>
-  );
+  )
 }

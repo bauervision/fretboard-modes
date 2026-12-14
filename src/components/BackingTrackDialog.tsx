@@ -1,15 +1,15 @@
 // src/components/BackingTrackDialog.tsx
 
-import type { BackingTrack } from "../utils/backingTracks";
+import type { BackingTrack } from '../utils/backingTracks'
 
 export type BackingTrackDialogProps = {
-  open: boolean;
-  title: string;
-  tracks: BackingTrack[];
-  onClose: () => void;
-  onOpenTrack: (url: string) => void;
-  clsBtn: string;
-};
+  open: boolean
+  title: string
+  tracks: BackingTrack[]
+  onClose: () => void
+  onOpenTrack: (url: string) => void
+  clsBtn: string
+}
 
 export function BackingTrackDialog({
   open,
@@ -19,7 +19,7 @@ export function BackingTrackDialog({
   onOpenTrack,
   clsBtn,
 }: BackingTrackDialogProps) {
-  if (!open) return null;
+  if (!open) return null
 
   return (
     <div
@@ -37,8 +37,8 @@ export function BackingTrackDialog({
       <div
         className="absolute left-1/2 top-1/2 w-[min(640px,94vw)] -translate-x-1/2 -translate-y-1/2 rounded-xl border shadow-xl backdrop-blur overflow-hidden"
         style={{
-          borderColor: "var(--border)",
-          backgroundColor: "rgba(27,42,65,0.55)", // brand-secondary
+          borderColor: 'var(--border)',
+          backgroundColor: 'rgba(27,42,65,0.55)', // brand-secondary
         }}
       >
         <div className="flex">
@@ -46,8 +46,8 @@ export function BackingTrackDialog({
           <div
             className="w-[96px] shrink-0 flex items-center justify-center border-r"
             style={{
-              borderRightColor: "rgba(159,183,193,0.18)",
-              backgroundColor: "rgba(15,76,92,0.22)", // brand-primary tint
+              borderRightColor: 'rgba(159,183,193,0.18)',
+              backgroundColor: 'rgba(15,76,92,0.22)', // brand-primary tint
             }}
           >
             <div
@@ -55,9 +55,9 @@ export function BackingTrackDialog({
               style={{
                 width: 72,
                 height: 72,
-                borderColor: "rgba(159,183,193,0.22)",
-                backgroundColor: "rgba(255,255,255,0.06)",
-                boxShadow: "0 10px 28px rgba(0,0,0,0.28)",
+                borderColor: 'rgba(159,183,193,0.22)',
+                backgroundColor: 'rgba(255,255,255,0.06)',
+                boxShadow: '0 10px 28px rgba(0,0,0,0.28)',
               }}
             >
               <img
@@ -90,16 +90,16 @@ export function BackingTrackDialog({
                 <div
                   className="rounded-lg border p-3"
                   style={{
-                    borderColor: "rgba(159,183,193,0.20)",
-                    backgroundColor: "rgba(255,255,255,0.05)",
-                    color: "rgba(244,247,248,0.80)",
+                    borderColor: 'rgba(159,183,193,0.20)',
+                    backgroundColor: 'rgba(255,255,255,0.05)',
+                    color: 'rgba(244,247,248,0.80)',
                   }}
                 >
                   BT unavailable at the moment.
                 </div>
               ) : (
                 tracks.map((t) => {
-                  const playable = !!t.url;
+                  const playable = !!t.url
 
                   if (!playable) {
                     return (
@@ -107,18 +107,18 @@ export function BackingTrackDialog({
                         key={t.id}
                         className="w-full rounded-lg border px-3 py-2 opacity-70"
                         style={{
-                          borderColor: "rgba(159,183,193,0.20)",
-                          backgroundColor: "rgba(255,255,255,0.05)",
+                          borderColor: 'rgba(159,183,193,0.20)',
+                          backgroundColor: 'rgba(255,255,255,0.05)',
                         }}
                       >
                         <div className="font-semibold text-white/80">
                           {t.title}
                         </div>
                         <div className="mt-0.5 text-xs text-white/50">
-                          {t.style ?? "Info"}
+                          {t.style ?? 'Info'}
                         </div>
                       </div>
-                    );
+                    )
                   }
 
                   return (
@@ -127,29 +127,31 @@ export function BackingTrackDialog({
                       onClick={() => onOpenTrack(t.url)}
                       className="w-full text-left rounded-lg border px-3 py-2"
                       style={{
-                        borderColor: "rgba(159,183,193,0.20)",
-                        backgroundColor: "rgba(255,255,255,0.05)",
+                        borderColor: 'rgba(159,183,193,0.20)',
+                        backgroundColor: 'rgba(255,255,255,0.05)',
                       }}
                       onMouseEnter={(e) => {
                         e.currentTarget.style.backgroundColor =
-                          "rgba(255,255,255,0.08)";
+                          'rgba(255,255,255,0.08)'
                       }}
                       onMouseLeave={(e) => {
                         e.currentTarget.style.backgroundColor =
-                          "rgba(255,255,255,0.05)";
+                          'rgba(255,255,255,0.05)'
                       }}
                     >
                       <div className="font-semibold text-white/90">
                         {t.title}
                       </div>
                       <div className="mt-0.5 text-xs text-white/60">
-                        {t.style ? <span className="mr-2">{t.style}</span> : null}
-                        {typeof t.bpm === "number" ? (
+                        {t.style ? (
+                          <span className="mr-2">{t.style}</span>
+                        ) : null}
+                        {typeof t.bpm === 'number' ? (
                           <span>{t.bpm} BPM</span>
                         ) : null}
                       </div>
                     </button>
-                  );
+                  )
                 })
               )}
             </div>
@@ -157,5 +159,5 @@ export function BackingTrackDialog({
         </div>
       </div>
     </div>
-  );
+  )
 }

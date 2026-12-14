@@ -1,27 +1,27 @@
 // src/components/SettingsDialog.tsx
 
-import { miniInputClass } from "../utils/ui";
+import { miniInputClass } from '../utils/ui'
 
 export type SettingsDialogProps = {
-  open: boolean;
+  open: boolean
 
-  isPentatonic: boolean;
+  isPentatonic: boolean
 
-  patternEnabled: boolean;
-  onPatternEnabledChange: (v: boolean) => void;
+  patternEnabled: boolean
+  onPatternEnabledChange: (v: boolean) => void
 
-  labelType: "note" | "interval";
-  onLabelTypeChange: (v: "note" | "interval") => void;
+  labelType: 'note' | 'interval'
+  onLabelTypeChange: (v: 'note' | 'interval') => void
 
-  fretsCount: number;
-  onFretsCountChange: (v: number) => void;
+  fretsCount: number
+  onFretsCountChange: (v: number) => void
 
-  onResetDefaults: () => void;
-  onClose: () => void;
+  onResetDefaults: () => void
+  onClose: () => void
 
-  clsBtn: string;
-  clsChip: string;
-};
+  clsBtn: string
+  clsChip: string
+}
 
 export function SettingsDialog({
   open,
@@ -37,7 +37,7 @@ export function SettingsDialog({
   clsBtn,
   clsChip,
 }: SettingsDialogProps) {
-  if (!open) return null;
+  if (!open) return null
 
   return (
     <div
@@ -55,8 +55,8 @@ export function SettingsDialog({
       <div
         className="absolute left-1/2 top-1/2 w-[min(560px,92vw)] -translate-x-1/2 -translate-y-1/2 rounded-xl border shadow-xl backdrop-blur overflow-hidden"
         style={{
-          borderColor: "var(--border)",
-          backgroundColor: "rgba(27,42,65,0.55)", // brand-secondary
+          borderColor: 'var(--border)',
+          backgroundColor: 'rgba(27,42,65,0.55)', // brand-secondary
         }}
       >
         <div className="flex">
@@ -64,8 +64,8 @@ export function SettingsDialog({
           <div
             className="w-[96px] shrink-0 flex items-center justify-center border-r"
             style={{
-              borderRightColor: "rgba(159,183,193,0.18)",
-              backgroundColor: "rgba(15,76,92,0.22)", // brand-primary tint
+              borderRightColor: 'rgba(159,183,193,0.18)',
+              backgroundColor: 'rgba(15,76,92,0.22)', // brand-primary tint
             }}
           >
             <div
@@ -73,9 +73,9 @@ export function SettingsDialog({
               style={{
                 width: 72,
                 height: 72,
-                borderColor: "rgba(159,183,193,0.22)",
-                backgroundColor: "rgba(255,255,255,0.06)",
-                boxShadow: "0 10px 28px rgba(0,0,0,0.28)",
+                borderColor: 'rgba(159,183,193,0.22)',
+                backgroundColor: 'rgba(255,255,255,0.06)',
+                boxShadow: '0 10px 28px rgba(0,0,0,0.28)',
               }}
             >
               <img
@@ -108,7 +108,7 @@ export function SettingsDialog({
                     onChange={(e) => onPatternEnabledChange(e.target.checked)}
                   />
                   <span className="text-white/90">
-                    {isPentatonic ? "2NPS mode" : "3NPS mode"}
+                    {isPentatonic ? '2NPS mode' : '3NPS mode'}
                   </span>
                 </label>
               </div>
@@ -119,8 +119,8 @@ export function SettingsDialog({
                   <input
                     type="radio"
                     name="labelTypeDialog"
-                    checked={labelType === "note"}
-                    onChange={() => onLabelTypeChange("note")}
+                    checked={labelType === 'note'}
+                    onChange={() => onLabelTypeChange('note')}
                   />
                   Notes
                 </label>
@@ -128,8 +128,8 @@ export function SettingsDialog({
                   <input
                     type="radio"
                     name="labelTypeDialog"
-                    checked={labelType === "interval"}
-                    onChange={() => onLabelTypeChange("interval")}
+                    checked={labelType === 'interval'}
+                    onChange={() => onLabelTypeChange('interval')}
                   />
                   Intervals
                 </label>
@@ -162,5 +162,5 @@ export function SettingsDialog({
         </div>
       </div>
     </div>
-  );
+  )
 }

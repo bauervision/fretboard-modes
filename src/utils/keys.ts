@@ -1,18 +1,18 @@
 // src/utils/keys.ts
 
 export const KEYS = [
-  "C",
-  "C#",
-  "D",
-  "D#",
-  "E",
-  "F",
-  "F#",
-  "G",
-  "G#",
-  "A",
-  "A#",
-  "B",
-] as const;
+  'C',
+  'C#',
+  'D',
+  'D#',
+  'E',
+  'F',
+  'F#',
+  'G',
+  'G#',
+  'A',
+  'A#',
+  'B',
+] as const
 
-export type KeyName = (typeof KEYS)[number];
+export type KeyName = (typeof KEYS)[number]

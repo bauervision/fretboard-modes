@@ -1,35 +1,35 @@
 // src/components/ScaleControls.tsx
-import React, { useMemo } from "react";
-import { listScaleDefs, type ScaleKey } from "../utils/scales";
-import { KEYS, type KeyName } from "../utils/keys";
+import React, { useMemo } from 'react'
+import { listScaleDefs, type ScaleKey } from '../utils/scales'
+import { KEYS, type KeyName } from '../utils/keys'
 
 const SCALE_KEYS_IN_UI: readonly ScaleKey[] = [
-  "major",
-  "dorian",
-  "phrygian",
-  "lydian",
-  "mixolydian",
-  "aeolian",
-  "locrian",
-  "minor",
-  "pentatonic",
-  "minor_pentatonic",
-  "harmonic_minor",
-  "melodic_minor",
-  "blues",
-  "whole_tone",
-  "diminished",
-] as const;
+  'major',
+  'dorian',
+  'phrygian',
+  'lydian',
+  'mixolydian',
+  'aeolian',
+  'locrian',
+  'minor',
+  'pentatonic',
+  'minor_pentatonic',
+  'harmonic_minor',
+  'melodic_minor',
+  'blues',
+  'whole_tone',
+  'diminished',
+] as const
 
 type ScaleControlsProps = {
-  root: KeyName;
-  scale: ScaleKey;
-  onRootChange: (newKey: KeyName) => void;
-  onScaleChange: (newScale: ScaleKey) => void;
-  compact?: boolean;
+  root: KeyName
+  scale: ScaleKey
+  onRootChange: (newKey: KeyName) => void
+  onScaleChange: (newScale: ScaleKey) => void
+  compact?: boolean
 
-  hasBtForKey?: (k: KeyName) => boolean;
-};
+  hasBtForKey?: (k: KeyName) => boolean
+}
 
 export const ScaleControls: React.FC<ScaleControlsProps> = ({
   root,
@@ -39,10 +39,10 @@ export const ScaleControls: React.FC<ScaleControlsProps> = ({
   compact = false,
   hasBtForKey,
 }) => {
-  const scaleDefs = useMemo(() => listScaleDefs(SCALE_KEYS_IN_UI), []);
+  const scaleDefs = useMemo(() => listScaleDefs(SCALE_KEYS_IN_UI), [])
 
   return (
-    <div className={`flex flex-wrap gap-4 ${compact ? "mb-0" : "mb-6"}`}>
+    <div className={`flex flex-wrap gap-4 ${compact ? 'mb-0' : 'mb-6'}`}>
       <label className="flex flex-col">
         <span className="mb-1">Key</span>
         <select
@@ -51,13 +51,13 @@ export const ScaleControls: React.FC<ScaleControlsProps> = ({
           className="bg-gray-800 text-white border border-gray-600 rounded px-2 py-1"
         >
           {KEYS.map((k) => {
-            const hasBt = hasBtForKey ? hasBtForKey(k) : false;
+            const hasBt = hasBtForKey ? hasBtForKey(k) : false
             return (
               <option key={k} value={k}>
                 {k}
-                {hasBt ? "  ♪" : ""}
+                {hasBt ? '  ♪' : ''}
               </option>
-            );
+            )
           })}
         </select>
       </label>
@@ -77,5 +77,5 @@ export const ScaleControls: React.FC<ScaleControlsProps> = ({
         </select>
       </label>
     </div>
-  );
-};
+  )
+}

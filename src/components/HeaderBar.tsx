@@ -1,44 +1,44 @@
 // src/components/HeaderBar.tsx
 
-import { ScaleControls } from "./ScaleControls";
-import type { KeyName } from "../utils/keys";
-import type { ScaleKey } from "../utils/scales";
+import { ScaleControls } from './ScaleControls'
+import type { KeyName } from '../utils/keys'
+import type { ScaleKey } from '../utils/scales'
 
 export type HeaderBarProps = {
-  focusMode: boolean;
+  focusMode: boolean
 
-  root: KeyName;
-  scale: ScaleKey;
-  onRootChange: (k: KeyName) => void;
-  onScaleChange: (s: ScaleKey) => void;
+  root: KeyName
+  scale: ScaleKey
+  onRootChange: (k: KeyName) => void
+  onScaleChange: (s: ScaleKey) => void
 
-  modeLabel: string;
+  modeLabel: string
 
-  patternEnabled: boolean;
-  positionLabel: string;
+  patternEnabled: boolean
+  positionLabel: string
 
-  canShift: boolean;
-  onLower: () => void;
-  onRaise: () => void;
+  canShift: boolean
+  onLower: () => void
+  onRaise: () => void
 
-  onOpenSettings: () => void;
+  onOpenSettings: () => void
 
-  onEnterFocus: () => void;
-  onExitFocus: () => void;
+  onEnterFocus: () => void
+  onExitFocus: () => void
 
-  btUrl: string | null;
-  onOpenBackingTrack: () => void;
+  btUrl: string | null
+  onOpenBackingTrack: () => void
 
-  hasBtForKey?: (k: KeyName) => boolean;
+  hasBtForKey?: (k: KeyName) => boolean
 
-  clsPanel: string;
-  clsChip: string;
-  clsBtn: string;
-  clsBtnPrimary: string;
-};
+  clsPanel: string
+  clsChip: string
+  clsBtn: string
+  clsBtnPrimary: string
+}
 
 function iconBtnClass(base: string) {
-  return `${base} px-2`;
+  return `${base} px-2`
 }
 
 export function HeaderBar({
@@ -64,19 +64,19 @@ export function HeaderBar({
   clsBtn,
   clsBtnPrimary,
 }: HeaderBarProps) {
-  const btDisabled = !btUrl;
+  const btDisabled = !btUrl
   const btTitle = btDisabled
-    ? "BT unavailable at the moment"
-    : "Open backing track";
-  const posText = patternEnabled ? positionLabel : "Off";
-  const clsIconBtn = iconBtnClass(clsBtn);
+    ? 'BT unavailable at the moment'
+    : 'Open backing track'
+  const posText = patternEnabled ? positionLabel : 'Off'
+  const clsIconBtn = iconBtnClass(clsBtn)
 
   const brandedShell = [
     clsPanel,
-    "backdrop-blur",
-    "bg-[color:var(--brand-secondary)]/35",
-    "border-[color:var(--border)]",
-  ].join(" ");
+    'backdrop-blur',
+    'bg-[color:var(--brand-secondary)]/35',
+    'border-[color:var(--border)]',
+  ].join(' ')
 
   if (!focusMode) {
     return (
@@ -148,7 +148,7 @@ export function HeaderBar({
           </div>
         </div>
       </div>
-    );
+    )
   }
 
   // Focus mode
@@ -160,8 +160,8 @@ export function HeaderBar({
           <div
             className="inline-flex items-center rounded-lg border px-3 py-1"
             style={{
-              borderColor: "rgba(159,183,193,0.28)",
-              backgroundColor: "rgba(27,42,65,0.25)",
+              borderColor: 'rgba(159,183,193,0.28)',
+              backgroundColor: 'rgba(27,42,65,0.25)',
             }}
           >
             <span className="text-base font-semibold tracking-wide text-[color:var(--brand-surface)]/90">
@@ -215,5 +215,5 @@ export function HeaderBar({
         </div>
       </div>
     </div>
-  );
+  )
 }
