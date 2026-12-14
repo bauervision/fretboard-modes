@@ -11,7 +11,6 @@ const SCALE_KEYS_IN_UI: readonly ScaleKey[] = [
   'mixolydian',
   'aeolian',
   'locrian',
-  'minor',
   'pentatonic',
   'minor_pentatonic',
   'harmonic_minor',
@@ -42,13 +41,15 @@ export const ScaleControls: React.FC<ScaleControlsProps> = ({
   const scaleDefs = useMemo(() => listScaleDefs(SCALE_KEYS_IN_UI), [])
 
   return (
-    <div className={`flex flex-wrap gap-4 ${compact ? 'mb-0' : 'mb-6'}`}>
+    <div className={`flex flex-wrap gap-3 ${compact ? 'mb-0' : 'mb-6'}`}>
       <label className="flex flex-col">
-        <span className="mb-1">Key</span>
+        <span className="mb-1 text-xs font-medium uppercase tracking-wider text-white/65">
+          Key
+        </span>
         <select
           value={root}
           onChange={(e) => onRootChange(e.target.value as KeyName)}
-          className="bg-gray-800 text-white border border-gray-600 rounded px-2 py-1"
+          className="bg-[color:var(--bg-fretboard)]/85 text-white border border-white/15 hover:border-white/25 focus:outline-none focus:ring-2 focus:ring-[color:var(--accent-root)]/60 rounded-lg px-2.5 py-1.5 text-sm cursor-pointer"
         >
           {KEYS.map((k) => {
             const hasBt = hasBtForKey ? hasBtForKey(k) : false
@@ -63,11 +64,13 @@ export const ScaleControls: React.FC<ScaleControlsProps> = ({
       </label>
 
       <label className="flex flex-col">
-        <span className="mb-1">Scale</span>
+        <span className="mb-1 text-xs font-medium uppercase tracking-wider text-white/65">
+          Scale
+        </span>
         <select
           value={scale}
           onChange={(e) => onScaleChange(e.target.value as ScaleKey)}
-          className="bg-gray-800 text-white border border-gray-600 rounded px-2 py-1"
+          className="bg-[color:var(--bg-fretboard)]/85 text-white border border-white/15 hover:border-white/25 focus:outline-none focus:ring-2 focus:ring-[color:var(--accent-root)]/60 rounded-lg px-2.5 py-1.5 text-sm cursor-pointer"
         >
           {scaleDefs.map((def) => (
             <option key={def.key} value={def.key}>

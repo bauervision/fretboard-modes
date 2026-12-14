@@ -12,19 +12,31 @@ export function SplashScreen({
   onDoneAction,
   durationMs = 1600,
 }: SplashScreenProps) {
-  React.useEffect(() => {
-    const t = window.setTimeout(() => {
-      startTransition(() => onDoneAction())
-    }, durationMs + 60)
+  const dismissedRef = React.useRef(false)
 
-    return () => window.clearTimeout(t)
-  }, [durationMs, onDoneAction])
+  const finish = React.useCallback(() => {
+    if (dismissedRef.current) return
+    dismissedRef.current = true
+    startTransition(() => onDoneAction())
+  }, [onDoneAction])
+
+  React.useEffect(() => {
+    const t = window.setTimeout(finish, durationMs + 60)
+    const onKeyDown = () => finish()
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.clearTimeout(t)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [durationMs, finish])
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center"
+      className="fixed inset-0 z-50 grid place-items-center cursor-pointer select-none"
       style={{ backgroundColor: 'var(--bg-fretboard)' }}
-      aria-label="Splash"
+      aria-label="Fretboard Modes splash screen"
+      onClick={finish}
     >
       <div className="flex flex-col items-center gap-4">
         <img
@@ -33,6 +45,9 @@ export function SplashScreen({
           className="fm-splash-logo w-[min(520px,30vw)] h-auto select-none"
           draggable={false}
         />
+        <span className="text-xs tracking-wide text-white/35">
+          Click or press any key to skip
+        </span>
       </div>
     </div>
   )

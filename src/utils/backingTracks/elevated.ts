@@ -5,18 +5,26 @@ import type { ScaleKey } from '../scales'
 import type { BackingTrack } from './types'
 
 function normalizeQueryKey(k: KeyName): string {
-  // keep your UI names, but make searches more likely to hit results
-  // YouTube search tends to like "C#"
   return k
 }
 
 function prettyModeLabel(scaleKey: ScaleKey): string {
-  // keep it readable in the dialog
   switch (scaleKey) {
     case 'major':
       return 'Major (Ionian)'
+    case 'minor':
     case 'aeolian':
       return 'Aeolian'
+    case 'pentatonic':
+      return 'Major Pentatonic'
+    case 'minor_pentatonic':
+      return 'Minor Pentatonic'
+    case 'harmonic_minor':
+      return 'Harmonic Minor'
+    case 'melodic_minor':
+      return 'Melodic Minor'
+    case 'whole_tone':
+      return 'Whole Tone'
     default:
       return scaleKey
         .replace(/_/g, ' ')
@@ -43,6 +51,6 @@ export function elevatedSearchTrack(
     title: `Elevated Jam Tracks — ${key} ${mode} (search)`,
     url: elevatedSearchUrl(key, scaleKey),
     kind: 'elevated_search',
-    style: 'Elevated',
+    style: 'Elevated Search',
   }
 }
