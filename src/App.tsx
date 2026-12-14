@@ -7,10 +7,10 @@ import { HeaderBar } from './components/HeaderBar'
 import { BackingTrackDialog } from './components/BackingTrackDialog'
 import { SplashScreen } from './components/SplashScreen'
 
-import { getScaleNotes } from './utils/music'
 import type { ScaleKey } from './utils/scales'
-import { getScaleLabel, isPentatonicScaleKey } from './utils/scales'
+import { getScaleLabel } from './utils/scales'
 import type { KeyName } from './utils/keys'
+import { getPositionCount } from './utils/patterns'
 
 import {
   btnClass,
@@ -74,6 +74,9 @@ export default function App() {
   const [labelType, setLabelType] = useState<LabelType>(initialPrefs.labelType)
   const [theme] = useState<'dark' | 'light'>('dark')
   const [fretsCount, setFretsCount] = useState<number>(initialPrefs.fretsCount)
+  const [showCharacteristic, setShowCharacteristic] = useState<boolean>(
+    initialPrefs.showCharacteristic,
+  )
 
   // Pattern state
   const [patternEnabled, setPatternEnabled] = useState<boolean>(
@@ -91,8 +94,17 @@ export default function App() {
       fretsCount,
       patternEnabled,
       patternOffset,
+      showCharacteristic,
     })
-  }, [root, scale, labelType, fretsCount, patternEnabled, patternOffset])
+  }, [
+    root,
+    scale,
+    labelType,
+    fretsCount,
+    patternEnabled,
+    patternOffset,
+    showCharacteristic,
+  ])
 
   // Settings + Focus + Backing tracks dialogs
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false)
@@ -103,10 +115,9 @@ export default function App() {
 
   const dark = theme === 'dark'
 
-  const isPentatonic = isPentatonicScaleKey(scale)
-  const boxCount = isPentatonic ? 5 : getScaleNotes(root, scale).length
+  const boxCount = useMemo(() => getPositionCount(root, scale), [root, scale])
   const actualOffset = clampMod(patternOffset, boxCount)
-  const positionLabel = `Pos ${actualOffset + 1}`
+  const positionLabel = `Pos ${actualOffset + 1} / ${boxCount}`
 
   const modeLabel = `${root} ${getScaleLabel(scale)}`
 
@@ -199,6 +210,7 @@ export default function App() {
             theme={theme}
             patternEnabled={patternEnabled}
             patternOffset={patternOffset}
+            showCharacteristic={showCharacteristic}
             height="100%"
           />
         </div>
@@ -206,15 +218,18 @@ export default function App() {
 
       <SettingsDialog
         open={settingsOpen}
-        isPentatonic={isPentatonic}
+        scale={scale}
         patternEnabled={patternEnabled}
         onPatternEnabledChange={setPatternEnabled}
+        showCharacteristic={showCharacteristic}
+        onShowCharacteristicChange={setShowCharacteristic}
         labelType={labelType}
         onLabelTypeChange={setLabelType}
         fretsCount={fretsCount}
         onFretsCountChange={(v) => setFretsCount(clampFrets(v))}
         onResetDefaults={() => {
           setPatternEnabled(DEFAULT_PREFS.patternEnabled)
+          setShowCharacteristic(DEFAULT_PREFS.showCharacteristic)
           setLabelType(DEFAULT_PREFS.labelType)
           setFretsCount(DEFAULT_PREFS.fretsCount)
           setPatternOffset(DEFAULT_PREFS.patternOffset)

@@ -2,19 +2,28 @@
 
 import { useState } from 'react'
 import { Modal } from './Modal'
-import { clampFrets, MAX_FRETS, MIN_FRETS } from '../utils/storage'
+import { getPatternModeLabel, type ScaleKey } from '../utils/scales'
+import {
+  clampFrets,
+  MAX_FRETS,
+  MIN_FRETS,
+  type LabelType,
+} from '../utils/storage'
 import { miniInputClass } from '../utils/ui'
 
 export type SettingsDialogProps = {
   open: boolean
 
-  isPentatonic: boolean
+  scale: ScaleKey
 
   patternEnabled: boolean
   onPatternEnabledChange: (v: boolean) => void
 
-  labelType: 'note' | 'interval'
-  onLabelTypeChange: (v: 'note' | 'interval') => void
+  showCharacteristic: boolean
+  onShowCharacteristicChange: (v: boolean) => void
+
+  labelType: LabelType
+  onLabelTypeChange: (v: LabelType) => void
 
   fretsCount: number
   onFretsCountChange: (v: number) => void
@@ -30,9 +39,11 @@ const FRET_PRESETS = [12, 20, 24] as const
 
 export function SettingsDialog({
   open,
-  isPentatonic,
+  scale,
   patternEnabled,
   onPatternEnabledChange,
+  showCharacteristic,
+  onShowCharacteristicChange,
   labelType,
   onLabelTypeChange,
   fretsCount,
@@ -44,6 +55,7 @@ export function SettingsDialog({
 }: SettingsDialogProps) {
   const [fretsDraft, setFretsDraft] = useState<string | null>(null)
   const displayFrets = fretsDraft ?? String(fretsCount)
+  const patternModeLabel = getPatternModeLabel(scale)
 
   function handleFretsChange(raw: string) {
     setFretsDraft(raw)
@@ -102,15 +114,25 @@ export function SettingsDialog({
               onChange={(e) => onPatternEnabledChange(e.target.checked)}
               className="accent-[color:var(--accent-root)]"
             />
-            <span className="text-sm text-white/90">
-              {isPentatonic ? '2NPS Position Mode' : '3NPS Position Mode'}
-            </span>
+            <span className="text-sm text-white/90">{patternModeLabel}</span>
           </label>
         </div>
 
         <div className={`${clsChip} justify-between py-2 px-3`}>
-          <span className="text-sm text-white/70">Labels</span>
-          <div className="flex items-center gap-3 text-sm">
+          <label className="flex items-center gap-2 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={showCharacteristic}
+              onChange={(e) => onShowCharacteristicChange(e.target.checked)}
+              className="accent-[color:var(--accent-character)]"
+            />
+            <span className="text-sm text-white/90">Highlight Mode Tone</span>
+          </label>
+        </div>
+
+        <div className={`${clsChip} col-span-2 justify-between py-2 px-3`}>
+          <span className="text-sm text-white/70">Note Labels</span>
+          <div className="flex items-center gap-4 text-sm">
             <label className="flex items-center gap-1.5 cursor-pointer">
               <input
                 type="radio"
@@ -119,7 +141,7 @@ export function SettingsDialog({
                 onChange={() => onLabelTypeChange('note')}
                 className="accent-[color:var(--accent-root)]"
               />
-              Notes
+              Notes (e.g. G, Bb, C#)
             </label>
             <label className="flex items-center gap-1.5 cursor-pointer">
               <input
@@ -129,7 +151,7 @@ export function SettingsDialog({
                 onChange={() => onLabelTypeChange('interval')}
                 className="accent-[color:var(--accent-root)]"
               />
-              Intervals
+              Intervals (e.g. R, b3, #4)
             </label>
           </div>
         </div>
@@ -163,7 +185,7 @@ export function SettingsDialog({
                 key={preset}
                 type="button"
                 onClick={() => handlePresetClick(preset)}
-                className={`px-2 py-1 text-xs rounded-md border transition-colors ${
+                className={`px-2 py-1 text-xs rounded-md border transition-colors cursor-pointer ${
                   fretsCount === preset
                     ? 'border-[color:var(--accent-root)] bg-[color:var(--accent-root)]/20 text-white'
                     : 'border-white/10 bg-white/5 hover:bg-white/10 text-white/75'
@@ -177,7 +199,11 @@ export function SettingsDialog({
       </div>
 
       <div className="mt-4 flex justify-end">
-        <button type="button" className={clsBtn} onClick={handleReset}>
+        <button
+          type="button"
+          className={`${clsBtn} cursor-pointer`}
+          onClick={handleReset}
+        >
           Reset defaults
         </button>
       </div>

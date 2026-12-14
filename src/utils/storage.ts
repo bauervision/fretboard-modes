@@ -1,6 +1,6 @@
 // src/utils/storage.ts
 
-import { KEYS, type KeyName } from './keys'
+import { normalizeKeyName, type KeyName } from './keys'
 import { SCALES, type ScaleKey } from './scales'
 
 export const MIN_FRETS = 1
@@ -15,6 +15,7 @@ export type AppPrefs = {
   fretsCount: number
   patternEnabled: boolean
   patternOffset: number
+  showCharacteristic: boolean
 }
 
 export const DEFAULT_PREFS: Readonly<AppPrefs> = {
@@ -24,6 +25,7 @@ export const DEFAULT_PREFS: Readonly<AppPrefs> = {
   fretsCount: 20,
   patternEnabled: true,
   patternOffset: 0,
+  showCharacteristic: true,
 }
 
 const PREFS_KEY = 'fm_prefs_v1'
@@ -32,10 +34,6 @@ const SPLASH_SESSION_KEY = 'fm_splash_seen_v1'
 export function clampFrets(value: number): number {
   if (!Number.isFinite(value)) return DEFAULT_PREFS.fretsCount
   return Math.max(MIN_FRETS, Math.min(MAX_FRETS, Math.round(value)))
-}
-
-function isKeyName(v: unknown): v is KeyName {
-  return typeof v === 'string' && (KEYS as readonly string[]).includes(v)
 }
 
 function normalizeStoredScale(v: unknown): ScaleKey | null {
@@ -60,7 +58,7 @@ export function loadPrefs(): AppPrefs {
 
     const rec = parsed as Record<string, unknown>
 
-    const root = isKeyName(rec.root) ? rec.root : DEFAULT_PREFS.root
+    const root = normalizeKeyName(rec.root) ?? DEFAULT_PREFS.root
     const scale = normalizeStoredScale(rec.scale) ?? DEFAULT_PREFS.scale
     const labelType = isLabelType(rec.labelType)
       ? rec.labelType
@@ -78,6 +76,10 @@ export function loadPrefs(): AppPrefs {
       Number.isFinite(rec.patternOffset)
         ? Math.trunc(rec.patternOffset)
         : DEFAULT_PREFS.patternOffset
+    const showCharacteristic =
+      typeof rec.showCharacteristic === 'boolean'
+        ? rec.showCharacteristic
+        : DEFAULT_PREFS.showCharacteristic
 
     return {
       root,
@@ -86,6 +88,7 @@ export function loadPrefs(): AppPrefs {
       fretsCount,
       patternEnabled,
       patternOffset,
+      showCharacteristic,
     }
   } catch {
     return { ...DEFAULT_PREFS }

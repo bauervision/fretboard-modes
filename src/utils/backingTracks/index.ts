@@ -1,6 +1,6 @@
 // src/utils/backingTracks/index.ts
 
-import type { KeyName } from '../keys'
+import { toBackingTrackKey, type KeyName } from '../keys'
 import type { ScaleKey } from '../scales'
 import type { BackingTrack } from './types'
 
@@ -26,7 +26,7 @@ function getRawBackingTracks(
 ): BackingTrack[] {
   switch (scale) {
     case 'major':
-      return getFromMap(MAJOR_TRACKS_BY_KEY, rootKey)
+      return MAJOR_TRACKS_BY_KEY[toBackingTrackKey(rootKey)] ?? []
     case 'dorian':
       return getFromMap(DORIAN_TRACKS_BY_KEY, rootKey)
     case 'phrygian':

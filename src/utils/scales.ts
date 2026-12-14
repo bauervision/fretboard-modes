@@ -11,12 +11,13 @@ export type ScaleKey =
   | 'locrian'
   | 'pentatonic'
   | 'minor_pentatonic'
-  // easy to extend from here:
   | 'harmonic_minor'
   | 'melodic_minor'
   | 'blues'
   | 'whole_tone'
   | 'diminished'
+
+export type PatternStrategy = '3nps' | '2nps' | 'blues'
 
 export type ScaleDef = {
   key: ScaleKey
@@ -24,16 +25,21 @@ export type ScaleDef = {
 
   /**
    * List of Tonal scale names to try, in order.
-   * These are appended after the tonic: `${tonic} ${name}`
-   *
-   * Example: "major pentatonic", "ionian", etc.
+   * Appended after the tonic: `${tonic} ${name}`
    */
   tonalNames: readonly string[]
 
+  family: 'diatonic' | 'pentatonic' | 'minor' | 'major' | 'symmetric' | 'other'
+
   /**
-   * Optional tags you may want later for UI grouping / rendering strategy.
+   * Guitar fingering strategy used for position boxes.
    */
-  family?: 'diatonic' | 'pentatonic' | 'minor' | 'major' | 'symmetric' | 'other'
+  patternStrategy: PatternStrategy
+
+  /**
+   * Characteristic modal / color intervals (formatted guitarist labels, e.g. '#4', '6', 'b2', 'b5').
+   */
+  characteristicIntervals: readonly string[]
 }
 
 export function normalizeScaleKey(v: string): string {
@@ -46,13 +52,17 @@ export const SCALES: Readonly<Record<ScaleKey, ScaleDef>> = {
     label: 'Major (Ionian)',
     tonalNames: ['major', 'ionian'],
     family: 'major',
+    patternStrategy: '3nps',
+    characteristicIntervals: [],
   },
 
   minor: {
     key: 'minor',
-    label: 'Minor',
-    tonalNames: ['minor', 'natural minor', 'aeolian'],
+    label: 'Minor (Aeolian)',
+    tonalNames: ['aeolian', 'natural minor', 'minor'],
     family: 'minor',
+    patternStrategy: '3nps',
+    characteristicIntervals: ['b6'],
   },
 
   dorian: {
@@ -60,6 +70,8 @@ export const SCALES: Readonly<Record<ScaleKey, ScaleDef>> = {
     label: 'Dorian',
     tonalNames: ['dorian'],
     family: 'diatonic',
+    patternStrategy: '3nps',
+    characteristicIntervals: ['6'],
   },
 
   phrygian: {
@@ -67,6 +79,8 @@ export const SCALES: Readonly<Record<ScaleKey, ScaleDef>> = {
     label: 'Phrygian',
     tonalNames: ['phrygian'],
     family: 'diatonic',
+    patternStrategy: '3nps',
+    characteristicIntervals: ['b2'],
   },
 
   lydian: {
@@ -74,6 +88,8 @@ export const SCALES: Readonly<Record<ScaleKey, ScaleDef>> = {
     label: 'Lydian',
     tonalNames: ['lydian'],
     family: 'diatonic',
+    patternStrategy: '3nps',
+    characteristicIntervals: ['#4'],
   },
 
   mixolydian: {
@@ -81,6 +97,8 @@ export const SCALES: Readonly<Record<ScaleKey, ScaleDef>> = {
     label: 'Mixolydian',
     tonalNames: ['mixolydian'],
     family: 'diatonic',
+    patternStrategy: '3nps',
+    characteristicIntervals: ['b7'],
   },
 
   aeolian: {
@@ -88,6 +106,8 @@ export const SCALES: Readonly<Record<ScaleKey, ScaleDef>> = {
     label: 'Minor (Aeolian)',
     tonalNames: ['aeolian', 'natural minor', 'minor'],
     family: 'diatonic',
+    patternStrategy: '3nps',
+    characteristicIntervals: ['b6'],
   },
 
   locrian: {
@@ -95,13 +115,17 @@ export const SCALES: Readonly<Record<ScaleKey, ScaleDef>> = {
     label: 'Locrian',
     tonalNames: ['locrian'],
     family: 'diatonic',
+    patternStrategy: '3nps',
+    characteristicIntervals: ['b5', 'b2'],
   },
 
   pentatonic: {
     key: 'pentatonic',
-    label: 'Pentatonic',
+    label: 'Major Pentatonic',
     tonalNames: ['major pentatonic'],
     family: 'pentatonic',
+    patternStrategy: '2nps',
+    characteristicIntervals: [],
   },
 
   minor_pentatonic: {
@@ -109,14 +133,17 @@ export const SCALES: Readonly<Record<ScaleKey, ScaleDef>> = {
     label: 'Minor Pentatonic',
     tonalNames: ['minor pentatonic'],
     family: 'pentatonic',
+    patternStrategy: '2nps',
+    characteristicIntervals: [],
   },
 
-  // --- ready-to-enable extras (already in dropdown if you want later) ---
   harmonic_minor: {
     key: 'harmonic_minor',
     label: 'Harmonic Minor',
     tonalNames: ['harmonic minor'],
     family: 'minor',
+    patternStrategy: '3nps',
+    characteristicIntervals: ['7'],
   },
 
   melodic_minor: {
@@ -124,6 +151,8 @@ export const SCALES: Readonly<Record<ScaleKey, ScaleDef>> = {
     label: 'Melodic Minor',
     tonalNames: ['melodic minor'],
     family: 'minor',
+    patternStrategy: '3nps',
+    characteristicIntervals: ['6', '7'],
   },
 
   blues: {
@@ -131,6 +160,8 @@ export const SCALES: Readonly<Record<ScaleKey, ScaleDef>> = {
     label: 'Blues',
     tonalNames: ['blues'],
     family: 'other',
+    patternStrategy: 'blues',
+    characteristicIntervals: ['b5'],
   },
 
   whole_tone: {
@@ -138,6 +169,8 @@ export const SCALES: Readonly<Record<ScaleKey, ScaleDef>> = {
     label: 'Whole Tone',
     tonalNames: ['whole tone'],
     family: 'symmetric',
+    patternStrategy: '2nps',
+    characteristicIntervals: ['#4', '#5'],
   },
 
   diminished: {
@@ -145,27 +178,21 @@ export const SCALES: Readonly<Record<ScaleKey, ScaleDef>> = {
     label: 'Diminished (Octatonic)',
     tonalNames: ['diminished', 'octatonic'],
     family: 'symmetric',
+    patternStrategy: '3nps',
+    characteristicIntervals: ['b5'],
   },
 } as const
 
-/**
- * Resolve whatever the UI passes into a ScaleDef if possible.
- * Accepts: "Pentatonic", "minor pentatonic", "minor_pentatonic", etc.
- */
 export function resolveScaleDef(scale: string): ScaleDef | null {
   const key = normalizeScaleKey(scale) as ScaleKey
   const direct = (SCALES as Record<string, ScaleDef | undefined>)[key]
   if (direct) return direct
 
-  // Also allow raw names like "minor pentatonic" => "minor_pentatonic"
   const key2 = normalizeScaleKey(scale).replace(/ /g, '_') as ScaleKey
   const direct2 = (SCALES as Record<string, ScaleDef | undefined>)[key2]
   return direct2 ?? null
 }
 
-/**
- * Handy for building dropdowns later without duplicating labels.
- */
 export function listScaleDefs(keys?: readonly ScaleKey[]): ScaleDef[] {
   const useKeys = keys ?? (Object.keys(SCALES) as ScaleKey[])
   return useKeys.map((k) => SCALES[k])
@@ -176,6 +203,16 @@ export function getScaleLabel(scale: ScaleKey): string {
 }
 
 export function isPentatonicScaleKey(scale: ScaleKey): boolean {
-  const fam = SCALES[scale]?.family
-  return fam === 'pentatonic'
+  return SCALES[scale]?.family === 'pentatonic'
+}
+
+export function getPatternStrategy(scale: ScaleKey): PatternStrategy {
+  return SCALES[scale]?.patternStrategy ?? '3nps'
+}
+
+export function getPatternModeLabel(scale: ScaleKey): string {
+  const strategy = getPatternStrategy(scale)
+  if (strategy === '2nps') return '2NPS Position Mode'
+  if (strategy === 'blues') return 'Blues Box Mode'
+  return '3NPS Position Mode'
 }

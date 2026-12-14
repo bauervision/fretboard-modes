@@ -1,6 +1,6 @@
 // src/utils/backingTracks/major.ts
 
-import type { KeyName } from '../keys'
+import type { BackingTrackKey } from '../keys'
 import type { BackingTrack } from './types'
 
 function altComingSoon(idSuffix: string): BackingTrack {
@@ -24,10 +24,9 @@ function ejt(title: string, url: string, id: string): BackingTrack {
 }
 
 /**
- * Major: MVP coverage is one stable primary per key + one placeholder alt row.
- * Placeholder rows use url="" and kind:"placeholder" (render as disabled).
+ * Major: MVP coverage is one stable primary per pitch class + one placeholder alt row.
  */
-export const MAJOR_TRACKS_BY_KEY: Record<KeyName, BackingTrack[]> = {
+export const MAJOR_TRACKS_BY_KEY: Record<BackingTrackKey, BackingTrack[]> = {
   C: [
     ejt(
       'C Major — Backing Track',
@@ -38,7 +37,7 @@ export const MAJOR_TRACKS_BY_KEY: Record<KeyName, BackingTrack[]> = {
   ],
   'C#': [
     ejt(
-      'C# Major — Backing Track',
+      'C# / Db Major — Backing Track',
       'https://www.youtube.com/watch?v=z6CgJLPkC24',
       'major-cs-1',
     ),
@@ -52,13 +51,13 @@ export const MAJOR_TRACKS_BY_KEY: Record<KeyName, BackingTrack[]> = {
     ),
     altComingSoon('major-d'),
   ],
-  'D#': [
+  Eb: [
     ejt(
       'Eb Major — Backing Track',
       'https://www.youtube.com/watch?v=J_NG93OKHuU',
-      'major-ds-1',
+      'major-eb-1',
     ),
-    altComingSoon('major-ds'),
+    altComingSoon('major-eb'),
   ],
   E: [
     ejt(
@@ -78,7 +77,7 @@ export const MAJOR_TRACKS_BY_KEY: Record<KeyName, BackingTrack[]> = {
   ],
   'F#': [
     ejt(
-      'F# Major — Backing Track',
+      'F# / Gb Major — Backing Track',
       'https://www.youtube.com/watch?v=VNNDH2FrPcg',
       'major-fs-1',
     ),
@@ -92,13 +91,13 @@ export const MAJOR_TRACKS_BY_KEY: Record<KeyName, BackingTrack[]> = {
     ),
     altComingSoon('major-g'),
   ],
-  'G#': [
+  Ab: [
     ejt(
       'Ab Major — Backing Track',
       'https://www.youtube.com/watch?v=gRGwoMBPhLU',
-      'major-gs-1',
+      'major-ab-1',
     ),
-    altComingSoon('major-gs'),
+    altComingSoon('major-ab'),
   ],
   A: [
     ejt(
@@ -108,13 +107,13 @@ export const MAJOR_TRACKS_BY_KEY: Record<KeyName, BackingTrack[]> = {
     ),
     altComingSoon('major-a'),
   ],
-  'A#': [
+  Bb: [
     ejt(
       'Bb Major — Backing Track',
       'https://www.youtube.com/watch?v=i4vK-x69AJ8',
-      'major-as-1',
+      'major-bb-1',
     ),
-    altComingSoon('major-as'),
+    altComingSoon('major-bb'),
   ],
   B: [
     ejt(
