@@ -32,7 +32,6 @@ export const DEFAULT_PREFS: Readonly<AppPrefs> = {
 }
 
 const PREFS_KEY = 'fm_prefs_v1'
-const SPLASH_SESSION_KEY = 'fm_splash_seen_v1'
 
 export function clampFrets(value: number): number {
   if (!Number.isFinite(value)) return DEFAULT_PREFS.fretsCount
@@ -107,23 +106,5 @@ export function savePrefs(prefs: AppPrefs): void {
     window.localStorage.setItem(PREFS_KEY, JSON.stringify(prefs))
   } catch {
     // ignore quota / private mode
-  }
-}
-
-export function hasSeenSplash(): boolean {
-  if (typeof window === 'undefined') return true
-  try {
-    return window.sessionStorage.getItem(SPLASH_SESSION_KEY) === '1'
-  } catch {
-    return false
-  }
-}
-
-export function markSplashSeen(): void {
-  if (typeof window === 'undefined') return
-  try {
-    window.sessionStorage.setItem(SPLASH_SESSION_KEY, '1')
-  } catch {
-    // ignore private mode
   }
 }

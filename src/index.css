@@ -100,34 +100,3 @@ body {
     inset 0 -10px 24px rgba(0, 0, 0, 0.38),
     0 14px 36px rgba(0, 0, 0, 0.42);
 }
-
-@keyframes fmSplashInOut {
-  0% {
-    opacity: 0;
-    transform: scale(0.92);
-  }
-  18% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  70% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.03);
-  }
-}
-
-.fm-splash-logo {
-  animation: fmSplashInOut 1600ms ease-in-out forwards;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .fm-splash-logo {
-    animation: none;
-    opacity: 1;
-    transform: none;
-  }
-}

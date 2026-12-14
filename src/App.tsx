@@ -5,7 +5,7 @@ import Fretboard from './components/Fretboard'
 import { SettingsDialog } from './components/SettingsDialog'
 import { HeaderBar } from './components/HeaderBar'
 import { BackingTrackDialog } from './components/BackingTrackDialog'
-import { SplashScreen } from './components/SplashScreen'
+import { HomeScreen, type HomeLaunchConfig } from './components/HomeScreen'
 
 import type { ScaleKey } from './utils/scales'
 import { getScaleLabel } from './utils/scales'
@@ -30,16 +30,15 @@ import {
 import {
   clampFrets,
   DEFAULT_PREFS,
-  hasSeenSplash,
   loadPrefs,
-  markSplashSeen,
   savePrefs,
   type LabelType,
 } from './utils/storage'
 
-export default function App() {
-  const [showSplash, setShowSplash] = useState<boolean>(() => !hasSeenSplash())
+type AppView = 'home' | 'studio'
 
+export default function App() {
+  const [view, setView] = useState<AppView>('home')
   const [isLandscape, setIsLandscape] = useState<boolean>(true)
 
   useEffect(() => {
@@ -142,9 +141,13 @@ export default function App() {
     [scale],
   )
 
-  const handleSplashDone = useCallback(() => {
-    markSplashSeen()
-    setShowSplash(false)
+  const handleLaunchPreset = useCallback((config: HomeLaunchConfig) => {
+    setRoot(config.root)
+    setScale(config.scale)
+    setTuning(config.tuning)
+    setPatternOffset(0)
+    setFocusMode(false)
+    setView('studio')
   }, [])
 
   function onOpenBackingTrack() {
@@ -155,8 +158,17 @@ export default function App() {
     window.open(url, '_blank', 'noopener,noreferrer')
   }
 
-  if (showSplash) {
-    return <SplashScreen onDoneAction={handleSplashDone} />
+  if (view === 'home') {
+    return (
+      <HomeScreen
+        savedRoot={root}
+        savedScale={scale}
+        savedTuning={tuning}
+        onResumeStudio={() => setView('studio')}
+        onLaunchPreset={handleLaunchPreset}
+        clsBtnPrimary={clsBtnPrimary}
+      />
+    )
   }
 
   return (
@@ -196,6 +208,12 @@ export default function App() {
           onLower={() => setPatternOffset((v) => v - 1)}
           onRaise={() => setPatternOffset((v) => v + 1)}
           onOpenSettings={() => setSettingsOpen(true)}
+          onGoHome={() => {
+            setSettingsOpen(false)
+            setBtOpen(false)
+            setFocusMode(false)
+            setView('home')
+          }}
           onEnterFocus={() => setFocusMode(true)}
           onExitFocus={() => setFocusMode(false)}
           btUrl={btUrl}

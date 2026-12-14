@@ -25,6 +25,7 @@ export type HeaderBarProps = {
   onRaise: () => void
 
   onOpenSettings: () => void
+  onGoHome: () => void
 
   onEnterFocus: () => void
   onExitFocus: () => void
@@ -178,6 +179,7 @@ export function HeaderBar({
   onLower,
   onRaise,
   onOpenSettings,
+  onGoHome,
   onEnterFocus,
   onExitFocus,
   btUrl,
@@ -228,26 +230,32 @@ export function HeaderBar({
     return (
       <header className={`${clsPanel} px-3.5 py-2.5`}>
         <div className="flex items-center justify-between gap-3 whitespace-nowrap">
-          {/* LEFT: brand emblem + key/scale + tuning + BT */}
+          {/* LEFT: brand emblem (Home) + key/scale + tuning + BT */}
           <div className="flex items-end gap-3">
-            <div className="flex items-center gap-2.5 self-center pr-2 border-r border-white/10">
-              <div className="w-9 h-9 rounded-xl overflow-hidden border border-white/15 bg-[#070d16] shadow-[0_0_18px_rgba(31,164,169,0.2)] shrink-0">
+            <button
+              type="button"
+              onClick={onGoHome}
+              title="Back to Home"
+              aria-label="Back to Home"
+              className="group flex items-center gap-2.5 self-center pr-3 border-r border-white/10 rounded-xl hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent-root)] cursor-pointer transition-opacity"
+            >
+              <div className="w-9 h-9 rounded-xl overflow-hidden border border-white/15 group-hover:border-[color:var(--accent-root)]/50 bg-[#070d16] shadow-[0_0_18px_rgba(31,164,169,0.2)] shrink-0 transition-colors">
                 <img
                   src="/Icon.png"
-                  alt="Fretboard Modes"
+                  alt=""
                   className="w-full h-full object-cover"
                   draggable={false}
                 />
               </div>
-              <div className="hidden xl:flex flex-col leading-tight">
-                <span className="text-sm font-bold tracking-tight text-white">
+              <div className="hidden xl:flex flex-col items-start leading-tight">
+                <span className="text-sm font-bold tracking-tight text-white group-hover:text-[#7ef0f4] transition-colors">
                   Fretboard Modes
                 </span>
-                <span className="text-[10px] font-medium uppercase tracking-widest text-[color:var(--accent-root-glow)]/75">
-                  Studio
+                <span className="text-[10px] font-medium uppercase tracking-widest text-white/45 group-hover:text-white/70 transition-colors">
+                  ← Home
                 </span>
               </div>
-            </div>
+            </button>
 
             <ScaleControls
               root={root}
