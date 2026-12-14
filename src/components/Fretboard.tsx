@@ -1,17 +1,14 @@
 // src/components/Fretboard.tsx
 
 import { useMemo } from 'react'
-import {
-  DISPLAY_STRING_LABELS,
-  STANDARD_TUNING_MIDI,
-  getScaleData,
-} from '../utils/music'
+import { getScaleData, getTuningDef, type TuningId } from '../utils/music'
 import { computePatternPositions } from '../utils/patterns'
 import type { LabelType } from '../utils/storage'
 
 export interface FretboardProps {
   root: string
   scale: string
+  tuning?: TuningId
   frets?: number
   labelType: LabelType
   theme: 'dark' | 'light'
@@ -25,8 +22,6 @@ const SINGLE_INLAY_FRETS = new Set([3, 5, 7, 9, 15, 17, 19, 21])
 const DOUBLE_INLAY_FRETS = new Set([12, 24])
 const MARKER_FRETS = new Set([3, 5, 7, 9, 12, 15, 17, 19, 21, 24])
 
-const DISPLAY_OPEN_MIDIS = STANDARD_TUNING_MIDI.slice().reverse()
-
 function getDotSizeClass(frets: number, isInPattern: boolean): string {
   if (frets > 20) {
     return isInPattern
@@ -35,7 +30,7 @@ function getDotSizeClass(frets: number, isInPattern: boolean): string {
   }
   if (frets > 15) {
     return isInPattern
-      ? 'w-[30px] h-[30px] text-[11px]'
+      ? 'w-[31px] h-[31px] text-[11px]'
       : 'w-[26px] h-[26px] text-[10px]'
   }
   return isInPattern ? 'w-9 h-9 text-xs' : 'w-7 h-7 text-[11px]'
@@ -44,6 +39,7 @@ function getDotSizeClass(frets: number, isInPattern: boolean): string {
 export default function Fretboard({
   root,
   scale,
+  tuning = 'standard',
   frets = 20,
   labelType,
   theme,
@@ -53,6 +49,11 @@ export default function Fretboard({
   height = '100%',
 }: FretboardProps) {
   const scaleData = useMemo(() => getScaleData(root, scale), [root, scale])
+  const tuningDef = useMemo(() => getTuningDef(tuning), [tuning])
+  const displayOpenMidis = useMemo(
+    () => tuningDef.midiLowToHigh.slice().reverse(),
+    [tuningDef],
+  )
 
   const pattern = useMemo(() => {
     if (!patternEnabled) return null
@@ -61,13 +62,15 @@ export default function Fretboard({
       scale,
       frets,
       offset: patternOffset,
+      tuning,
     })
-  }, [patternEnabled, root, scale, frets, patternOffset])
+  }, [patternEnabled, root, scale, frets, patternOffset, tuning])
 
   const dark = theme === 'dark'
   const colCount = frets + 1
   const hasCharacteristic =
     showCharacteristic && scaleData.characteristicIntervals.length > 0
+  const isDropD = tuning === 'drop_d'
 
   return (
     <div
@@ -78,37 +81,42 @@ export default function Fretboard({
       <div className="flex-1 min-h-0 flex items-stretch">
         {/* Left string-name gutter (separate from open-string scale notes) */}
         <div
-          className="w-7 shrink-0 grid pr-1.5 select-none"
+          className="w-8 shrink-0 grid pr-2 select-none"
           style={{ gridTemplateRows: 'repeat(6, 1fr)' }}
           aria-hidden="true"
         >
-          {DISPLAY_STRING_LABELS.map((stringLabel, idx) => (
-            <div
-              key={`${stringLabel}-${idx}`}
-              className="flex items-center justify-end text-xs font-mono font-semibold text-white/45"
-            >
-              {stringLabel}
-            </div>
-          ))}
+          {tuningDef.displayLabelsHighToLow.map((stringLabel, idx) => {
+            const isDroppedString = isDropD && idx === 5
+            return (
+              <div
+                key={`${stringLabel}-${idx}`}
+                className="flex items-center justify-end"
+              >
+                <span
+                  className={`text-xs font-mono font-bold px-1.5 py-0.5 rounded-md ${
+                    isDroppedString
+                      ? 'text-[color:var(--accent-character-glow)] bg-[color:var(--accent-character)]/15 border border-[color:var(--accent-character)]/35'
+                      : 'text-white/50'
+                  }`}
+                >
+                  {stringLabel}
+                </span>
+              </div>
+            )
+          })}
         </div>
 
         {/* Neck area: strings + frets + inlays + note dots */}
         <div className="relative flex-1 min-w-0 h-full">
-          {/* Subtle wood/fingerboard backing for fretted region (columns 1..frets) */}
+          {/* Sleek obsidian/ebony fingerboard backing for fretted region (columns 1..frets) */}
           <div
-            className="pointer-events-none absolute top-0 bottom-0 right-0 rounded-r-lg border-y border-r"
+            className="pointer-events-none absolute top-0 bottom-0 right-0 rounded-r-xl fm-neck-surface"
             style={{
               left: `${(1 / colCount) * 100}%`,
-              backgroundColor: dark
-                ? 'rgba(255, 255, 255, 0.025)'
-                : 'rgba(27, 42, 65, 0.04)',
-              borderColor: dark
-                ? 'rgba(159, 183, 193, 0.12)'
-                : 'rgba(27, 42, 65, 0.14)',
             }}
           />
 
-          {/* Fretboard inlays (single at 3,5,7,9,15,17,19,21; double at 12,24) */}
+          {/* Fretboard pearl inlays (single at 3,5,7,9,15,17,19,21; double at 12,24) */}
           <div className="pointer-events-none absolute inset-0">
             {Array.from({ length: colCount }, (_, fret) => {
               if (fret === 0) return null
@@ -117,19 +125,18 @@ export default function Fretboard({
               if (!isSingle && !isDouble) return null
 
               const centerPct = ((fret + 0.5) / colCount) * 100
-              const inlayColor = dark
-                ? 'rgba(244, 247, 248, 0.16)'
-                : 'rgba(27, 42, 65, 0.16)'
+              const inlayStyle: React.CSSProperties = {
+                background:
+                  'radial-gradient(circle at 35% 35%, rgba(235, 245, 250, 0.28), rgba(148, 178, 198, 0.12))',
+                boxShadow: 'inset 0 1px 1px rgba(255, 255, 255, 0.15)',
+              }
 
               if (isSingle) {
                 return (
                   <div
                     key={`inlay-${fret}`}
                     className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-3 h-3 rounded-full"
-                    style={{
-                      left: `${centerPct}%`,
-                      backgroundColor: inlayColor,
-                    }}
+                    style={{ ...inlayStyle, left: `${centerPct}%` }}
                   />
                 )
               }
@@ -142,33 +149,37 @@ export default function Fretboard({
                 >
                   <div
                     className="absolute top-[33.33%] -translate-x-1/2 -translate-y-1/2 w-3 h-3 rounded-full"
-                    style={{ backgroundColor: inlayColor }}
+                    style={inlayStyle}
                   />
                   <div
                     className="absolute top-[66.67%] -translate-x-1/2 -translate-y-1/2 w-3 h-3 rounded-full"
-                    style={{ backgroundColor: inlayColor }}
+                    style={inlayStyle}
                   />
                 </div>
               )
             })}
           </div>
 
-          {/* String lines (slightly thicker toward low E) */}
+          {/* String lines (progressively thicker wound steel toward 6th string) */}
           <div
             className="pointer-events-none absolute inset-0 grid"
             style={{ gridTemplateRows: 'repeat(6, 1fr)' }}
           >
             {Array.from({ length: 6 }).map((_, sIdx) => {
-              const thickness = 1 + sIdx * 0.28
+              const thickness = 1 + sIdx * 0.34
+              const isDroppedString = isDropD && sIdx === 5
               return (
                 <div key={sIdx} className="relative">
                   <div
                     className="absolute left-0 right-0 top-1/2 -translate-y-1/2"
                     style={{
                       height: `${thickness.toFixed(2)}px`,
-                      background: dark
-                        ? 'rgba(159, 183, 193, 0.30)'
-                        : 'rgba(27, 42, 65, 0.22)',
+                      background: isDroppedString
+                        ? 'linear-gradient(90deg, rgba(242,165,65,0.45), rgba(210,185,155,0.34))'
+                        : dark
+                          ? 'linear-gradient(90deg, rgba(185,208,224,0.28), rgba(154,184,204,0.36), rgba(154,184,204,0.22))'
+                          : 'rgba(27, 42, 65, 0.22)',
+                      boxShadow: '0 1px 2px rgba(0, 0, 0, 0.55)',
                     }}
                   />
                 </div>
@@ -176,7 +187,7 @@ export default function Fretboard({
             })}
           </div>
 
-          {/* Nut & fret wires */}
+          {/* Bone nut & metallic fret wires */}
           <div className="pointer-events-none absolute inset-0">
             {Array.from({ length: colCount }, (_, fret) => {
               if (fret === 0) return null
@@ -184,19 +195,13 @@ export default function Fretboard({
               const isNut = fret === 1
               const isOctave = fret === 12 || fret === 24
               const leftPct = (fret / colCount) * 100
-              const widthPx = isNut ? 4 : isOctave ? 2 : 1
+              const widthPx = isNut ? 5 : isOctave ? 2 : 1.5
 
               const bg = isNut
-                ? dark
-                  ? 'rgba(244, 247, 248, 0.78)'
-                  : 'rgba(27, 42, 65, 0.68)'
+                ? 'linear-gradient(90deg, #b8c8d4, #eef6fa 50%, #9ab0c0)'
                 : isOctave
-                  ? dark
-                    ? 'rgba(159, 183, 193, 0.42)'
-                    : 'rgba(27, 42, 65, 0.36)'
-                  : dark
-                    ? 'rgba(159, 183, 193, 0.22)'
-                    : 'rgba(27, 42, 65, 0.18)'
+                  ? 'linear-gradient(180deg, rgba(40, 211, 217, 0.48), rgba(180, 210, 224, 0.28), rgba(40, 211, 217, 0.42))'
+                  : 'linear-gradient(180deg, rgba(203, 220, 232, 0.30), rgba(148, 175, 194, 0.15), rgba(203, 220, 232, 0.26))'
 
               return (
                 <div
@@ -209,6 +214,9 @@ export default function Fretboard({
                     width: `${widthPx}px`,
                     transform: 'translateX(-50%)',
                     background: bg,
+                    boxShadow: isNut
+                      ? '2px 0 8px rgba(0, 0, 0, 0.55)'
+                      : undefined,
                   }}
                 />
               )
@@ -223,8 +231,8 @@ export default function Fretboard({
               gridTemplateRows: 'repeat(6, 1fr)',
             }}
           >
-            {DISPLAY_OPEN_MIDIS.map((openMidi, sIdx) => {
-              const stringLabel = DISPLAY_STRING_LABELS[sIdx]
+            {displayOpenMidis.map((openMidi, sIdx) => {
+              const stringLabel = tuningDef.displayLabelsHighToLow[sIdx]
               const patternFrets = pattern?.fretsByDisplayString[sIdx]
 
               return Array.from({ length: colCount }, (_, fret) => {
@@ -246,8 +254,8 @@ export default function Fretboard({
                 const dotSize = getDotSizeClass(frets, isInPattern)
 
                 const dotClasses = [
-                  'flex items-center justify-center rounded-full leading-none font-semibold',
-                  'relative z-10 transition-transform',
+                  'flex items-center justify-center rounded-full leading-none font-semibold tracking-tight',
+                  'relative z-10 transition-transform duration-150',
                   dotSize,
                 ]
 
@@ -255,34 +263,41 @@ export default function Fretboard({
 
                 if (isInPattern) {
                   if (isRoot) {
-                    dotClasses.push('text-white shadow-sm')
-                    style.backgroundColor = 'var(--accent-root)'
-                    style.boxShadow = '0 0 0 2px rgba(31, 164, 169, 0.28)'
+                    dotClasses.push('text-[#041418] font-bold')
+                    style.background =
+                      'linear-gradient(135deg, #35dfe5 0%, #179da2 100%)'
+                    style.boxShadow =
+                      '0 0 14px rgba(40, 211, 217, 0.45), 0 0 0 1.5px rgba(153, 246, 250, 0.45), 0 3px 8px rgba(0, 0, 0, 0.45)'
                   } else if (isChar) {
-                    dotClasses.push('shadow-sm')
-                    style.backgroundColor = 'var(--accent-character)'
+                    dotClasses.push('font-bold')
+                    style.background =
+                      'linear-gradient(135deg, #fcc558 0%, #e58e26 100%)'
                     style.color = 'var(--text-strong)'
-                    style.boxShadow = '0 0 0 2px rgba(242, 165, 65, 0.24)'
+                    style.boxShadow =
+                      '0 0 14px rgba(242, 165, 65, 0.42), 0 0 0 1.5px rgba(254, 224, 155, 0.5), 0 3px 8px rgba(0, 0, 0, 0.45)'
                   } else {
-                    dotClasses.push('text-white')
-                    style.backgroundColor = 'var(--brand-primary)'
+                    dotClasses.push('text-[#eef7fa]')
+                    style.background =
+                      'linear-gradient(135deg, #17667a 0%, #0d404f 100%)'
+                    style.boxShadow =
+                      'inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 0 0 1px rgba(127, 227, 231, 0.25), 0 3px 8px rgba(0, 0, 0, 0.42)'
                   }
                 } else {
                   if (isRoot) {
-                    dotClasses.push('border-2')
-                    style.borderColor = 'rgba(31, 164, 169, 0.75)'
-                    style.color = 'rgba(31, 164, 169, 0.92)'
-                    style.backgroundColor = 'rgba(31, 164, 169, 0.08)'
+                    dotClasses.push('border-[1.5px]')
+                    style.borderColor = 'rgba(40, 211, 217, 0.72)'
+                    style.color = '#6de8ec'
+                    style.backgroundColor = 'rgba(7, 16, 26, 0.85)'
                   } else if (isChar) {
-                    dotClasses.push('border-2')
-                    style.borderColor = 'rgba(242, 165, 65, 0.65)'
-                    style.color = 'rgba(242, 165, 65, 0.88)'
-                    style.backgroundColor = 'rgba(242, 165, 65, 0.07)'
+                    dotClasses.push('border-[1.5px]')
+                    style.borderColor = 'rgba(242, 165, 65, 0.68)'
+                    style.color = '#f8c57a'
+                    style.backgroundColor = 'rgba(7, 16, 26, 0.85)'
                   } else {
                     dotClasses.push('border')
-                    style.borderColor = 'rgba(159, 183, 193, 0.24)'
-                    style.backgroundColor = 'rgba(255, 255, 255, 0.02)'
-                    style.color = 'rgba(244, 247, 248, 0.44)'
+                    style.borderColor = 'rgba(154, 184, 204, 0.22)'
+                    style.backgroundColor = 'rgba(7, 13, 22, 0.78)'
+                    style.color = 'rgba(220, 234, 244, 0.42)'
                   }
                 }
 
@@ -310,8 +325,8 @@ export default function Fretboard({
       </div>
 
       {/* Fret numbers row */}
-      <div className="flex items-center mt-1.5 select-none" aria-hidden="true">
-        <div className="w-7 shrink-0" />
+      <div className="flex items-center mt-2 select-none" aria-hidden="true">
+        <div className="w-8 shrink-0" />
         <div
           className="flex-1 grid"
           style={{
@@ -328,10 +343,10 @@ export default function Fretboard({
                   fret === 0
                     ? 'text-white/45'
                     : isOctave
-                      ? 'text-[color:var(--accent-root)] font-bold'
+                      ? 'text-[color:var(--accent-root-glow)] font-bold'
                       : isMarker
                         ? 'text-white/75 font-semibold'
-                        : 'text-white/30'
+                        : 'text-white/28'
                 }`}
               >
                 {fret === 0 ? 'O' : fret}
@@ -342,10 +357,10 @@ export default function Fretboard({
       </div>
 
       {/* Compact Scale Formula + Legend strip */}
-      <div className="mt-2 px-2 py-1.5 rounded-lg border border-white/10 bg-[color:var(--brand-secondary)]/30 flex items-center justify-between gap-4 text-xs">
+      <div className="mt-2.5 px-3 py-2 rounded-xl fm-glass-panel flex items-center justify-between gap-4 text-xs">
         <div className="flex items-center gap-1.5 min-w-0 overflow-x-auto">
-          <span className="text-white/50 font-medium mr-1 shrink-0">
-            Scale:
+          <span className="text-white/45 font-medium uppercase tracking-wider text-[10px] mr-1 shrink-0">
+            Scale
           </span>
           {scaleData.notes.map((note, idx) => {
             const interval = scaleData.intervals[idx] ?? ''
@@ -357,18 +372,23 @@ export default function Fretboard({
             return (
               <span
                 key={`${note}-${idx}`}
-                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono shrink-0"
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 font-mono shrink-0 border"
                 style={{
                   backgroundColor: isRoot
-                    ? 'rgba(31, 164, 169, 0.22)'
+                    ? 'rgba(31, 164, 169, 0.2)'
                     : isChar
-                      ? 'rgba(242, 165, 65, 0.22)'
-                      : 'rgba(255, 255, 255, 0.06)',
+                      ? 'rgba(242, 165, 65, 0.18)'
+                      : 'rgba(255, 255, 255, 0.04)',
+                  borderColor: isRoot
+                    ? 'rgba(40, 211, 217, 0.35)'
+                    : isChar
+                      ? 'rgba(242, 165, 65, 0.35)'
+                      : 'rgba(255, 255, 255, 0.08)',
                   color: isRoot
-                    ? '#7fe3e7'
+                    ? '#7ef0f4'
                     : isChar
-                      ? '#f8c57a'
-                      : 'rgba(244, 247, 248, 0.85)',
+                      ? '#fccb78'
+                      : 'rgba(236, 245, 250, 0.86)',
                 }}
               >
                 <span className="font-semibold">{note}</span>
@@ -382,7 +402,10 @@ export default function Fretboard({
           <span className="inline-flex items-center gap-1.5">
             <span
               className="w-2.5 h-2.5 rounded-full inline-block"
-              style={{ backgroundColor: 'var(--accent-root)' }}
+              style={{
+                background: 'linear-gradient(135deg, #35dfe5, #179da2)',
+                boxShadow: '0 0 8px rgba(40, 211, 217, 0.45)',
+              }}
             />
             Root
           </span>
@@ -391,7 +414,10 @@ export default function Fretboard({
             <span className="inline-flex items-center gap-1.5">
               <span
                 className="w-2.5 h-2.5 rounded-full inline-block"
-                style={{ backgroundColor: 'var(--accent-character)' }}
+                style={{
+                  background: 'linear-gradient(135deg, #fcc558, #e58e26)',
+                  boxShadow: '0 0 8px rgba(242, 165, 65, 0.45)',
+                }}
               />
               Mode tone ({scaleData.characteristicIntervals.join(', ')})
             </span>

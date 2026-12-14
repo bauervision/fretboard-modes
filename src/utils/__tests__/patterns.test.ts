@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { KEYS } from '../keys'
-import { STANDARD_TUNING_MIDI, getScaleData } from '../music'
+import { getScaleData, getTuningDef, type TuningId } from '../music'
 import { computePatternPositions, getPositionCount } from '../patterns'
 import type { ScaleKey } from '../scales'
 
@@ -20,6 +20,8 @@ const ALL_SCALES: ScaleKey[] = [
   'whole_tone',
   'diminished',
 ]
+
+const ALL_TUNINGS: TuningId[] = ['standard', 'drop_d']
 
 describe('fretboard pattern engine', () => {
   it('renders C Major Pos 1 cleanly without fret-12 wraparound orphans', () => {
@@ -179,33 +181,91 @@ describe('fretboard pattern engine', () => {
     ])
   })
 
-  it('guarantees every highlighted fret is an in-range scale tone across all 14 keys x 14 scales x all positions', () => {
-    const displayOpenMidis = STANDARD_TUNING_MIDI.slice().reverse()
+  it('adapts 3NPS, 2NPS, and Blues patterns accurately for Drop D tuning (+2 frets on low D)', () => {
+    // E Aeolian Pos 1 in Drop D: tiles both 0..5 and 12..17
+    const eMinorDropD = computePatternPositions({
+      root: 'E',
+      scale: 'aeolian',
+      frets: 20,
+      offset: 0,
+      tuning: 'drop_d',
+    })
+    expect(eMinorDropD.fretsByDisplayString).toEqual([
+      [2, 3, 5, 14, 15, 17], // high e
+      [1, 3, 5, 13, 15, 17], // B
+      [0, 2, 4, 12, 14, 16], // G
+      [0, 2, 4, 12, 14, 16], // D
+      [0, 2, 3, 12, 14, 15], // A
+      [2, 4, 5, 14, 16, 17], // low D (+2 vs standard!)
+    ])
 
-    for (const root of KEYS) {
-      for (const scale of ALL_SCALES) {
-        const data = getScaleData(root, scale)
-        const scaleChromaSet = new Set(data.chromas)
-        const posCount = getPositionCount(root, scale)
+    // D Aeolian Pos 1 in Drop D: shifts up cleanly to frets 10..15 with zero negative frets
+    const dMinorDropD = computePatternPositions({
+      root: 'D',
+      scale: 'aeolian',
+      frets: 20,
+      offset: 0,
+      tuning: 'drop_d',
+    })
+    expect(dMinorDropD.fretsByDisplayString).toEqual([
+      [12, 13, 15], // high e
+      [11, 13, 15], // B
+      [10, 12, 14], // G
+      [10, 12, 14], // D
+      [10, 12, 13], // A
+      [12, 14, 15], // low D
+    ])
 
-        for (let offset = 0; offset < posCount; offset++) {
-          const res = computePatternPositions({
-            root,
-            scale,
-            frets: 20,
-            offset,
-          })
+    // A Blues Box 1 in Drop D: low D shifts [5,8] -> [7,10], upper 5 strings stay [5..8]
+    const aBluesDropD = computePatternPositions({
+      root: 'A',
+      scale: 'blues',
+      frets: 20,
+      offset: 0,
+      tuning: 'drop_d',
+    })
+    expect(aBluesDropD.fretsByDisplayString).toEqual([
+      [5, 8], // high e
+      [5, 8], // B
+      [5, 7, 8], // G
+      [5, 7], // D
+      [5, 6, 7], // A
+      [7, 10], // low D
+    ])
+  })
 
-          expect(res.fretsByDisplayString).toHaveLength(6)
-          res.fretsByDisplayString.forEach((stringFrets, displayIdx) => {
-            expect(stringFrets.length).toBeGreaterThan(0)
-            for (const fret of stringFrets) {
-              expect(fret).toBeGreaterThanOrEqual(0)
-              expect(fret).toBeLessThanOrEqual(20)
-              const c = (displayOpenMidis[displayIdx] + fret) % 12
-              expect(scaleChromaSet.has(c)).toBe(true)
-            }
-          })
+  it('guarantees every highlighted fret is an in-range scale tone across all 14 keys x 14 scales x both tunings x all positions', () => {
+    for (const tuning of ALL_TUNINGS) {
+      const displayOpenMidis = getTuningDef(tuning)
+        .midiLowToHigh.slice()
+        .reverse()
+
+      for (const root of KEYS) {
+        for (const scale of ALL_SCALES) {
+          const data = getScaleData(root, scale)
+          const scaleChromaSet = new Set(data.chromas)
+          const posCount = getPositionCount(root, scale)
+
+          for (let offset = 0; offset < posCount; offset++) {
+            const res = computePatternPositions({
+              root,
+              scale,
+              frets: 20,
+              offset,
+              tuning,
+            })
+
+            expect(res.fretsByDisplayString).toHaveLength(6)
+            res.fretsByDisplayString.forEach((stringFrets, displayIdx) => {
+              expect(stringFrets.length).toBeGreaterThan(0)
+              for (const fret of stringFrets) {
+                expect(fret).toBeGreaterThanOrEqual(0)
+                expect(fret).toBeLessThanOrEqual(20)
+                const c = (displayOpenMidis[displayIdx] + fret) % 12
+                expect(scaleChromaSet.has(c)).toBe(true)
+              }
+            })
+          }
         }
       }
     }

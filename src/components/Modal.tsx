@@ -16,8 +16,8 @@ export type ModalProps = {
 }
 
 const SIZE_CLASSES: Record<ModalSize, string> = {
-  md: 'w-[min(600px,92vw)]',
-  lg: 'w-[min(680px,94vw)]',
+  md: 'w-[min(620px,92vw)]',
+  lg: 'w-[min(700px,94vw)]',
 }
 
 export function Modal({
@@ -63,7 +63,7 @@ export function Modal({
       aria-labelledby={titleId}
     >
       <div
-        className="absolute inset-0 bg-black/80 backdrop-blur-[2px]"
+        className="absolute inset-0 bg-[#03060b]/82 backdrop-blur-xs"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -71,40 +71,35 @@ export function Modal({
       <div
         ref={panelRef}
         tabIndex={-1}
-        className={`relative ${SIZE_CLASSES[size]} rounded-xl border shadow-2xl backdrop-blur-md overflow-hidden outline-none`}
+        className={`relative ${SIZE_CLASSES[size]} rounded-2xl border shadow-2xl backdrop-blur-xl overflow-hidden outline-none`}
         style={{
-          borderColor: 'rgba(159, 183, 193, 0.22)',
-          backgroundColor: 'rgba(18, 31, 48, 0.94)',
+          borderColor: 'rgba(154, 184, 204, 0.22)',
+          background:
+            'linear-gradient(180deg, rgba(16, 26, 42, 0.96) 0%, rgba(9, 15, 25, 0.98) 100%)',
+          boxShadow:
+            'inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 28px 64px rgba(0, 0, 0, 0.65)',
         }}
       >
         <div className="flex">
           {/* Shared brand rail */}
           <div
-            className="w-[92px] shrink-0 flex flex-col items-center justify-between py-4 border-r"
+            className="w-[96px] shrink-0 flex flex-col items-center justify-between py-5 border-r"
             style={{
-              borderRightColor: 'rgba(159, 183, 193, 0.16)',
-              backgroundColor: 'rgba(15, 76, 92, 0.24)',
+              borderRightColor: 'rgba(154, 184, 204, 0.14)',
+              background:
+                'linear-gradient(180deg, rgba(31, 164, 169, 0.14) 0%, rgba(10, 18, 30, 0.5) 100%)',
             }}
           >
-            <div
-              className="rounded-2xl border grid place-items-center"
-              style={{
-                width: 64,
-                height: 64,
-                borderColor: 'rgba(159, 183, 193, 0.22)',
-                backgroundColor: 'rgba(255, 255, 255, 0.06)',
-                boxShadow: '0 10px 28px rgba(0, 0, 0, 0.28)',
-              }}
-            >
+            <div className="w-16 h-16 rounded-2xl overflow-hidden border border-white/15 bg-[#070d16] shadow-[0_8px_24px_rgba(0,0,0,0.45),0_0_20px_rgba(31,164,169,0.2)]">
               <img
                 src="/Icon.png"
                 alt=""
-                style={{ width: 48, height: 48 }}
+                className="w-full h-full object-cover"
                 draggable={false}
               />
             </div>
 
-            <span className="text-[11px] font-medium tracking-wide text-white/45 select-none">
+            <span className="text-[11px] font-mono font-medium tracking-wide text-white/45 select-none">
               v{__APP_VERSION__}
             </span>
           </div>
@@ -124,7 +119,11 @@ export function Modal({
                 ) : null}
               </div>
 
-              <button type="button" onClick={onClose} className={clsBtn}>
+              <button
+                type="button"
+                onClick={onClose}
+                className={`${clsBtn} cursor-pointer`}
+              >
                 Close
               </button>
             </div>

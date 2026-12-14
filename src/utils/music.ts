@@ -4,14 +4,60 @@ import { get as getScale } from '@tonaljs/scale'
 import { chroma, enharmonic, pitchClass, simplify } from '@tonaljs/note'
 import { resolveScaleDef, type ScaleDef } from './scales'
 
+export type TuningId = 'standard' | 'drop_d'
+
+export type TuningDef = {
+  id: TuningId
+  label: string
+  shortLabel: string
+  /** Open note names from low (6th) to high (1st) */
+  notesLowToHigh: readonly string[]
+  /** Open MIDI pitches from low (6th) to high (1st) */
+  midiLowToHigh: readonly number[]
+  /** Display labels from high (1st) to low (6th) for fretboard gutter */
+  displayLabelsHighToLow: readonly string[]
+}
+
+export const TUNINGS: Readonly<Record<TuningId, TuningDef>> = {
+  standard: {
+    id: 'standard',
+    label: 'Standard (E A D G B e)',
+    shortLabel: 'Std',
+    notesLowToHigh: ['E', 'A', 'D', 'G', 'B', 'E'],
+    midiLowToHigh: [40, 45, 50, 55, 59, 64],
+    displayLabelsHighToLow: ['e', 'B', 'G', 'D', 'A', 'E'],
+  },
+  drop_d: {
+    id: 'drop_d',
+    label: 'Drop D (D A D G B e)',
+    shortLabel: 'Drop D',
+    notesLowToHigh: ['D', 'A', 'D', 'G', 'B', 'E'],
+    midiLowToHigh: [38, 45, 50, 55, 59, 64],
+    displayLabelsHighToLow: ['e', 'B', 'G', 'D', 'A', 'D'],
+  },
+} as const
+
+export const TUNING_LIST: readonly TuningDef[] = [
+  TUNINGS.standard,
+  TUNINGS.drop_d,
+]
+
+export function getTuningDef(tuning: TuningId = 'standard'): TuningDef {
+  return TUNINGS[tuning] ?? TUNINGS.standard
+}
+
+export function isTuningId(v: unknown): v is TuningId {
+  return v === 'standard' || v === 'drop_d'
+}
+
 /** Standard tuning from low (6th) to high (1st) */
-export const standardTuning = ['E', 'A', 'D', 'G', 'B', 'E'] as const
+export const standardTuning = TUNINGS.standard.notesLowToHigh
 
 /** Standard tuning MIDI pitches from low E2 (6th) to high E4 (1st) */
-export const STANDARD_TUNING_MIDI = [40, 45, 50, 55, 59, 64] as const
+export const STANDARD_TUNING_MIDI = TUNINGS.standard.midiLowToHigh
 
 /** Display labels from high (1st) to low (6th) for fretboard gutter */
-export const DISPLAY_STRING_LABELS = ['e', 'B', 'G', 'D', 'A', 'E'] as const
+export const DISPLAY_STRING_LABELS = TUNINGS.standard.displayLabelsHighToLow
 
 const CHROMATIC_SHARP = [
   'C',

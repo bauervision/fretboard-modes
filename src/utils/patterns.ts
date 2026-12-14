@@ -1,6 +1,6 @@
 // src/utils/patterns.ts
 
-import { STANDARD_TUNING_MIDI, getScaleData } from './music'
+import { getScaleData, getTuningDef, type TuningId } from './music'
 import {
   getPatternStrategy,
   resolveScaleDef,
@@ -14,12 +14,13 @@ export type PatternOptions = {
   scale: string
   frets: number
   offset: number
+  tuning?: TuningId
 }
 
 export type PatternResult = {
   /**
    * Active frets for each string in display order:
-   * index 0 = high e (1st string) ... index 5 = low E (6th string)
+   * index 0 = high e (1st string) ... index 5 = low 6th string (E or D)
    */
   fretsByDisplayString: number[][]
   positionCount: number
@@ -41,28 +42,29 @@ function buildConsecutiveBoxLowToHigh(
   chromas: readonly number[],
   startDegree: number,
   notesPerString: number,
+  tuningMidiLowToHigh: readonly number[],
 ): number[][] {
   const n = chromas.length
   if (n === 0) return Array.from({ length: 6 }, () => [])
 
-  const lowEMidi = STANDARD_TUNING_MIDI[0]
-  const lowEChroma = lowEMidi % 12
+  const lowStringMidi = tuningMidiLowToHigh[0]
+  const lowStringChroma = lowStringMidi % 12
   const firstTarget = chromas[startDegree % n]
-  const firstFret = (((firstTarget - lowEChroma) % 12) + 12) % 12
+  const firstFret = (((firstTarget - lowStringChroma) % 12) + 12) % 12
 
   const box: number[][] = []
   let degIdx = startDegree
   let prevMidi = -1
 
-  for (let s = 0; s < STANDARD_TUNING_MIDI.length; s++) {
-    const openMidi = STANDARD_TUNING_MIDI[s]
+  for (let s = 0; s < tuningMidiLowToHigh.length; s++) {
+    const openMidi = tuningMidiLowToHigh[s]
     const stringFrets: number[] = []
 
     for (let k = 0; k < notesPerString; k++) {
       const targetChroma = chromas[degIdx % n]
       const midi =
         s === 0 && k === 0
-          ? lowEMidi + firstFret
+          ? lowStringMidi + firstFret
           : nextMidiWithChroma(prevMidi, targetChroma)
 
       stringFrets.push(midi - openMidi)
@@ -79,6 +81,7 @@ function buildConsecutiveBoxLowToHigh(
 function buildBluesBoxLowToHigh(
   rootChroma: number,
   startDegree: number,
+  tuningMidiLowToHigh: readonly number[],
 ): number[][] {
   // Minor pentatonic intervals relative to root: R, b3, 4, 5, b7
   const minorPentChromas = [0, 3, 5, 7, 10].map(
@@ -86,13 +89,18 @@ function buildBluesBoxLowToHigh(
   )
   const blueChroma = (rootChroma + 6) % 12
 
-  const baseBox = buildConsecutiveBoxLowToHigh(minorPentChromas, startDegree, 2)
+  const baseBox = buildConsecutiveBoxLowToHigh(
+    minorPentChromas,
+    startDegree,
+    2,
+    tuningMidiLowToHigh,
+  )
   const allFrets = baseBox.flat()
   const boxMin = Math.min(...allFrets)
   const boxMax = Math.max(...allFrets)
 
   return baseBox.map((stringFrets, s) => {
-    const openMidi = STANDARD_TUNING_MIDI[s]
+    const openMidi = tuningMidiLowToHigh[s]
     const [fLow, fHigh] = stringFrets
     const mLow = openMidi + fLow
     const mHigh = openMidi + fHigh
@@ -171,7 +179,7 @@ function tileBoxAcrossNeck(
     return Array.from(new Set(combined)).sort((a, b) => a - b)
   })
 
-  // Convert low E..high e -> display order high e..low E
+  // Convert low 6th..high 1st -> display order high 1st..low 6th
   return tiledLowToHigh.slice().reverse()
 }
 
@@ -190,8 +198,10 @@ export function computePatternPositions({
   scale,
   frets,
   offset,
+  tuning = 'standard',
 }: PatternOptions): PatternResult {
   const data = getScaleData(root, scale)
+  const tuningDef = getTuningDef(tuning)
   const strategy: PatternStrategy = data.def
     ? getPatternStrategy(data.def.key as ScaleKey)
     : '3nps'
@@ -203,13 +213,18 @@ export function computePatternPositions({
   let baseLowToHigh: number[][]
   if (strategy === 'blues') {
     const rootChroma = data.chromas[0] ?? 0
-    baseLowToHigh = buildBluesBoxLowToHigh(rootChroma, positionIndex)
+    baseLowToHigh = buildBluesBoxLowToHigh(
+      rootChroma,
+      positionIndex,
+      tuningDef.midiLowToHigh,
+    )
   } else {
     const nps = strategy === '2nps' ? 2 : 3
     baseLowToHigh = buildConsecutiveBoxLowToHigh(
       data.chromas,
       positionIndex,
       nps,
+      tuningDef.midiLowToHigh,
     )
   }
 

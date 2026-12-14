@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { Modal } from './Modal'
+import { TUNING_LIST, type TuningId } from '../utils/music'
 import { getPatternModeLabel, type ScaleKey } from '../utils/scales'
 import {
   clampFrets,
@@ -15,6 +16,8 @@ export type SettingsDialogProps = {
   open: boolean
 
   scale: ScaleKey
+  tuning: TuningId
+  onTuningChange: (t: TuningId) => void
 
   patternEnabled: boolean
   onPatternEnabledChange: (v: boolean) => void
@@ -40,6 +43,8 @@ const FRET_PRESETS = [12, 20, 24] as const
 export function SettingsDialog({
   open,
   scale,
+  tuning,
+  onTuningChange,
   patternEnabled,
   onPatternEnabledChange,
   showCharacteristic,
@@ -131,6 +136,32 @@ export function SettingsDialog({
         </div>
 
         <div className={`${clsChip} col-span-2 justify-between py-2 px-3`}>
+          <span className="text-sm text-white/70">Guitar Tuning</span>
+          <div className="flex items-center gap-2">
+            {TUNING_LIST.map((t) => {
+              const active = tuning === t.id
+              const isDropD = t.id === 'drop_d'
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => onTuningChange(t.id)}
+                  className={`px-2.5 py-1 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+                    active
+                      ? isDropD
+                        ? 'border-[color:var(--accent-character)]/55 bg-[color:var(--accent-character)]/20 text-[color:var(--accent-character-glow)]'
+                        : 'border-[color:var(--accent-root)]/55 bg-[color:var(--accent-root)]/20 text-[#7ef0f4]'
+                      : 'border-white/10 bg-white/5 hover:bg-white/10 text-white/75'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        <div className={`${clsChip} col-span-2 justify-between py-2 px-3`}>
           <span className="text-sm text-white/70">Note Labels</span>
           <div className="flex items-center gap-4 text-sm">
             <label className="flex items-center gap-1.5 cursor-pointer">
@@ -185,7 +216,7 @@ export function SettingsDialog({
                 key={preset}
                 type="button"
                 onClick={() => handlePresetClick(preset)}
-                className={`px-2 py-1 text-xs rounded-md border transition-colors cursor-pointer ${
+                className={`px-2 py-1 text-xs rounded-lg border transition-colors cursor-pointer ${
                   fretsCount === preset
                     ? 'border-[color:var(--accent-root)] bg-[color:var(--accent-root)]/20 text-white'
                     : 'border-white/10 bg-white/5 hover:bg-white/10 text-white/75'

@@ -5,67 +5,60 @@ export function clampMod(n: number, mod: number): number {
   return ((n % mod) + mod) % mod
 }
 
-/**
- * Brand tokens live in CSS variables (see src/index.css):
- * --bg-panel, --bg-app, --brand-primary, --brand-secondary, --brand-surface,
- * --text, --text-strong, --text-muted, --border
- */
 export function panelClass(dark: boolean): string {
   return [
     'w-full',
-    'rounded-xl',
-    'border',
+    'rounded-2xl',
     dark
-      ? 'border-white/10 bg-[color:var(--bg-panel)]/5'
-      : 'border-[color:var(--border)] bg-[color:var(--bg-panel)]',
+      ? 'fm-glass-panel backdrop-blur-md'
+      : 'border border-[color:var(--border)] bg-[color:var(--bg-panel)]',
   ].join(' ')
 }
 
 export function chipClass(dark: boolean): string {
   return [
     'inline-flex items-center gap-2',
-    'rounded-lg',
+    'rounded-xl',
     'border',
     dark
-      ? 'border-white/10 bg-black/20 text-white'
+      ? 'border-white/10 bg-white/[0.04] text-white'
       : 'border-[color:var(--border)] bg-[color:var(--brand-surface)] text-[color:var(--brand-secondary)]',
-    'px-2 py-1',
+    'px-2.5 py-1.5',
   ].join(' ')
 }
 
 export function btnClass(dark: boolean): string {
   return [
     'px-3 py-1.5',
-    'rounded-lg',
+    'rounded-xl',
     'border',
+    'text-sm font-medium',
+    'transition-all duration-150',
     dark
-      ? 'border-white/10 bg-white/10 hover:bg-white/15 text-white'
+      ? 'border-white/12 bg-white/[0.06] hover:bg-white/[0.12] hover:border-white/22 text-white/90 active:scale-[0.98]'
       : 'border-[color:var(--border)] bg-[color:var(--bg-panel)] hover:bg-[color:var(--brand-surface)] text-[color:var(--text)]',
-    'disabled:opacity-50',
+    'disabled:opacity-40 disabled:pointer-events-none',
   ].join(' ')
 }
 
 export function btnPrimaryClass(): string {
   return [
-    'px-3 py-1.5',
-    'rounded-lg',
-    'border',
-    'border-transparent',
-    'bg-[color:var(--brand-primary)] hover:opacity-95',
-    'text-white',
+    'px-3.5 py-1.5',
+    'rounded-xl',
+    'border border-[#3ce2e8]/30',
+    'text-sm font-semibold text-[#041418]',
+    'bg-gradient-to-b from-[#2cd4da] to-[#1aa3a8]',
+    'hover:from-[#3be1e7] hover:to-[#1fb3b8]',
+    'shadow-[0_0_20px_rgba(31,164,169,0.28)]',
+    'transition-all duration-150 active:scale-[0.98]',
   ].join(' ')
 }
 
 export const miniInputClass = [
-  'w-16 rounded-md',
-  'border',
-  'px-2 py-1',
-  'text-sm',
-  'focus:outline-none focus:ring-2',
-  // Dark / light compatibility without changing signature:
-  // This input is used in settings panels; keep it readable in both modes.
-  'bg-[color:var(--bg-panel)]',
-  'text-[color:var(--text)]',
-  'border-[color:var(--border)]',
-  'focus:ring-[color:var(--brand-primary)]/40',
+  'w-16 rounded-lg',
+  'border border-white/15',
+  'px-2.5 py-1',
+  'text-sm font-mono text-white',
+  'bg-[#070d16]',
+  'focus:outline-none focus:ring-2 focus:ring-[color:var(--accent-root)]/50 focus:border-[color:var(--accent-root)]',
 ].join(' ')

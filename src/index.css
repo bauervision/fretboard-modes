@@ -1,14 +1,24 @@
 @import 'tailwindcss';
 
 :root {
-  /* Brand */
-  --brand-primary: #0f4c5c;
-  --brand-secondary: #1b2a41;
-  --brand-surface: #f4f7f8;
+  /* Obsidian studio palette */
+  --bg-obsidian: #060b12;
+  --bg-obsidian-elevated: #0c1421;
+  --bg-obsidian-panel: rgba(13, 22, 36, 0.82);
+  --bg-fretboard: #09111d;
+  --bg-neck-top: #101b2c;
+  --bg-neck-bottom: #080f1a;
 
-  /* Accents (music meaning) */
+  /* Brand & music-meaning accents */
+  --brand-primary: #125c6e;
+  --brand-primary-bright: #1a7c92;
+  --brand-secondary: #152236;
+  --brand-surface: #eef5f8;
+
   --accent-root: #1fa4a9;
+  --accent-root-glow: #28d3d9;
   --accent-character: #f2a541;
+  --accent-character-glow: #fbbf49;
   --accent-neutral-note: #9fb7c1;
 
   /* UI states */
@@ -16,18 +26,18 @@
   --ui-warn: #e0b252;
   --ui-error: #d64545;
 
-  /* Backgrounds */
-  --bg-app: #f4f7f8;
-  --bg-panel: #ffffff;
-  --bg-fretboard: #0d1b2a;
-
   /* Text */
-  --text-strong: #0d1b2a;
-  --text: #1b2a41;
-  --text-muted: #5b6b7a;
+  --text-strong: #06101a;
+  --text: #e6eff5;
+  --text-muted: #8aa0b2;
 
   /* Borders */
-  --border: rgba(27, 42, 65, 0.14);
+  --border: rgba(154, 184, 204, 0.16);
+  --border-strong: rgba(154, 184, 204, 0.28);
+
+  /* Legacy light-mode token aliases */
+  --bg-app: #060b12;
+  --bg-panel: #0e1827;
 
   font-family:
     Inter,
@@ -37,12 +47,58 @@
     Roboto,
     Arial,
     sans-serif;
+  color-scheme: dark;
 }
 
 html,
 body {
-  background: var(--bg-fretboard);
+  background: var(--bg-obsidian);
   color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.fm-studio-bg {
+  background:
+    radial-gradient(
+      900px 420px at 18% -10%,
+      rgba(31, 164, 169, 0.13),
+      transparent 65%
+    ),
+    radial-gradient(
+      760px 380px at 85% 110%,
+      rgba(242, 165, 65, 0.08),
+      transparent 62%
+    ),
+    linear-gradient(180deg, #070d16 0%, #050910 100%);
+}
+
+.fm-glass-panel {
+  background: linear-gradient(
+    180deg,
+    rgba(18, 29, 46, 0.86) 0%,
+    rgba(11, 19, 31, 0.88) 100%
+  );
+  border: 1px solid rgba(154, 184, 204, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 12px 32px rgba(0, 0, 0, 0.36);
+}
+
+.fm-neck-surface {
+  background:
+    linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.02) 0%,
+      rgba(255, 255, 255, 0.05) 35%,
+      rgba(255, 255, 255, 0.015) 100%
+    ),
+    linear-gradient(180deg, #101b2c 0%, #0a121f 52%, #0d1726 100%);
+  border: 1px solid rgba(154, 184, 204, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 -10px 24px rgba(0, 0, 0, 0.38),
+    0 14px 36px rgba(0, 0, 0, 0.42);
 }
 
 @keyframes fmSplashInOut {

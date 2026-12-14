@@ -2,6 +2,7 @@
 
 import { ScaleControls } from './ScaleControls'
 import type { KeyName } from '../utils/keys'
+import { TUNING_LIST, type TuningId } from '../utils/music'
 import type { ScaleKey } from '../utils/scales'
 
 export type HeaderBarProps = {
@@ -9,8 +10,10 @@ export type HeaderBarProps = {
 
   root: KeyName
   scale: ScaleKey
+  tuning: TuningId
   onRootChange: (k: KeyName) => void
   onScaleChange: (s: ScaleKey) => void
+  onTuningChange: (t: TuningId) => void
 
   modeLabel: string
 
@@ -64,12 +67,12 @@ function MusicNoteIcon() {
 function ChevronLeftIcon() {
   return (
     <svg
-      width="16"
-      height="16"
+      width="15"
+      height="15"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2.2"
+      strokeWidth="2.3"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -82,12 +85,12 @@ function ChevronLeftIcon() {
 function ChevronRightIcon() {
   return (
     <svg
-      width="16"
-      height="16"
+      width="15"
+      height="15"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2.2"
+      strokeWidth="2.3"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -116,12 +119,58 @@ function SettingsIcon() {
   )
 }
 
+function TuningToggle({
+  tuning,
+  onChange,
+}: {
+  tuning: TuningId
+  onChange: (t: TuningId) => void
+}) {
+  return (
+    <div className="flex flex-col">
+      <span className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-white/45">
+        Tuning
+      </span>
+      <div
+        className="inline-flex items-center rounded-xl border border-white/12 bg-[#070d16] p-0.5"
+        role="group"
+        aria-label="Guitar tuning"
+      >
+        {TUNING_LIST.map((t) => {
+          const active = tuning === t.id
+          const isDropD = t.id === 'drop_d'
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => onChange(t.id)}
+              aria-pressed={active}
+              title={t.label}
+              className={`px-2.5 py-1 rounded-[9px] text-xs font-semibold transition-all duration-150 cursor-pointer ${
+                active
+                  ? isDropD
+                    ? 'bg-[color:var(--accent-character)]/22 text-[color:var(--accent-character-glow)] border border-[color:var(--accent-character)]/45 shadow-[0_0_12px_rgba(242,165,65,0.2)]'
+                    : 'bg-[color:var(--accent-root)]/22 text-[#7ef0f4] border border-[color:var(--accent-root)]/40'
+                  : 'text-white/55 hover:text-white/85 border border-transparent'
+              }`}
+            >
+              {t.shortLabel}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 export function HeaderBar({
   focusMode,
   root,
   scale,
+  tuning,
   onRootChange,
   onScaleChange,
+  onTuningChange,
   modeLabel,
   patternEnabled,
   positionLabel,
@@ -135,7 +184,6 @@ export function HeaderBar({
   onOpenBackingTrack,
   hasBtForKey,
   clsPanel,
-  clsChip,
   clsBtn,
   clsBtnPrimary,
 }: HeaderBarProps) {
@@ -143,22 +191,64 @@ export function HeaderBar({
   const btTitle = btDisabled
     ? 'Backing track unavailable at the moment'
     : 'Open backing tracks'
-  const posText = patternEnabled ? positionLabel : 'Off'
+  const posText = patternEnabled ? positionLabel : 'Full Neck'
   const clsIconBtn = iconBtnClass(clsBtn)
 
-  const brandedShell = [
-    clsPanel,
-    'backdrop-blur',
-    'bg-[color:var(--brand-secondary)]/35',
-    'border-[color:var(--border)]',
-  ].join(' ')
+  const positionStepper = (
+    <div className="inline-flex items-center rounded-xl border border-white/12 bg-[#070d16]/90 p-0.5 shadow-inner">
+      <button
+        type="button"
+        onClick={onLower}
+        disabled={!canShift}
+        className="inline-flex items-center justify-center w-8 h-8 rounded-[9px] text-white/80 hover:text-white hover:bg-white/10 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+        title="Lower position"
+        aria-label="Lower position"
+      >
+        <ChevronLeftIcon />
+      </button>
+
+      <div className="px-3 text-xs font-semibold tracking-wide text-white/90 min-w-[82px] text-center select-none">
+        {posText}
+      </div>
+
+      <button
+        type="button"
+        onClick={onRaise}
+        disabled={!canShift}
+        className="inline-flex items-center justify-center w-8 h-8 rounded-[9px] text-white/80 hover:text-white hover:bg-white/10 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+        title="Raise position"
+        aria-label="Raise position"
+      >
+        <ChevronRightIcon />
+      </button>
+    </div>
+  )
 
   if (!focusMode) {
     return (
-      <div className={`${brandedShell} px-3 py-2`}>
-        <div className="flex items-center gap-3 whitespace-nowrap">
-          {/* LEFT: key/scale + BT */}
-          <div className="flex items-end gap-2">
+      <header className={`${clsPanel} px-3.5 py-2.5`}>
+        <div className="flex items-center justify-between gap-3 whitespace-nowrap">
+          {/* LEFT: brand emblem + key/scale + tuning + BT */}
+          <div className="flex items-end gap-3">
+            <div className="flex items-center gap-2.5 self-center pr-2 border-r border-white/10">
+              <div className="w-9 h-9 rounded-xl overflow-hidden border border-white/15 bg-[#070d16] shadow-[0_0_18px_rgba(31,164,169,0.2)] shrink-0">
+                <img
+                  src="/Icon.png"
+                  alt="Fretboard Modes"
+                  className="w-full h-full object-cover"
+                  draggable={false}
+                />
+              </div>
+              <div className="hidden xl:flex flex-col leading-tight">
+                <span className="text-sm font-bold tracking-tight text-white">
+                  Fretboard Modes
+                </span>
+                <span className="text-[10px] font-medium uppercase tracking-widest text-[color:var(--accent-root-glow)]/75">
+                  Studio
+                </span>
+              </div>
+            </div>
+
             <ScaleControls
               root={root}
               scale={scale}
@@ -167,6 +257,8 @@ export function HeaderBar({
               compact
               hasBtForKey={hasBtForKey}
             />
+
+            <TuningToggle tuning={tuning} onChange={onTuningChange} />
 
             <button
               type="button"
@@ -180,35 +272,9 @@ export function HeaderBar({
             </button>
           </div>
 
-          {/* CENTER: position + arrows */}
-          <div className="flex-1 flex items-center justify-center gap-2">
-            <button
-              type="button"
-              onClick={onLower}
-              disabled={!canShift}
-              className={clsIconBtn}
-              title="Lower position"
-              aria-label="Lower position"
-            >
-              <ChevronLeftIcon />
-            </button>
-
-            <div className={clsChip}>
-              <span className="text-sm font-medium text-white/90 min-w-[44px] text-center">
-                {posText}
-              </span>
-            </div>
-
-            <button
-              type="button"
-              onClick={onRaise}
-              disabled={!canShift}
-              className={clsIconBtn}
-              title="Raise position"
-              aria-label="Raise position"
-            >
-              <ChevronRightIcon />
-            </button>
+          {/* CENTER: unified position stepper */}
+          <div className="flex-1 flex items-center justify-center">
+            {positionStepper}
           </div>
 
           {/* RIGHT: settings + focus */}
@@ -232,26 +298,25 @@ export function HeaderBar({
             </button>
           </div>
         </div>
-      </div>
+      </header>
     )
   }
 
   // Focus mode
   return (
-    <div className={`${brandedShell} px-2 py-1.5`}>
+    <header className={`${clsPanel} px-3 py-1.5`}>
       <div className="flex items-center whitespace-nowrap">
-        {/* LEFT: mode label + BT */}
-        <div className="min-w-[260px] px-2 flex items-center gap-2">
-          <div
-            className="inline-flex items-center rounded-lg border px-3 py-1"
-            style={{
-              borderColor: 'rgba(159,183,193,0.28)',
-              backgroundColor: 'rgba(27,42,65,0.25)',
-            }}
-          >
-            <span className="text-base font-semibold tracking-wide text-[color:var(--brand-surface)]/90">
+        {/* LEFT: mode label + tuning badge + BT */}
+        <div className="min-w-[280px] flex items-center gap-2">
+          <div className="inline-flex items-center gap-2 rounded-xl border border-white/12 bg-[#070d16]/80 px-3 py-1">
+            <span className="text-sm font-semibold tracking-wide text-white/95">
               {modeLabel}
             </span>
+            {tuning === 'drop_d' ? (
+              <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-[color:var(--accent-character)]/20 text-[color:var(--accent-character-glow)] border border-[color:var(--accent-character)]/40">
+                Drop D
+              </span>
+            ) : null}
           </div>
 
           <button
@@ -267,38 +332,12 @@ export function HeaderBar({
         </div>
 
         {/* CENTER: arrows + position */}
-        <div className="flex-1 flex items-center justify-center gap-2">
-          <button
-            type="button"
-            onClick={onLower}
-            disabled={!canShift}
-            className={clsIconBtn}
-            title="Lower position"
-            aria-label="Lower position"
-          >
-            <ChevronLeftIcon />
-          </button>
-
-          <div className={clsChip}>
-            <span className="text-sm font-medium text-white/85 min-w-[44px] text-center">
-              {posText}
-            </span>
-          </div>
-
-          <button
-            type="button"
-            onClick={onRaise}
-            disabled={!canShift}
-            className={clsIconBtn}
-            title="Raise position"
-            aria-label="Raise position"
-          >
-            <ChevronRightIcon />
-          </button>
+        <div className="flex-1 flex items-center justify-center">
+          {positionStepper}
         </div>
 
         {/* RIGHT: exit */}
-        <div className="min-w-[180px] flex justify-end px-2">
+        <div className="min-w-[180px] flex justify-end">
           <button
             type="button"
             onClick={onExitFocus}
@@ -308,6 +347,6 @@ export function HeaderBar({
           </button>
         </div>
       </div>
-    </div>
+    </header>
   )
 }

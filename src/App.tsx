@@ -10,6 +10,7 @@ import { SplashScreen } from './components/SplashScreen'
 import type { ScaleKey } from './utils/scales'
 import { getScaleLabel } from './utils/scales'
 import type { KeyName } from './utils/keys'
+import type { TuningId } from './utils/music'
 import { getPositionCount } from './utils/patterns'
 
 import {
@@ -71,6 +72,7 @@ export default function App() {
 
   const [root, setRoot] = useState<KeyName>(initialPrefs.root)
   const [scale, setScale] = useState<ScaleKey>(initialPrefs.scale)
+  const [tuning, setTuning] = useState<TuningId>(initialPrefs.tuning)
   const [labelType, setLabelType] = useState<LabelType>(initialPrefs.labelType)
   const [theme] = useState<'dark' | 'light'>('dark')
   const [fretsCount, setFretsCount] = useState<number>(initialPrefs.fretsCount)
@@ -90,6 +92,7 @@ export default function App() {
     savePrefs({
       root,
       scale,
+      tuning,
       labelType,
       fretsCount,
       patternEnabled,
@@ -99,6 +102,7 @@ export default function App() {
   }, [
     root,
     scale,
+    tuning,
     labelType,
     fretsCount,
     patternEnabled,
@@ -156,9 +160,9 @@ export default function App() {
   }
 
   return (
-    <div className="h-screen overflow-hidden bg-black/50 text-white flex flex-col">
+    <div className="h-screen overflow-hidden fm-studio-bg text-white flex flex-col">
       {!isLandscape && (
-        <div className="fixed inset-0 z-50 bg-[color:var(--bg-fretboard)] text-white flex items-center justify-center p-6">
+        <div className="fixed inset-0 z-50 fm-studio-bg text-white flex items-center justify-center p-6">
           <div className="max-w-sm text-center">
             <div className="text-2xl font-semibold mb-2">
               Rotate your device
@@ -170,11 +174,12 @@ export default function App() {
         </div>
       )}
 
-      <div className="flex-1 min-h-0 flex flex-col px-3 pt-3 pb-2">
+      <div className="flex-1 min-h-0 flex flex-col px-3.5 pt-3 pb-3">
         <HeaderBar
           focusMode={focusMode}
           root={root}
           scale={scale}
+          tuning={tuning}
           onRootChange={(newRoot) => {
             setRoot(newRoot)
             setPatternOffset(0)
@@ -183,6 +188,7 @@ export default function App() {
             setScale(newScale)
             setPatternOffset(0)
           }}
+          onTuningChange={setTuning}
           modeLabel={modeLabel}
           patternEnabled={patternEnabled}
           positionLabel={positionLabel}
@@ -201,10 +207,11 @@ export default function App() {
           clsBtnPrimary={clsBtnPrimary}
         />
 
-        <div className="flex-1 min-h-0 mt-2">
+        <div className="flex-1 min-h-0 mt-3">
           <Fretboard
             root={root}
             scale={scale}
+            tuning={tuning}
             frets={fretsCount}
             labelType={labelType}
             theme={theme}
@@ -219,6 +226,8 @@ export default function App() {
       <SettingsDialog
         open={settingsOpen}
         scale={scale}
+        tuning={tuning}
+        onTuningChange={setTuning}
         patternEnabled={patternEnabled}
         onPatternEnabledChange={setPatternEnabled}
         showCharacteristic={showCharacteristic}
@@ -228,6 +237,7 @@ export default function App() {
         fretsCount={fretsCount}
         onFretsCountChange={(v) => setFretsCount(clampFrets(v))}
         onResetDefaults={() => {
+          setTuning(DEFAULT_PREFS.tuning)
           setPatternEnabled(DEFAULT_PREFS.patternEnabled)
           setShowCharacteristic(DEFAULT_PREFS.showCharacteristic)
           setLabelType(DEFAULT_PREFS.labelType)

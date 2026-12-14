@@ -1,6 +1,7 @@
 // src/utils/storage.ts
 
 import { normalizeKeyName, type KeyName } from './keys'
+import { isTuningId, type TuningId } from './music'
 import { SCALES, type ScaleKey } from './scales'
 
 export const MIN_FRETS = 1
@@ -11,6 +12,7 @@ export type LabelType = 'note' | 'interval'
 export type AppPrefs = {
   root: KeyName
   scale: ScaleKey
+  tuning: TuningId
   labelType: LabelType
   fretsCount: number
   patternEnabled: boolean
@@ -21,6 +23,7 @@ export type AppPrefs = {
 export const DEFAULT_PREFS: Readonly<AppPrefs> = {
   root: 'G',
   scale: 'major',
+  tuning: 'standard',
   labelType: 'note',
   fretsCount: 20,
   patternEnabled: true,
@@ -60,6 +63,7 @@ export function loadPrefs(): AppPrefs {
 
     const root = normalizeKeyName(rec.root) ?? DEFAULT_PREFS.root
     const scale = normalizeStoredScale(rec.scale) ?? DEFAULT_PREFS.scale
+    const tuning = isTuningId(rec.tuning) ? rec.tuning : DEFAULT_PREFS.tuning
     const labelType = isLabelType(rec.labelType)
       ? rec.labelType
       : DEFAULT_PREFS.labelType
@@ -84,6 +88,7 @@ export function loadPrefs(): AppPrefs {
     return {
       root,
       scale,
+      tuning,
       labelType,
       fretsCount,
       patternEnabled,

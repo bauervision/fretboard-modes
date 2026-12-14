@@ -40,21 +40,26 @@ export const ScaleControls: React.FC<ScaleControlsProps> = ({
 }) => {
   const scaleDefs = useMemo(() => listScaleDefs(SCALE_KEYS_IN_UI), [])
 
+  const selectClass =
+    'bg-[#070d16] text-white border border-white/14 hover:border-white/25 focus:outline-none focus:ring-2 focus:ring-[color:var(--accent-root)]/55 focus:border-[color:var(--accent-root)] rounded-xl px-2.5 py-1.5 text-sm font-medium cursor-pointer transition-colors'
+
   return (
-    <div className={`flex flex-wrap gap-3 ${compact ? 'mb-0' : 'mb-6'}`}>
+    <div
+      className={`flex flex-wrap items-end gap-2.5 ${compact ? 'mb-0' : 'mb-6'}`}
+    >
       <label className="flex flex-col">
-        <span className="mb-1 text-xs font-medium uppercase tracking-wider text-white/65">
+        <span className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-white/45">
           Key
         </span>
         <select
           value={root}
           onChange={(e) => onRootChange(e.target.value as KeyName)}
-          className="bg-[color:var(--bg-fretboard)]/85 text-white border border-white/15 hover:border-white/25 focus:outline-none focus:ring-2 focus:ring-[color:var(--accent-root)]/60 rounded-lg px-2.5 py-1.5 text-sm cursor-pointer"
+          className={selectClass}
         >
           {KEYS.map((k) => {
             const hasBt = hasBtForKey ? hasBtForKey(k) : false
             return (
-              <option key={k} value={k}>
+              <option key={k} value={k} className="bg-[#0b1320] text-white">
                 {k}
                 {hasBt ? '  ♪' : ''}
               </option>
@@ -64,16 +69,20 @@ export const ScaleControls: React.FC<ScaleControlsProps> = ({
       </label>
 
       <label className="flex flex-col">
-        <span className="mb-1 text-xs font-medium uppercase tracking-wider text-white/65">
-          Scale
+        <span className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-white/45">
+          Mode / Scale
         </span>
         <select
           value={scale}
           onChange={(e) => onScaleChange(e.target.value as ScaleKey)}
-          className="bg-[color:var(--bg-fretboard)]/85 text-white border border-white/15 hover:border-white/25 focus:outline-none focus:ring-2 focus:ring-[color:var(--accent-root)]/60 rounded-lg px-2.5 py-1.5 text-sm cursor-pointer"
+          className={selectClass}
         >
           {scaleDefs.map((def) => (
-            <option key={def.key} value={def.key}>
+            <option
+              key={def.key}
+              value={def.key}
+              className="bg-[#0b1320] text-white"
+            >
               {def.label}
             </option>
           ))}
