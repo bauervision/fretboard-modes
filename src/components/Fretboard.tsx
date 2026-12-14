@@ -19,6 +19,7 @@ export interface FretboardProps {
   activeExercise?: ResolvedExercise | null
   activeStepIndex?: number
   onSelectExerciseStep?: (stepIdx: number) => void
+  onPlayFretNote?: (midi: number) => void
   hideLegend?: boolean
   height?: number | string
 }
@@ -56,6 +57,7 @@ export default function Fretboard({
   activeExercise = null,
   activeStepIndex = 0,
   onSelectExerciseStep,
+  onPlayFretNote,
   hideLegend = false,
   height = '100%',
 }: FretboardProps) {
@@ -366,6 +368,22 @@ export default function Fretboard({
 
                 const fretDesc = fret === 0 ? 'open' : `fret ${fret}`
                 const titleText = `${tone.note} (${tone.interval}) · ${stringLabel} string, ${fretDesc}`
+                const cellMidi = openMidi + fret
+                const isInteractive =
+                  (isExercisePathCell && !!onSelectExerciseStep) ||
+                  !!onPlayFretNote
+
+                function handleDotClick() {
+                  if (
+                    isExercisePathCell &&
+                    onSelectExerciseStep &&
+                    exerciseStepIndices
+                  ) {
+                    onSelectExerciseStep(exerciseStepIndices[0])
+                  } else if (onPlayFretNote) {
+                    onPlayFretNote(cellMidi)
+                  }
+                }
 
                 return (
                   <div
@@ -373,16 +391,10 @@ export default function Fretboard({
                     className="relative flex items-center justify-center select-none h-full min-h-0"
                   >
                     <div
-                      className={`${dotClasses.join(' ')} ${isExercisePathCell && onSelectExerciseStep ? 'cursor-pointer' : ''}`}
+                      className={`${dotClasses.join(' ')} ${isInteractive ? 'cursor-pointer hover:scale-110' : ''}`}
                       style={style}
                       title={titleText}
-                      onClick={
-                        isExercisePathCell &&
-                        onSelectExerciseStep &&
-                        exerciseStepIndices
-                          ? () => onSelectExerciseStep(exerciseStepIndices[0])
-                          : undefined
-                      }
+                      onClick={isInteractive ? handleDotClick : undefined}
                     >
                       <span>{label}</span>
                       {activeTechBadge ? (

@@ -1,13 +1,18 @@
 // src/App.tsx
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Fretboard from './components/Fretboard'
 import { SettingsDialog, type SettingsTab } from './components/SettingsDialog'
 import { HeaderBar } from './components/HeaderBar'
 import { BackingTrackDialog } from './components/BackingTrackDialog'
 import { HomeScreen, type HomeLaunchConfig } from './components/HomeScreen'
-import { ExerciseBar } from './components/ExerciseBar'
+import { ExerciseBar, type SpeedOption } from './components/ExerciseBar'
 
+import {
+  getDefaultToneForGenre,
+  guitarAudio,
+  type GuitarToneId,
+} from './utils/audio'
 import {
   generateProceduralDrills,
   resolveCuratedLick,
@@ -49,6 +54,36 @@ type ActiveExerciseSelection =
   | { kind: 'lick'; lick: CuratedLickDef }
   | { kind: 'drill'; drillId: string }
   | null
+
+function computeStepDurationSec(
+  exercise: ResolvedExercise,
+  stepIndex: number,
+  speed: SpeedOption,
+): { stepSec: number; beatBefore: number; beatAfter: number } {
+  const effectiveBpm = Math.max(30, exercise.bpm * speed)
+  const beatSec = 60 / effectiveBpm
+
+  let beatBefore = 0
+  for (let i = 0; i < stepIndex; i++) {
+    beatBefore += exercise.steps[i]?.durationBeats ?? 0.5
+  }
+
+  const rawBeats = exercise.steps[stepIndex]?.durationBeats ?? 0.5
+  const beatAfter = beatBefore + rawBeats
+
+  // Apply musical swing ratio (~62/38) to 8th-note pairs when feel === 'swing'
+  let swungBeats = rawBeats
+  if (exercise.feel === 'swing' && Math.abs(rawBeats - 0.5) < 0.01) {
+    const frac = beatBefore - Math.floor(beatBefore)
+    swungBeats = frac < 0.25 ? 0.62 : 0.38
+  }
+
+  return {
+    stepSec: Math.max(0.08, swungBeats * beatSec),
+    beatBefore,
+    beatAfter,
+  }
+}
 
 export default function App() {
   const [view, setView] = useState<AppView>('home')
@@ -100,10 +135,15 @@ export default function App() {
     initialPrefs.patternOffset,
   )
 
-  // Active Exercise (Lick or Procedural Drill) + step cursor
+  // Active Exercise + live playback transport state
   const [exerciseSelection, setExerciseSelection] =
     useState<ActiveExerciseSelection>(null)
   const [activeStepIndex, setActiveStepIndex] = useState<number>(0)
+  const [isPlaying, setIsPlaying] = useState<boolean>(false)
+  const [loopEnabled, setLoopEnabled] = useState<boolean>(true)
+  const [clickEnabled, setClickEnabled] = useState<boolean>(false)
+  const [speed, setSpeed] = useState<SpeedOption>(1)
+  const [tone, setTone] = useState<GuitarToneId>('crunch')
 
   useEffect(() => {
     savePrefs({
@@ -154,7 +194,7 @@ export default function App() {
     [root, scale, tuning, fretsCount, actualOffset],
   )
 
-  // Active exercise auto-transposes whenever root, tuning, frets, or position changes!
+  // Active exercise auto-transposes whenever root, tuning, frets, or position changes
   const activeExercise: ResolvedExercise | null = useMemo(() => {
     if (!exerciseSelection) return null
     if (exerciseSelection.kind === 'lick') {
@@ -171,8 +211,176 @@ export default function App() {
     )
   }, [exerciseSelection, root, tuning, fretsCount, proceduralDrills])
 
-  const modeLabel = `${root} ${getScaleLabel(scale)}`
+  const playStepAudio = useCallback(
+    (exercise: ResolvedExercise, idx: number, currentSpeed: SpeedOption) => {
+      const step = exercise.steps[idx]
+      if (!step) return
+      const prevStep = idx > 0 ? exercise.steps[idx - 1] : undefined
+      const { stepSec } = computeStepDurationSec(exercise, idx, currentSpeed)
+      guitarAudio.playNote({
+        midi: step.midi,
+        durationSec: Math.max(0.22, stepSec * 1.15),
+        technique: step.technique,
+        bendSemitones: step.bendSemitones,
+        tone,
+        fromMidi: prevStep?.midi,
+      })
+    },
+    [tone],
+  )
 
+  // Sequencer timer loop during live playback
+  const timerRef = useRef<number | null>(null)
+  const stepCursorRef = useRef<number>(activeStepIndex)
+  stepCursorRef.current = activeStepIndex
+
+  useEffect(() => {
+    if (!isPlaying || !activeExercise || view !== 'studio') {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current)
+        timerRef.current = null
+      }
+      return
+    }
+
+    let cancelled = false
+
+    const scheduleStep = (idx: number) => {
+      if (cancelled) return
+      const total = activeExercise.steps.length
+      if (total === 0) {
+        setIsPlaying(false)
+        return
+      }
+
+      const safeIdx = clampMod(idx, total)
+      setActiveStepIndex(safeIdx)
+
+      const { stepSec, beatBefore } = computeStepDurationSec(
+        activeExercise,
+        safeIdx,
+        speed,
+      )
+
+      if (clickEnabled) {
+        const beatFloor = Math.floor(beatBefore + 0.001)
+        const isOnBeat = Math.abs(beatBefore - beatFloor) < 0.05
+        if (isOnBeat) {
+          guitarAudio.playClick(beatFloor % 4 === 0)
+        }
+      }
+
+      playStepAudio(activeExercise, safeIdx, speed)
+
+      timerRef.current = window.setTimeout(() => {
+        if (cancelled) return
+        if (safeIdx + 1 >= total) {
+          if (loopEnabled) {
+            scheduleStep(0)
+          } else {
+            setIsPlaying(false)
+          }
+        } else {
+          scheduleStep(safeIdx + 1)
+        }
+      }, stepSec * 1000)
+    }
+
+    scheduleStep(stepCursorRef.current)
+
+    return () => {
+      cancelled = true
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current)
+        timerRef.current = null
+      }
+    }
+  }, [
+    isPlaying,
+    activeExercise,
+    view,
+    speed,
+    loopEnabled,
+    clickEnabled,
+    playStepAudio,
+  ])
+
+  const handleSelectStepAndAudition = useCallback(
+    (idx: number) => {
+      if (!activeExercise) return
+      const safeIdx = clampMod(idx, activeExercise.steps.length)
+      setIsPlaying(false)
+      setActiveStepIndex(safeIdx)
+      playStepAudio(activeExercise, safeIdx, speed)
+    },
+    [activeExercise, playStepAudio, speed],
+  )
+
+  const handlePlayFretNote = useCallback(
+    (midi: number) => {
+      guitarAudio.playNote({
+        midi,
+        durationSec: 0.65,
+        technique: 'pick',
+        tone,
+      })
+    },
+    [tone],
+  )
+
+  // Keyboard shortcuts in Studio (Space play/pause, Left/Right step/pos, F focus, M click)
+  useEffect(() => {
+    if (view !== 'studio' || settingsOpen || btOpen) return
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'SELECT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable)
+      ) {
+        return
+      }
+
+      if (e.code === 'Space' && activeExercise) {
+        e.preventDefault()
+        setIsPlaying((p) => !p)
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault()
+        if (activeExercise) {
+          handleSelectStepAndAudition(activeStepIndex - 1)
+        } else if (patternEnabled) {
+          setPatternOffset((v) => v - 1)
+        }
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault()
+        if (activeExercise) {
+          handleSelectStepAndAudition(activeStepIndex + 1)
+        } else if (patternEnabled) {
+          setPatternOffset((v) => v + 1)
+        }
+      } else if (e.key.toLowerCase() === 'f') {
+        setFocusMode((f) => !f)
+      } else if (e.key.toLowerCase() === 'm' && activeExercise) {
+        setClickEnabled((c) => !c)
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [
+    view,
+    settingsOpen,
+    btOpen,
+    activeExercise,
+    activeStepIndex,
+    patternEnabled,
+    handleSelectStepAndAudition,
+  ])
+
+  const modeLabel = `${root} ${getScaleLabel(scale)}`
   const canShift = patternEnabled && !activeExercise
 
   const clsPanel = panelClass(dark)
@@ -191,6 +399,7 @@ export default function App() {
   )
 
   const handleLaunchPreset = useCallback((config: HomeLaunchConfig) => {
+    setIsPlaying(false)
     setRoot(config.root)
     setScale(config.scale)
     setTuning(config.tuning)
@@ -199,6 +408,7 @@ export default function App() {
     if (config.genreId) {
       const featured = getFeaturedLickForGenre(config.genreId)
       setExerciseSelection({ kind: 'lick', lick: featured })
+      setTone(getDefaultToneForGenre(config.genreId))
       setActiveStepIndex(0)
     } else {
       setExerciseSelection(null)
@@ -208,26 +418,31 @@ export default function App() {
   }, [])
 
   const handleSelectLick = useCallback((lick: CuratedLickDef) => {
+    setIsPlaying(false)
     setScale(lick.scale)
     setTuning(lick.recommendedTuning)
     setPatternOffset(0)
+    setTone(getDefaultToneForGenre(lick.genre))
     setExerciseSelection({ kind: 'lick', lick })
     setActiveStepIndex(0)
     setSettingsOpen(false)
   }, [])
 
   const handleSelectDrill = useCallback((drill: ResolvedExercise) => {
+    setIsPlaying(false)
     setExerciseSelection({ kind: 'drill', drillId: drill.id })
     setActiveStepIndex(0)
     setSettingsOpen(false)
   }, [])
 
   const handleClearExercise = useCallback(() => {
+    setIsPlaying(false)
     setExerciseSelection(null)
     setActiveStepIndex(0)
   }, [])
 
   function onOpenBackingTrack() {
+    setIsPlaying(false)
     setBtOpen(true)
   }
 
@@ -263,22 +478,23 @@ export default function App() {
         </div>
       )}
 
-      <div className="flex-1 min-h-0 flex flex-col px-3.5 pt-3 pb-3">
+      <div className="flex-1 min-h-0 flex flex-col px-3.5 pt-2.5 pb-2.5">
         <HeaderBar
           focusMode={focusMode}
           root={root}
           scale={scale}
           tuning={tuning}
           onRootChange={(newRoot) => {
+            setIsPlaying(false)
             setRoot(newRoot)
             setPatternOffset(0)
             setActiveStepIndex(0)
           }}
           onScaleChange={(newScale) => {
+            setIsPlaying(false)
             setScale(newScale)
             setPatternOffset(0)
             setActiveStepIndex(0)
-            // Clear curated lick if user manually switches to a different scale
             if (
               exerciseSelection?.kind === 'lick' &&
               exerciseSelection.lick.scale !== newScale
@@ -287,6 +503,7 @@ export default function App() {
             }
           }}
           onTuningChange={(newTuning) => {
+            setIsPlaying(false)
             setTuning(newTuning)
             setActiveStepIndex(0)
           }}
@@ -297,15 +514,18 @@ export default function App() {
           onLower={() => setPatternOffset((v) => v - 1)}
           onRaise={() => setPatternOffset((v) => v + 1)}
           onOpenSettings={() => {
+            setIsPlaying(false)
             setSettingsTab('settings')
             setSettingsOpen(true)
           }}
           onOpenExercises={() => {
+            setIsPlaying(false)
             setSettingsTab('exercises')
             setSettingsOpen(true)
           }}
           hasActiveExercise={activeExercise !== null}
           onGoHome={() => {
+            setIsPlaying(false)
             setSettingsOpen(false)
             setBtOpen(false)
             setFocusMode(false)
@@ -322,7 +542,7 @@ export default function App() {
           clsBtnPrimary={clsBtnPrimary}
         />
 
-        <div className="flex-1 min-h-0 mt-3 flex flex-col">
+        <div className="flex-1 min-h-0 mt-2 flex flex-col">
           <div className="flex-1 min-h-0">
             <Fretboard
               root={root}
@@ -336,7 +556,8 @@ export default function App() {
               showCharacteristic={showCharacteristic}
               activeExercise={activeExercise}
               activeStepIndex={activeStepIndex}
-              onSelectExerciseStep={setActiveStepIndex}
+              onSelectExerciseStep={handleSelectStepAndAudition}
+              onPlayFretNote={handlePlayFretNote}
               hideLegend={activeExercise !== null}
               height="100%"
             />
@@ -346,18 +567,25 @@ export default function App() {
             <ExerciseBar
               exercise={activeExercise}
               activeStepIndex={activeStepIndex}
-              onSelectStep={setActiveStepIndex}
+              isPlaying={isPlaying}
+              loopEnabled={loopEnabled}
+              clickEnabled={clickEnabled}
+              speed={speed}
+              tone={tone}
+              onTogglePlay={() => setIsPlaying((p) => !p)}
+              onToggleLoop={() => setLoopEnabled((l) => !l)}
+              onToggleClick={() => setClickEnabled((c) => !c)}
+              onSpeedChange={setSpeed}
+              onToneChange={setTone}
+              onSelectStep={handleSelectStepAndAudition}
               onPrevStep={() =>
-                setActiveStepIndex((i) =>
-                  clampMod(i - 1, activeExercise.steps.length),
-                )
+                handleSelectStepAndAudition(activeStepIndex - 1)
               }
               onNextStep={() =>
-                setActiveStepIndex((i) =>
-                  clampMod(i + 1, activeExercise.steps.length),
-                )
+                handleSelectStepAndAudition(activeStepIndex + 1)
               }
               onOpenLibrary={() => {
+                setIsPlaying(false)
                 setSettingsTab('exercises')
                 setSettingsOpen(true)
               }}
