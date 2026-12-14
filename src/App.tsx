@@ -2,11 +2,19 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Fretboard from './components/Fretboard'
-import { SettingsDialog } from './components/SettingsDialog'
+import { SettingsDialog, type SettingsTab } from './components/SettingsDialog'
 import { HeaderBar } from './components/HeaderBar'
 import { BackingTrackDialog } from './components/BackingTrackDialog'
 import { HomeScreen, type HomeLaunchConfig } from './components/HomeScreen'
+import { ExerciseBar } from './components/ExerciseBar'
 
+import {
+  generateProceduralDrills,
+  resolveCuratedLick,
+  type CuratedLickDef,
+  type ResolvedExercise,
+} from './utils/exercises'
+import { getFeaturedLickForGenre } from './utils/licks'
 import type { ScaleKey } from './utils/scales'
 import { getScaleLabel } from './utils/scales'
 import type { KeyName } from './utils/keys'
@@ -36,6 +44,11 @@ import {
 } from './utils/storage'
 
 type AppView = 'home' | 'studio'
+
+type ActiveExerciseSelection =
+  | { kind: 'lick'; lick: CuratedLickDef }
+  | { kind: 'drill'; drillId: string }
+  | null
 
 export default function App() {
   const [view, setView] = useState<AppView>('home')
@@ -87,6 +100,11 @@ export default function App() {
     initialPrefs.patternOffset,
   )
 
+  // Active Exercise (Lick or Procedural Drill) + step cursor
+  const [exerciseSelection, setExerciseSelection] =
+    useState<ActiveExerciseSelection>(null)
+  const [activeStepIndex, setActiveStepIndex] = useState<number>(0)
+
   useEffect(() => {
     savePrefs({
       root,
@@ -111,6 +129,7 @@ export default function App() {
 
   // Settings + Focus + Backing tracks dialogs
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false)
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>('settings')
   const [focusMode, setFocusMode] = useState<boolean>(false)
   const [btOpen, setBtOpen] = useState<boolean>(false)
 
@@ -122,9 +141,39 @@ export default function App() {
   const actualOffset = clampMod(patternOffset, boxCount)
   const positionLabel = `Pos ${actualOffset + 1} / ${boxCount}`
 
+  // Procedural drills adapt live to current root, scale, tuning, frets & position
+  const proceduralDrills = useMemo(
+    () =>
+      generateProceduralDrills({
+        root,
+        scale,
+        tuning,
+        frets: fretsCount,
+        offset: actualOffset,
+      }),
+    [root, scale, tuning, fretsCount, actualOffset],
+  )
+
+  // Active exercise auto-transposes whenever root, tuning, frets, or position changes!
+  const activeExercise: ResolvedExercise | null = useMemo(() => {
+    if (!exerciseSelection) return null
+    if (exerciseSelection.kind === 'lick') {
+      return resolveCuratedLick(exerciseSelection.lick, {
+        root,
+        tuning,
+        frets: fretsCount,
+      })
+    }
+    return (
+      proceduralDrills.find((d) => d.id === exerciseSelection.drillId) ??
+      proceduralDrills[0] ??
+      null
+    )
+  }, [exerciseSelection, root, tuning, fretsCount, proceduralDrills])
+
   const modeLabel = `${root} ${getScaleLabel(scale)}`
 
-  const canShift = patternEnabled
+  const canShift = patternEnabled && !activeExercise
 
   const clsPanel = panelClass(dark)
   const clsChip = chipClass(dark)
@@ -147,7 +196,35 @@ export default function App() {
     setTuning(config.tuning)
     setPatternOffset(0)
     setFocusMode(false)
+    if (config.genreId) {
+      const featured = getFeaturedLickForGenre(config.genreId)
+      setExerciseSelection({ kind: 'lick', lick: featured })
+      setActiveStepIndex(0)
+    } else {
+      setExerciseSelection(null)
+      setActiveStepIndex(0)
+    }
     setView('studio')
+  }, [])
+
+  const handleSelectLick = useCallback((lick: CuratedLickDef) => {
+    setScale(lick.scale)
+    setTuning(lick.recommendedTuning)
+    setPatternOffset(0)
+    setExerciseSelection({ kind: 'lick', lick })
+    setActiveStepIndex(0)
+    setSettingsOpen(false)
+  }, [])
+
+  const handleSelectDrill = useCallback((drill: ResolvedExercise) => {
+    setExerciseSelection({ kind: 'drill', drillId: drill.id })
+    setActiveStepIndex(0)
+    setSettingsOpen(false)
+  }, [])
+
+  const handleClearExercise = useCallback(() => {
+    setExerciseSelection(null)
+    setActiveStepIndex(0)
   }, [])
 
   function onOpenBackingTrack() {
@@ -195,19 +272,39 @@ export default function App() {
           onRootChange={(newRoot) => {
             setRoot(newRoot)
             setPatternOffset(0)
+            setActiveStepIndex(0)
           }}
           onScaleChange={(newScale) => {
             setScale(newScale)
             setPatternOffset(0)
+            setActiveStepIndex(0)
+            // Clear curated lick if user manually switches to a different scale
+            if (
+              exerciseSelection?.kind === 'lick' &&
+              exerciseSelection.lick.scale !== newScale
+            ) {
+              setExerciseSelection(null)
+            }
           }}
-          onTuningChange={setTuning}
+          onTuningChange={(newTuning) => {
+            setTuning(newTuning)
+            setActiveStepIndex(0)
+          }}
           modeLabel={modeLabel}
           patternEnabled={patternEnabled}
           positionLabel={positionLabel}
           canShift={canShift}
           onLower={() => setPatternOffset((v) => v - 1)}
           onRaise={() => setPatternOffset((v) => v + 1)}
-          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenSettings={() => {
+            setSettingsTab('settings')
+            setSettingsOpen(true)
+          }}
+          onOpenExercises={() => {
+            setSettingsTab('exercises')
+            setSettingsOpen(true)
+          }}
+          hasActiveExercise={activeExercise !== null}
           onGoHome={() => {
             setSettingsOpen(false)
             setBtOpen(false)
@@ -225,24 +322,57 @@ export default function App() {
           clsBtnPrimary={clsBtnPrimary}
         />
 
-        <div className="flex-1 min-h-0 mt-3">
-          <Fretboard
-            root={root}
-            scale={scale}
-            tuning={tuning}
-            frets={fretsCount}
-            labelType={labelType}
-            theme={theme}
-            patternEnabled={patternEnabled}
-            patternOffset={patternOffset}
-            showCharacteristic={showCharacteristic}
-            height="100%"
-          />
+        <div className="flex-1 min-h-0 mt-3 flex flex-col">
+          <div className="flex-1 min-h-0">
+            <Fretboard
+              root={root}
+              scale={scale}
+              tuning={tuning}
+              frets={fretsCount}
+              labelType={labelType}
+              theme={theme}
+              patternEnabled={patternEnabled}
+              patternOffset={patternOffset}
+              showCharacteristic={showCharacteristic}
+              activeExercise={activeExercise}
+              activeStepIndex={activeStepIndex}
+              onSelectExerciseStep={setActiveStepIndex}
+              hideLegend={activeExercise !== null}
+              height="100%"
+            />
+          </div>
+
+          {activeExercise ? (
+            <ExerciseBar
+              exercise={activeExercise}
+              activeStepIndex={activeStepIndex}
+              onSelectStep={setActiveStepIndex}
+              onPrevStep={() =>
+                setActiveStepIndex((i) =>
+                  clampMod(i - 1, activeExercise.steps.length),
+                )
+              }
+              onNextStep={() =>
+                setActiveStepIndex((i) =>
+                  clampMod(i + 1, activeExercise.steps.length),
+                )
+              }
+              onOpenLibrary={() => {
+                setSettingsTab('exercises')
+                setSettingsOpen(true)
+              }}
+              onCloseExercise={handleClearExercise}
+              clsBtn={clsBtn}
+            />
+          ) : null}
         </div>
       </div>
 
       <SettingsDialog
         open={settingsOpen}
+        activeTab={settingsTab}
+        onTabChange={setSettingsTab}
+        root={root}
         scale={scale}
         tuning={tuning}
         onTuningChange={setTuning}
@@ -254,6 +384,11 @@ export default function App() {
         onLabelTypeChange={setLabelType}
         fretsCount={fretsCount}
         onFretsCountChange={(v) => setFretsCount(clampFrets(v))}
+        proceduralDrills={proceduralDrills}
+        activeExerciseId={activeExercise?.id ?? null}
+        onSelectLick={handleSelectLick}
+        onSelectDrill={handleSelectDrill}
+        onClearExercise={handleClearExercise}
         onResetDefaults={() => {
           setTuning(DEFAULT_PREFS.tuning)
           setPatternEnabled(DEFAULT_PREFS.patternEnabled)
@@ -264,6 +399,7 @@ export default function App() {
         }}
         onClose={() => setSettingsOpen(false)}
         clsBtn={clsBtn}
+        clsBtnPrimary={clsBtnPrimary}
         clsChip={clsChip}
       />
 

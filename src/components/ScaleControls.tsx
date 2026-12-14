@@ -41,14 +41,14 @@ export const ScaleControls: React.FC<ScaleControlsProps> = ({
   const scaleDefs = useMemo(() => listScaleDefs(SCALE_KEYS_IN_UI), [])
 
   const selectClass =
-    'bg-[#070d16] text-white border border-white/14 hover:border-white/25 focus:outline-none focus:ring-2 focus:ring-[color:var(--accent-root)]/55 focus:border-[color:var(--accent-root)] rounded-xl px-2.5 py-1.5 text-sm font-medium cursor-pointer transition-colors'
+    'bg-[#070d16] text-white border border-white/14 hover:border-white/25 focus:outline-none focus:ring-2 focus:ring-[color:var(--accent-root)]/55 focus:border-[color:var(--accent-root)] rounded-xl px-2 py-1 text-xs sm:text-sm font-medium cursor-pointer transition-colors'
 
   return (
     <div
-      className={`flex flex-wrap items-end gap-2.5 ${compact ? 'mb-0' : 'mb-6'}`}
+      className={`flex items-end gap-2 ${compact ? 'flex-nowrap mb-0' : 'flex-wrap mb-6'}`}
     >
-      <label className="flex flex-col">
-        <span className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-white/45">
+      <label className="flex flex-col shrink-0">
+        <span className="mb-0.5 text-[10px] font-semibold uppercase tracking-widest text-white/45">
           Key
         </span>
         <select
@@ -68,8 +68,8 @@ export const ScaleControls: React.FC<ScaleControlsProps> = ({
         </select>
       </label>
 
-      <label className="flex flex-col">
-        <span className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-white/45">
+      <label className="flex flex-col shrink-0">
+        <span className="mb-0.5 text-[10px] font-semibold uppercase tracking-widest text-white/45">
           Mode / Scale
         </span>
         <select

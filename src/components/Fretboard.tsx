@@ -1,6 +1,7 @@
 // src/components/Fretboard.tsx
 
 import { useMemo } from 'react'
+import { TECHNIQUE_BADGE, type ResolvedExercise } from '../utils/exercises'
 import { getScaleData, getTuningDef, type TuningId } from '../utils/music'
 import { computePatternPositions } from '../utils/patterns'
 import type { LabelType } from '../utils/storage'
@@ -15,6 +16,10 @@ export interface FretboardProps {
   patternEnabled: boolean
   patternOffset: number
   showCharacteristic?: boolean
+  activeExercise?: ResolvedExercise | null
+  activeStepIndex?: number
+  onSelectExerciseStep?: (stepIdx: number) => void
+  hideLegend?: boolean
   height?: number | string
 }
 
@@ -25,15 +30,17 @@ const MARKER_FRETS = new Set([3, 5, 7, 9, 12, 15, 17, 19, 21, 24])
 function getDotSizeClass(frets: number, isInPattern: boolean): string {
   if (frets > 20) {
     return isInPattern
-      ? 'w-[26px] h-[26px] text-[10px]'
-      : 'w-[22px] h-[22px] text-[10px]'
+      ? 'h-[min(26px,84%)] aspect-square text-[10px]'
+      : 'h-[min(22px,74%)] aspect-square text-[9px]'
   }
   if (frets > 15) {
     return isInPattern
-      ? 'w-[31px] h-[31px] text-[11px]'
-      : 'w-[26px] h-[26px] text-[10px]'
+      ? 'h-[min(31px,86%)] aspect-square text-[10px] sm:text-[11px]'
+      : 'h-[min(25px,76%)] aspect-square text-[9px] sm:text-[10px]'
   }
-  return isInPattern ? 'w-9 h-9 text-xs' : 'w-7 h-7 text-[11px]'
+  return isInPattern
+    ? 'h-[min(36px,88%)] aspect-square text-xs'
+    : 'h-[min(28px,78%)] aspect-square text-[10px]'
 }
 
 export default function Fretboard({
@@ -46,6 +53,10 @@ export default function Fretboard({
   patternEnabled,
   patternOffset,
   showCharacteristic = true,
+  activeExercise = null,
+  activeStepIndex = 0,
+  onSelectExerciseStep,
+  hideLegend = false,
   height = '100%',
 }: FretboardProps) {
   const scaleData = useMemo(() => getScaleData(root, scale), [root, scale])
@@ -54,6 +65,24 @@ export default function Fretboard({
     () => tuningDef.midiLowToHigh.slice().reverse(),
     [tuningDef],
   )
+
+  const exerciseLookup = useMemo(() => {
+    if (!activeExercise) return null
+    const map = new Map<string, number[]>()
+    activeExercise.steps.forEach((step, idx) => {
+      const k = `${step.stringIdx}-${step.fret}`
+      const existing = map.get(k)
+      if (existing) existing.push(idx)
+      else map.set(k, [idx])
+    })
+    return map
+  }, [activeExercise])
+
+  const activeStep = activeExercise
+    ? (activeExercise.steps[
+        Math.max(0, Math.min(activeExercise.steps.length - 1, activeStepIndex))
+      ] ?? null)
+    : null
 
   const pattern = useMemo(() => {
     if (!patternEnabled) return null
@@ -82,7 +111,7 @@ export default function Fretboard({
         {/* Left string-name gutter (separate from open-string scale notes) */}
         <div
           className="w-8 shrink-0 grid pr-2 select-none"
-          style={{ gridTemplateRows: 'repeat(6, 1fr)' }}
+          style={{ gridTemplateRows: 'repeat(6, minmax(0, 1fr))' }}
           aria-hidden="true"
         >
           {tuningDef.displayLabelsHighToLow.map((stringLabel, idx) => {
@@ -163,7 +192,7 @@ export default function Fretboard({
           {/* String lines (progressively thicker wound steel toward 6th string) */}
           <div
             className="pointer-events-none absolute inset-0 grid"
-            style={{ gridTemplateRows: 'repeat(6, 1fr)' }}
+            style={{ gridTemplateRows: 'repeat(6, minmax(0, 1fr))' }}
           >
             {Array.from({ length: 6 }).map((_, sIdx) => {
               const thickness = 1 + sIdx * 0.34
@@ -228,7 +257,7 @@ export default function Fretboard({
             className="grid w-full h-full"
             style={{
               gridTemplateColumns: `repeat(${colCount}, minmax(0, 1fr))`,
-              gridTemplateRows: 'repeat(6, 1fr)',
+              gridTemplateRows: 'repeat(6, minmax(0, 1fr))',
             }}
           >
             {displayOpenMidis.map((openMidi, sIdx) => {
@@ -243,9 +272,29 @@ export default function Fretboard({
                   return <div key={`${sIdx}-${fret}`} />
                 }
 
-                const isInPattern = patternEnabled
-                  ? (patternFrets?.includes(fret) ?? false)
-                  : true
+                const cellKey = `${sIdx}-${fret}`
+                const exerciseStepIndices = exerciseLookup?.get(cellKey)
+                const isExerciseActiveCell =
+                  activeStep !== null &&
+                  activeStep.stringIdx === sIdx &&
+                  activeStep.fret === fret
+                const isExercisePathCell =
+                  exerciseStepIndices !== undefined &&
+                  exerciseStepIndices.length > 0
+                const isRecentTrailCell =
+                  !isExerciseActiveCell &&
+                  activeStep !== null &&
+                  (exerciseStepIndices?.some(
+                    (idx) =>
+                      idx < activeStep.index && idx >= activeStep.index - 2,
+                  ) ??
+                    false)
+
+                const isInPattern = activeExercise
+                  ? isExercisePathCell
+                  : patternEnabled
+                    ? (patternFrets?.includes(fret) ?? false)
+                    : true
 
                 const isRoot = tone.isRoot
                 const isChar = showCharacteristic && tone.isCharacteristic
@@ -261,7 +310,15 @@ export default function Fretboard({
 
                 const style: React.CSSProperties = {}
 
-                if (isInPattern) {
+                if (isExerciseActiveCell) {
+                  dotClasses.push('scale-115 font-bold text-[#041418]')
+                  style.background = isChar
+                    ? 'linear-gradient(135deg, #ffe08a 0%, #f59e0b 100%)'
+                    : 'linear-gradient(135deg, #6ef7fb 0%, #19c3c9 100%)'
+                  style.boxShadow = isChar
+                    ? '0 0 0 3px rgba(252, 197, 88, 0.45), 0 0 24px rgba(242, 165, 65, 0.85)'
+                    : '0 0 0 3px rgba(110, 247, 251, 0.45), 0 0 24px rgba(40, 211, 217, 0.85)'
+                } else if (isInPattern) {
                   if (isRoot) {
                     dotClasses.push('text-[#041418] font-bold')
                     style.background =
@@ -279,8 +336,9 @@ export default function Fretboard({
                     dotClasses.push('text-[#eef7fa]')
                     style.background =
                       'linear-gradient(135deg, #17667a 0%, #0d404f 100%)'
-                    style.boxShadow =
-                      'inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 0 0 1px rgba(127, 227, 231, 0.25), 0 3px 8px rgba(0, 0, 0, 0.42)'
+                    style.boxShadow = isRecentTrailCell
+                      ? '0 0 0 2px rgba(40, 211, 217, 0.5), 0 0 12px rgba(40, 211, 217, 0.3)'
+                      : 'inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 0 0 1px rgba(127, 227, 231, 0.25), 0 3px 8px rgba(0, 0, 0, 0.42)'
                   }
                 } else {
                   if (isRoot) {
@@ -301,20 +359,37 @@ export default function Fretboard({
                   }
                 }
 
+                const activeTechBadge =
+                  isExerciseActiveCell && activeStep
+                    ? TECHNIQUE_BADGE[activeStep.technique]
+                    : ''
+
                 const fretDesc = fret === 0 ? 'open' : `fret ${fret}`
                 const titleText = `${tone.note} (${tone.interval}) · ${stringLabel} string, ${fretDesc}`
 
                 return (
                   <div
-                    key={`${sIdx}-${fret}`}
-                    className="relative flex items-center justify-center select-none h-full"
+                    key={cellKey}
+                    className="relative flex items-center justify-center select-none h-full min-h-0"
                   >
                     <div
-                      className={dotClasses.join(' ')}
+                      className={`${dotClasses.join(' ')} ${isExercisePathCell && onSelectExerciseStep ? 'cursor-pointer' : ''}`}
                       style={style}
                       title={titleText}
+                      onClick={
+                        isExercisePathCell &&
+                        onSelectExerciseStep &&
+                        exerciseStepIndices
+                          ? () => onSelectExerciseStep(exerciseStepIndices[0])
+                          : undefined
+                      }
                     >
                       <span>{label}</span>
+                      {activeTechBadge ? (
+                        <span className="absolute -top-2.5 -right-2.5 px-1 py-0.2 rounded-md text-[9px] font-mono font-extrabold bg-[#070d16] text-[color:var(--accent-character-glow)] border border-[color:var(--accent-character)]/65 shadow-md leading-tight">
+                          {activeTechBadge}
+                        </span>
+                      ) : null}
                     </div>
                   </div>
                 )
@@ -356,89 +431,91 @@ export default function Fretboard({
         </div>
       </div>
 
-      {/* Compact Scale Formula + Legend strip */}
-      <div className="mt-2.5 px-3 py-2 rounded-xl fm-glass-panel flex items-center justify-between gap-4 text-xs">
-        <div className="flex items-center gap-1.5 min-w-0 overflow-x-auto">
-          <span className="text-white/45 font-medium uppercase tracking-wider text-[10px] mr-1 shrink-0">
-            Scale
-          </span>
-          {scaleData.notes.map((note, idx) => {
-            const interval = scaleData.intervals[idx] ?? ''
-            const isRoot = idx === 0
-            const isChar =
-              showCharacteristic &&
-              scaleData.characteristicIntervals.includes(interval)
+      {/* Compact Scale Formula + Legend strip (hidden when ExerciseBar is docked) */}
+      {!hideLegend ? (
+        <div className="mt-2.5 px-3 py-2 rounded-xl fm-glass-panel flex items-center justify-between gap-4 text-xs">
+          <div className="flex items-center gap-1.5 min-w-0 overflow-x-auto">
+            <span className="text-white/45 font-medium uppercase tracking-wider text-[10px] mr-1 shrink-0">
+              Scale
+            </span>
+            {scaleData.notes.map((note, idx) => {
+              const interval = scaleData.intervals[idx] ?? ''
+              const isRoot = idx === 0
+              const isChar =
+                showCharacteristic &&
+                scaleData.characteristicIntervals.includes(interval)
 
-            return (
-              <span
-                key={`${note}-${idx}`}
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 font-mono shrink-0 border"
-                style={{
-                  backgroundColor: isRoot
-                    ? 'rgba(31, 164, 169, 0.2)'
-                    : isChar
-                      ? 'rgba(242, 165, 65, 0.18)'
-                      : 'rgba(255, 255, 255, 0.04)',
-                  borderColor: isRoot
-                    ? 'rgba(40, 211, 217, 0.35)'
-                    : isChar
-                      ? 'rgba(242, 165, 65, 0.35)'
-                      : 'rgba(255, 255, 255, 0.08)',
-                  color: isRoot
-                    ? '#7ef0f4'
-                    : isChar
-                      ? '#fccb78'
-                      : 'rgba(236, 245, 250, 0.86)',
-                }}
-              >
-                <span className="font-semibold">{note}</span>
-                <span className="opacity-65 text-[10px]">{interval}</span>
-              </span>
-            )
-          })}
-        </div>
+              return (
+                <span
+                  key={`${note}-${idx}`}
+                  className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 font-mono shrink-0 border"
+                  style={{
+                    backgroundColor: isRoot
+                      ? 'rgba(31, 164, 169, 0.2)'
+                      : isChar
+                        ? 'rgba(242, 165, 65, 0.18)'
+                        : 'rgba(255, 255, 255, 0.04)',
+                    borderColor: isRoot
+                      ? 'rgba(40, 211, 217, 0.35)'
+                      : isChar
+                        ? 'rgba(242, 165, 65, 0.35)'
+                        : 'rgba(255, 255, 255, 0.08)',
+                    color: isRoot
+                      ? '#7ef0f4'
+                      : isChar
+                        ? '#fccb78'
+                        : 'rgba(236, 245, 250, 0.86)',
+                  }}
+                >
+                  <span className="font-semibold">{note}</span>
+                  <span className="opacity-65 text-[10px]">{interval}</span>
+                </span>
+              )
+            })}
+          </div>
 
-        <div className="flex items-center gap-3.5 shrink-0 text-white/65">
-          <span className="inline-flex items-center gap-1.5">
-            <span
-              className="w-2.5 h-2.5 rounded-full inline-block"
-              style={{
-                background: 'linear-gradient(135deg, #35dfe5, #179da2)',
-                boxShadow: '0 0 8px rgba(40, 211, 217, 0.45)',
-              }}
-            />
-            Root
-          </span>
-
-          {hasCharacteristic ? (
+          <div className="flex items-center gap-3.5 shrink-0 text-white/65">
             <span className="inline-flex items-center gap-1.5">
               <span
                 className="w-2.5 h-2.5 rounded-full inline-block"
                 style={{
-                  background: 'linear-gradient(135deg, #fcc558, #e58e26)',
-                  boxShadow: '0 0 8px rgba(242, 165, 65, 0.45)',
+                  background: 'linear-gradient(135deg, #35dfe5, #179da2)',
+                  boxShadow: '0 0 8px rgba(40, 211, 217, 0.45)',
                 }}
               />
-              Mode tone ({scaleData.characteristicIntervals.join(', ')})
+              Root
             </span>
-          ) : null}
 
-          <span className="inline-flex items-center gap-1.5">
-            <span
-              className="w-2.5 h-2.5 rounded-full inline-block"
-              style={{ backgroundColor: 'var(--brand-primary)' }}
-            />
-            {patternEnabled ? 'In Position' : 'Scale Tone'}
-          </span>
+            {hasCharacteristic ? (
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className="w-2.5 h-2.5 rounded-full inline-block"
+                  style={{
+                    background: 'linear-gradient(135deg, #fcc558, #e58e26)',
+                    boxShadow: '0 0 8px rgba(242, 165, 65, 0.45)',
+                  }}
+                />
+                Mode tone ({scaleData.characteristicIntervals.join(', ')})
+              </span>
+            ) : null}
 
-          {patternEnabled ? (
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full inline-block border border-white/35" />
-              Outside Box
+              <span
+                className="w-2.5 h-2.5 rounded-full inline-block"
+                style={{ backgroundColor: 'var(--brand-primary)' }}
+              />
+              {patternEnabled ? 'In Position' : 'Scale Tone'}
             </span>
-          ) : null}
+
+            {patternEnabled ? (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full inline-block border border-white/35" />
+                Outside Box
+              </span>
+            ) : null}
+          </div>
         </div>
-      </div>
+      ) : null}
     </div>
   )
 }

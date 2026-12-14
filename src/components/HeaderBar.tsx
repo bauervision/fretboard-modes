@@ -25,6 +25,8 @@ export type HeaderBarProps = {
   onRaise: () => void
 
   onOpenSettings: () => void
+  onOpenExercises: () => void
+  hasActiveExercise: boolean
   onGoHome: () => void
 
   onEnterFocus: () => void
@@ -128,8 +130,8 @@ function TuningToggle({
   onChange: (t: TuningId) => void
 }) {
   return (
-    <div className="flex flex-col">
-      <span className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-white/45">
+    <div className="flex flex-col shrink-0">
+      <span className="mb-0.5 text-[10px] font-semibold uppercase tracking-widest text-white/45">
         Tuning
       </span>
       <div
@@ -147,7 +149,7 @@ function TuningToggle({
               onClick={() => onChange(t.id)}
               aria-pressed={active}
               title={t.label}
-              className={`px-2.5 py-1 rounded-[9px] text-xs font-semibold transition-all duration-150 cursor-pointer ${
+              className={`px-2 py-1 rounded-[9px] text-xs font-semibold transition-all duration-150 cursor-pointer whitespace-nowrap ${
                 active
                   ? isDropD
                     ? 'bg-[color:var(--accent-character)]/22 text-[color:var(--accent-character-glow)] border border-[color:var(--accent-character)]/45 shadow-[0_0_12px_rgba(242,165,65,0.2)]'
@@ -179,6 +181,8 @@ export function HeaderBar({
   onLower,
   onRaise,
   onOpenSettings,
+  onOpenExercises,
+  hasActiveExercise,
   onGoHome,
   onEnterFocus,
   onExitFocus,
@@ -228,18 +232,18 @@ export function HeaderBar({
 
   if (!focusMode) {
     return (
-      <header className={`${clsPanel} px-3.5 py-2.5`}>
-        <div className="flex items-center justify-between gap-3 whitespace-nowrap">
+      <header className={`${clsPanel} shrink-0 px-3 py-2`}>
+        <div className="flex items-center justify-between gap-2 whitespace-nowrap">
           {/* LEFT: brand emblem (Home) + key/scale + tuning + BT */}
-          <div className="flex items-end gap-3">
+          <div className="flex items-end gap-2 shrink-0">
             <button
               type="button"
               onClick={onGoHome}
               title="Back to Home"
               aria-label="Back to Home"
-              className="group flex items-center gap-2.5 self-center pr-3 border-r border-white/10 rounded-xl hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent-root)] cursor-pointer transition-opacity"
+              className="group flex items-center gap-2 self-center pr-2.5 border-r border-white/10 rounded-xl hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent-root)] cursor-pointer transition-opacity shrink-0"
             >
-              <div className="w-9 h-9 rounded-xl overflow-hidden border border-white/15 group-hover:border-[color:var(--accent-root)]/50 bg-[#070d16] shadow-[0_0_18px_rgba(31,164,169,0.2)] shrink-0 transition-colors">
+              <div className="w-8 h-8 rounded-xl overflow-hidden border border-white/15 group-hover:border-[color:var(--accent-root)]/50 bg-[#070d16] shadow-[0_0_18px_rgba(31,164,169,0.2)] shrink-0 transition-colors">
                 <img
                   src="/Icon.png"
                   alt=""
@@ -281,12 +285,25 @@ export function HeaderBar({
           </div>
 
           {/* CENTER: unified position stepper */}
-          <div className="flex-1 flex items-center justify-center">
+          <div className="flex-1 flex items-center justify-center min-w-0">
             {positionStepper}
           </div>
 
-          {/* RIGHT: settings + focus */}
-          <div className="flex items-center gap-2">
+          {/* RIGHT: licks/drills + settings + focus */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenExercises}
+              className={`px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition-all duration-150 cursor-pointer whitespace-nowrap ${
+                hasActiveExercise
+                  ? 'border-[color:var(--accent-character)]/55 bg-[color:var(--accent-character)]/18 text-[color:var(--accent-character-glow)] hover:bg-[color:var(--accent-character)]/26'
+                  : 'border-white/12 bg-white/[0.06] hover:bg-white/[0.12] hover:border-white/22 text-white/90'
+              }`}
+              title="Browse genre licks and mode drills"
+            >
+              Licks &amp; Drills
+            </button>
+
             <button
               type="button"
               onClick={onOpenSettings}
