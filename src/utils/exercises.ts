@@ -252,7 +252,7 @@ export function resolveCuratedLick(
     })
   }
 
-  const anchorStr = lick.anchorString ?? 5
+  const anchorStr = span === 'full' ? 5 : (lick.anchorString ?? 5)
   const anchorOpenMidi = displayOpenMidis[anchorStr] ?? displayOpenMidis[5]
   const baseFretOnAnchor =
     (((rootChroma - (anchorOpenMidi % 12)) % 12) + 12) % 12
@@ -288,7 +288,9 @@ export function resolveCuratedLick(
     } else {
       if (minM >= minNeckMidi && maxM <= maxNeckMidi) score += 500
       const anchorFret = cand - anchorOpenMidi
-      if (anchorFret >= 0 && anchorFret <= 9) score += 80
+      // In Full Neck mode, strongly prefer anchoring near the low neck (frets 0..5)
+      if (anchorFret >= 0 && anchorFret <= 5) score += 160
+      else if (anchorFret >= 0 && anchorFret <= 9) score += 80
       else if (anchorFret >= 0 && anchorFret <= 12) score += 40
       if (maxM <= maxNeckMidi - 2) score += 30
     }
@@ -304,12 +306,16 @@ export function resolveCuratedLick(
   let prevFret: number | null = null
   let prevString: number | null = null
 
-  // For multi-position spans (2..4 Pos), guide the lick progressively across all
-  // linked positions from box 0 (minFret) up through box k-1 (maxFret) so even
-  // compact 1-octave riffs genuinely travel across all chosen positions!
-  const isMultiPosSpan = spanWindow !== null && span !== '1'
+  // For multi-position spans (2..4 Pos) AND Full Neck, guide the lick smoothly
+  // from the low target fret up through the high target fret around its climax so
+  // switching 1 Pos -> 2 Pos -> 3 Pos -> 4 Pos -> Full Neck always visibly spans
+  // the exact chosen fretboard region!
+  const isGuidedSpan = span !== '1'
+  const effectiveMinFret = spanWindow ? spanWindow.minFret : 0
+  const effectiveMaxFret = spanWindow ? spanWindow.maxFret : frets
+
   let peakStepIdx = Math.max(1, Math.floor(lick.steps.length * 0.7))
-  if (isMultiPosSpan) {
+  if (isGuidedSpan) {
     let maxRel = Number.NEGATIVE_INFINITY
     relativeSemis.forEach((r, idx) => {
       if (r >= maxRel) {
@@ -326,23 +332,25 @@ export function resolveCuratedLick(
     const spec = lick.steps[i]
     let targetMidi = anchorRootMidi + relativeSemis[i]
 
-    // Progressive target fret across the linked positions (climbs to maxFret at peak)
     let guidedTargetFret: number | null = null
-    if (isMultiPosSpan && spanWindow) {
+    if (isGuidedSpan) {
       const progress =
         i <= peakStepIdx
           ? peakStepIdx > 0
             ? i / peakStepIdx
             : 0
           : Math.max(
-              0.2,
+              0.15,
               1 -
                 ((i - peakStepIdx) /
                   Math.max(1, lick.steps.length - 1 - peakStepIdx)) *
-                  0.65,
+                  0.7,
             )
-      const lowTarget = Math.min(spanWindow.maxFret, spanWindow.minFret + 1)
-      const highTarget = Math.max(lowTarget, spanWindow.maxFret)
+      const lowTarget = Math.min(effectiveMaxFret, effectiveMinFret + 1)
+      const highTarget = Math.max(
+        lowTarget,
+        span === 'full' ? Math.max(15, frets - 1) : effectiveMaxFret,
+      )
       guidedTargetFret = lowTarget + progress * (highTarget - lowTarget)
     }
 
@@ -362,36 +370,45 @@ export function resolveCuratedLick(
       targetMidi += 12
     }
 
-    // Collect candidates at targetMidi; for multi-position spans, also allow +12
-    // octave lift when climbing into upper positions so short riffs span all k shapes!
+    // Collect playable candidates; when climbing across 2..4 Pos or Full Neck,
+    // allow clean octave transposition (+12 / +24 / -12) when needed to hit the
+    // target neck zone while preserving exact scale degree & interval!
     let candidates = findPlayablePositionsForMidi(
       targetMidi,
       displayOpenMidis,
       frets,
     )
     if (
-      isMultiPosSpan &&
-      spanWindow &&
+      isGuidedSpan &&
       guidedTargetFret !== null &&
-      guidedTargetFret >= spanWindow.minFret + 4 &&
       spec.technique !== 'palm_mute'
     ) {
       const hasNearTarget = candidates.some(
-        (c) => Math.abs(c.fret - guidedTargetFret!) <= 1.5,
+        (c) =>
+          c.fret >= effectiveMinFret &&
+          c.fret <= effectiveMaxFret &&
+          Math.abs(c.fret - guidedTargetFret!) <= 2,
       )
-      if (!hasNearTarget && targetMidi + 12 <= maxNeckMidi) {
-        const lifted = findPlayablePositionsForMidi(
-          targetMidi + 12,
-          displayOpenMidis,
-          frets,
-        ).filter(
-          (c) =>
-            c.fret >= spanWindow.minFret &&
-            c.fret <= spanWindow.maxFret &&
-            Math.abs(c.fret - guidedTargetFret!) <= 2.5,
-        )
-        if (lifted.length > 0) {
-          candidates = lifted
+      if (!hasNearTarget) {
+        const octaveShifts =
+          guidedTargetFret > effectiveMinFret + 5 ? [12, 24, -12] : [-12, 12]
+        for (const shift of octaveShifts) {
+          const shiftedMidi = targetMidi + shift
+          if (shiftedMidi < minNeckMidi || shiftedMidi > maxNeckMidi) continue
+          const alt = findPlayablePositionsForMidi(
+            shiftedMidi,
+            displayOpenMidis,
+            frets,
+          ).filter(
+            (c) =>
+              c.fret >= effectiveMinFret &&
+              c.fret <= effectiveMaxFret &&
+              Math.abs(c.fret - guidedTargetFret!) <= 3,
+          )
+          if (alt.length > 0) {
+            candidates = alt
+            break
+          }
         }
       }
     }
@@ -407,9 +424,9 @@ export function resolveCuratedLick(
             c.fret >= spanWindow.minFret && c.fret <= spanWindow.maxFret
           const inShape = shapeCellSet.has(`${c.stringIdx}-${c.fret}`)
           if (inShape) {
-            penalty -= isMultiPosSpan ? 30 : 45
+            penalty -= isGuidedSpan ? 30 : 45
           } else if (inWindow) {
-            penalty -= isMultiPosSpan ? 22 : 0
+            penalty -= isGuidedSpan ? 22 : 0
           } else {
             if (c.fret < spanWindow.minFret) {
               penalty += (spanWindow.minFret - c.fret) * 35
@@ -417,18 +434,18 @@ export function resolveCuratedLick(
               penalty += (c.fret - spanWindow.maxFret) * 35
             }
           }
-
-          if (guidedTargetFret !== null) {
-            penalty += Math.abs(c.fret - guidedTargetFret) * 7.5
-          }
         } else {
           if (typeof spec.preferredString === 'number') {
-            penalty += Math.abs(c.stringIdx - spec.preferredString) * 6
+            penalty += Math.abs(c.stringIdx - spec.preferredString) * 4
           }
 
           if (typeof spec.minFret === 'number' && c.fret < spec.minFret) {
-            penalty += (spec.minFret - c.fret) * 5
+            penalty += (spec.minFret - c.fret) * 4
           }
+        }
+
+        if (guidedTargetFret !== null) {
+          penalty += Math.abs(c.fret - guidedTargetFret) * 7.0
         }
 
         const isBend =
@@ -451,7 +468,7 @@ export function resolveCuratedLick(
         }
 
         if (prevFret !== null) {
-          penalty += Math.abs(c.fret - prevFret) * (isMultiPosSpan ? 0.8 : 1.4)
+          penalty += Math.abs(c.fret - prevFret) * (isGuidedSpan ? 0.7 : 1.4)
         }
         if (prevString !== null) {
           penalty += Math.abs(c.stringIdx - prevString) * 1.1
@@ -714,7 +731,15 @@ function buildSweepTriad3String(
     const targetCenter =
       invCount === 1
         ? Math.min(frets - 3, Math.max(2, centerFret))
-        : Math.min(frets - 3, Math.max(2, centerFret + c * 4))
+        : span === 'full'
+          ? Math.min(
+              frets - 3,
+              Math.max(
+                2,
+                3 + c * Math.floor((frets - 6) / Math.max(1, cycles - 1)),
+              ),
+            )
+          : Math.min(frets - 3, Math.max(2, centerFret + c * 4))
 
     const fB = findFretOnStringNear(
       displayOpenMidis[1],
@@ -1469,7 +1494,7 @@ export function generateProceduralDrills(options: {
     }
   }
 
-  // 3d. Rolling Legato Sextuplets (1-2-3-2-3-4)
+  // 3d. Rolling Legato Sextuplets (1-2-3-2-3-4) — distributes bursts across full span!
   if (boxNotes.length >= 8) {
     const seq: Array<{
       note: BoxNote
@@ -1477,7 +1502,11 @@ export function generateProceduralDrills(options: {
       technique: GuitarTechnique
       pickStroke?: PickStroke
     }> = []
-    for (let i = 0; i < Math.min(3, boxNotes.length - 4); i++) {
+    const maxStart = boxNotes.length - 4
+    const burstCount = span === '1' ? 3 : Math.min(4, maxStart + 1)
+    for (let b = 0; b < burstCount; b++) {
+      const i =
+        burstCount <= 1 ? 0 : Math.round((b * maxStart) / (burstCount - 1))
       const group = [
         boxNotes[i],
         boxNotes[i + 1],
@@ -1542,11 +1571,16 @@ export function generateProceduralDrills(options: {
     })
   }
 
-  // 4b. Sequences in 3s
+  // 4b. Sequences in 3s — scales across entire selected span!
   if (boxNotes.length >= 6) {
     const seq3: BoxNote[] = []
-    const limit = Math.min(boxNotes.length - 2, 8)
-    for (let i = 0; i < limit; i++) {
+    const maxIdx = boxNotes.length - 3
+    const groupCount = Math.min(maxIdx + 1, span === '1' ? 8 : 9)
+    for (let g = 0; g < groupCount; g++) {
+      const i =
+        span === '1' || groupCount <= 1
+          ? g
+          : Math.round((g * maxIdx) / (groupCount - 1))
       seq3.push(boxNotes[i], boxNotes[i + 1], boxNotes[i + 2])
     }
     drills.push({
@@ -1573,11 +1607,16 @@ export function generateProceduralDrills(options: {
     })
   }
 
-  // 4c. Sequences in 4s
+  // 4c. Sequences in 4s — scales across entire selected span!
   if (boxNotes.length >= 7) {
     const seq4: BoxNote[] = []
-    const limit = Math.min(boxNotes.length - 3, 6)
-    for (let i = 0; i < limit; i++) {
+    const maxIdx = boxNotes.length - 4
+    const groupCount = Math.min(maxIdx + 1, span === '1' ? 6 : 7)
+    for (let g = 0; g < groupCount; g++) {
+      const i =
+        span === '1' || groupCount <= 1
+          ? g
+          : Math.round((g * maxIdx) / (groupCount - 1))
       seq4.push(boxNotes[i], boxNotes[i + 1], boxNotes[i + 2], boxNotes[i + 3])
     }
     drills.push({

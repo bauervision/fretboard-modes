@@ -264,5 +264,27 @@ describe('curated genre licks and procedural technique drills', () => {
       expect(step.fret).toBeLessThanOrEqual(20)
       expect(eMinorChromas.has(step.midi % 12)).toBe(true)
     }
+
+    // Metalcore 4/5 (Harmonic Minor sweep) spans from low neck (<= 5) up to high neck (>= 15) in Full Neck!
+    const metalLick4 = getLicksForGenre('metalcore')[3]
+    const fullNeckLick4 = resolveCuratedLick(metalLick4, {
+      root: 'E',
+      tuning: 'drop_d',
+      frets: 20,
+      offset: 0,
+      span: 'full',
+    })
+    const harmMinChromas = new Set(getScaleData('E', 'harmonic_minor').chromas)
+    expect(
+      Math.min(...fullNeckLick4.steps.map((s) => s.fret)),
+    ).toBeLessThanOrEqual(5)
+    expect(
+      Math.max(...fullNeckLick4.steps.map((s) => s.fret)),
+    ).toBeGreaterThanOrEqual(15)
+    for (const step of fullNeckLick4.steps) {
+      expect(step.fret).toBeGreaterThanOrEqual(0)
+      expect(step.fret).toBeLessThanOrEqual(20)
+      expect(harmMinChromas.has(step.midi % 12)).toBe(true)
+    }
   })
 })

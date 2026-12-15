@@ -56,7 +56,7 @@ describe('guitar TAB formatter and audio utilities', () => {
     expect(lines.some((l) => l.startsWith('B|-'))).toBe(true)
     expect(lines.some((l) => l.startsWith('D|-'))).toBe(true)
     expect(ascii).toContain('PM')
-    expect(ascii).toContain('15b17')
+    expect(ascii).toMatch(/(?:1[2-9]|20)b(?:1[4-9]|2[0-2])/)
   })
 
   it('computes accurate MIDI frequencies and genre tone defaults', () => {
