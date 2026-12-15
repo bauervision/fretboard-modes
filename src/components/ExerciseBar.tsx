@@ -2,13 +2,20 @@
 
 import { useState } from 'react'
 import { GUITAR_TONES, type GuitarToneId } from '../utils/audio'
-import type { CuratedLickDef, ResolvedExercise } from '../utils/exercises'
+import {
+  TECHNIQUE_CATEGORIES,
+  type CuratedLickDef,
+  type ResolvedExercise,
+  type TechniqueCategoryId,
+} from '../utils/exercises'
 import { GENRE_PRESETS, type GenreId } from '../utils/genres'
 import { getLicksForGenre } from '../utils/licks'
 import { formatExerciseAsAsciiTab } from '../utils/tab'
 import { TabViewer } from './TabViewer'
 
 export type SpeedOption = 0.5 | 0.75 | 1 | 1.25
+export type ExerciseGroupKey =
+  `genre:${GenreId}` | `tech:${TechniqueCategoryId}`
 
 const SPEED_OPTIONS: readonly SpeedOption[] = [0.5, 0.75, 1, 1.25] as const
 
@@ -26,7 +33,7 @@ export type ExerciseBarProps = {
   onToggleClick: () => void
   onSpeedChange: (speed: SpeedOption) => void
   onToneChange: (tone: GuitarToneId) => void
-  onSwitchGenre: (genreOrDrills: GenreId | 'drills') => void
+  onSwitchGroup: (group: ExerciseGroupKey) => void
   onSelectLick: (lick: CuratedLickDef) => void
   onSelectDrill: (drill: ResolvedExercise) => void
   onSelectStep: (idx: number) => void
@@ -102,7 +109,7 @@ export function ExerciseBar({
   onToggleClick,
   onSpeedChange,
   onToneChange,
-  onSwitchGenre,
+  onSwitchGroup,
   onSelectLick,
   onSelectDrill,
   onSelectStep,
@@ -120,8 +127,17 @@ export function ExerciseBar({
   const safeIdx = Math.max(0, Math.min(totalSteps - 1, activeStepIndex))
   const effectiveBpm = Math.round(exercise.bpm * speed)
 
-  const currentGroupKey: GenreId | 'drills' = exercise.genre ?? 'drills'
+  const currentGroupKey: ExerciseGroupKey = exercise.genre
+    ? `genre:${exercise.genre}`
+    : `tech:${exercise.techniqueCategory ?? 'sweep_picking'}`
   const genreLicks = exercise.genre ? getLicksForGenre(exercise.genre) : []
+  const categoryDrills = exercise.genre
+    ? []
+    : proceduralDrills.filter(
+        (d) =>
+          d.techniqueCategory ===
+          (exercise.techniqueCategory ?? 'sweep_picking'),
+      )
 
   function handleCopyTab() {
     const ascii = formatExerciseAsAsciiTab(exercise)
@@ -164,34 +180,49 @@ export function ExerciseBar({
             <LoopIcon />
           </button>
 
-          {/* 1-click Genre Switcher */}
+          {/* 1-click Genre / Technique Category Switcher */}
           <select
-            aria-label="Switch genre"
-            title="Switch genre instantly"
+            aria-label="Switch genre or technique category"
+            title="Switch between Genre Licks and Technique Exercises"
             value={currentGroupKey}
-            onChange={(e) =>
-              onSwitchGenre(e.target.value as GenreId | 'drills')
-            }
-            className="bg-[color:var(--accent-character)]/16 text-[color:var(--accent-character-glow)] border border-[color:var(--accent-character)]/45 hover:border-[color:var(--accent-character)]/70 rounded-lg px-2 py-1 text-[11px] font-bold uppercase tracking-wide cursor-pointer focus:outline-none focus:ring-1 focus:ring-[color:var(--accent-character)] shrink-0"
+            onChange={(e) => onSwitchGroup(e.target.value as ExerciseGroupKey)}
+            className={`border rounded-lg px-2 py-1 text-[11px] font-bold uppercase tracking-wide cursor-pointer focus:outline-none focus:ring-1 shrink-0 ${
+              exercise.genre
+                ? 'bg-[color:var(--accent-character)]/16 text-[color:var(--accent-character-glow)] border-[color:var(--accent-character)]/45 hover:border-[color:var(--accent-character)]/70 focus:ring-[color:var(--accent-character)]'
+                : 'bg-[color:var(--accent-root)]/18 text-[#7ef0f4] border-[color:var(--accent-root)]/45 hover:border-[color:var(--accent-root)]/70 focus:ring-[color:var(--accent-root)]'
+            }`}
           >
-            {GENRE_PRESETS.map((g) => (
-              <option
-                key={g.id}
-                value={g.id}
-                className="bg-[#0b1320] text-white font-semibold normal-case"
-              >
-                {g.name}
-              </option>
-            ))}
-            <option
-              value="drills"
-              className="bg-[#0b1320] text-white font-semibold normal-case"
+            <optgroup
+              label="Genre Licks"
+              className="bg-[#0b1320] text-white/60"
             >
-              Mode Drills
-            </option>
+              {GENRE_PRESETS.map((g) => (
+                <option
+                  key={g.id}
+                  value={`genre:${g.id}`}
+                  className="bg-[#0b1320] text-white font-semibold normal-case"
+                >
+                  {g.name}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup
+              label="Technique Lab"
+              className="bg-[#0b1320] text-white/60"
+            >
+              {TECHNIQUE_CATEGORIES.map((cat) => (
+                <option
+                  key={cat.id}
+                  value={`tech:${cat.id}`}
+                  className="bg-[#0b1320] text-white font-semibold normal-case"
+                >
+                  {cat.shortName}
+                </option>
+              ))}
+            </optgroup>
           </select>
 
-          {/* 1-click Lick / Drill Switcher within Genre */}
+          {/* 1-click Lick / Exercise Switcher within Category */}
           <select
             aria-label="Select lick or drill"
             title={exercise.whyItSounds}
@@ -202,7 +233,7 @@ export function ExerciseBar({
                 const found = genreLicks.find((l) => l.id === id)
                 if (found) onSelectLick(found)
               } else {
-                const found = proceduralDrills.find((d) => d.id === id)
+                const found = categoryDrills.find((d) => d.id === id)
                 if (found) onSelectDrill(found)
               }
             }}
@@ -218,13 +249,13 @@ export function ExerciseBar({
                     {idx + 1}/{genreLicks.length} · {lick.title}
                   </option>
                 ))
-              : proceduralDrills.map((drill, idx) => (
+              : categoryDrills.map((drill, idx) => (
                   <option
                     key={drill.id}
                     value={drill.id}
                     className="bg-[#0b1320] text-white"
                   >
-                    {idx + 1}/{proceduralDrills.length} · {drill.title}
+                    {idx + 1}/{categoryDrills.length} · {drill.title}
                   </option>
                 ))}
           </select>

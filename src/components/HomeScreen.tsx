@@ -7,6 +7,7 @@ import {
   type GenreId,
   type GenrePreset,
 } from '../utils/genres'
+import type { TechniqueCategoryId } from '../utils/exercises'
 import { KEYS, type KeyName } from '../utils/keys'
 import { getTuningDef, type TuningId } from '../utils/music'
 import { getScaleLabel, type ScaleKey } from '../utils/scales'
@@ -16,6 +17,7 @@ export type HomeLaunchConfig = {
   scale: ScaleKey
   tuning: TuningId
   genreId?: GenreId
+  techniqueCategory?: TechniqueCategoryId
 }
 
 export type HomeScreenProps = {
@@ -222,31 +224,40 @@ export function HomeScreen({
               )
             })}
 
-            {/* 8th tile: Free Explore / Custom Studio */}
+            {/* 8th tile: Technique Lab (20 procedural exercises) */}
             <button
               type="button"
-              onClick={onResumeStudio}
-              className="group text-left rounded-2xl border border-dashed border-[color:var(--accent-root)]/35 bg-[color:var(--accent-root)]/[0.06] hover:bg-[color:var(--accent-root)]/[0.12] hover:border-[color:var(--accent-root)]/60 p-3.5 flex flex-col justify-between transition-all duration-150 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent-root)] cursor-pointer"
+              onClick={() =>
+                onLaunchPreset({
+                  root: quickKey === 'auto' ? savedRoot : quickKey,
+                  scale: savedScale,
+                  tuning: savedTuning,
+                  techniqueCategory: 'sweep_picking',
+                })
+              }
+              className="group text-left rounded-2xl border border-dashed border-[color:var(--accent-root)]/40 bg-[color:var(--accent-root)]/[0.07] hover:bg-[color:var(--accent-root)]/[0.14] hover:border-[color:var(--accent-root)]/65 p-3.5 flex flex-col justify-between transition-all duration-150 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent-root)] cursor-pointer"
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-bold tracking-tight text-[#8bf2f6] truncate">
-                    Free Explore
+                    Technique Lab
                   </span>
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border border-white/15 bg-white/5 text-white/70 whitespace-nowrap shrink-0">
-                    14 Scales
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border border-[color:var(--accent-root)]/40 bg-[color:var(--accent-root)]/15 text-[#7ef0f4] whitespace-nowrap shrink-0">
+                    20 Drills
                   </span>
                 </div>
                 <p className="mt-1.5 text-xs leading-snug text-white/65 line-clamp-2">
-                  Explore all 14 keys, pentatonics, blues, diminished, and
-                  backing tracks.
+                  Sweep picking, fast ascending arpeggios, legato bursts,
+                  picking speed &amp; string skipping.
                 </p>
               </div>
 
               <div className="mt-3 pt-2 border-t border-white/10 flex items-center justify-between gap-2 text-xs text-[#7ef0f4] font-semibold">
-                <span className="truncate">Resume {savedRoot}</span>
+                <span className="truncate">
+                  {quickKey === 'auto' ? savedRoot : quickKey} Sweeps &amp; Arps
+                </span>
                 <span className="inline-flex items-center gap-1 shrink-0">
-                  Open <ArrowRightIcon />
+                  Train <ArrowRightIcon />
                 </span>
               </div>
             </button>

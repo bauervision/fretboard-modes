@@ -35,7 +35,7 @@ export function BackingTrackDialog({
         </>
       }
     >
-      <div className="max-h-[55vh] overflow-y-auto space-y-2 pr-0.5">
+      <div className="flex-1 min-h-0 overflow-y-auto space-y-2 pr-0.5">
         {tracks.length === 0 ? (
           <div className="rounded-lg border border-white/15 bg-white/5 p-3 text-sm text-white/80">
             Backing tracks are unavailable for this selection at the moment.

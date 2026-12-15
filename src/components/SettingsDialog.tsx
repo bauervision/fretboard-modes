@@ -3,9 +3,11 @@
 import { useMemo, useState } from 'react'
 import { Modal } from './Modal'
 import {
+  TECHNIQUE_CATEGORIES,
   type CuratedLickDef,
   type ExerciseDifficulty,
   type ResolvedExercise,
+  type TechniqueCategoryId,
 } from '../utils/exercises'
 import { GENRE_PRESETS, type GenreId } from '../utils/genres'
 import type { KeyName } from '../utils/keys'
@@ -58,7 +60,6 @@ export type SettingsDialogProps = {
   onClose: () => void
 
   clsBtn: string
-  clsBtnPrimary: string
   clsChip: string
 }
 
@@ -75,6 +76,11 @@ const DIFFICULTY_STYLES: Readonly<Record<ExerciseDifficulty, string>> = {
 const GENRE_NAME_BY_ID: Readonly<Record<GenreId, string>> = Object.fromEntries(
   GENRE_PRESETS.map((g) => [g.id, g.name]),
 ) as Record<GenreId, string>
+
+const TECH_NAME_BY_ID: Readonly<Record<TechniqueCategoryId, string>> =
+  Object.fromEntries(
+    TECHNIQUE_CATEGORIES.map((c) => [c.id, c.shortName]),
+  ) as Record<TechniqueCategoryId, string>
 
 export function SettingsDialog({
   open,
@@ -100,12 +106,14 @@ export function SettingsDialog({
   onResetDefaults,
   onClose,
   clsBtn,
-  clsBtnPrimary,
   clsChip,
 }: SettingsDialogProps) {
   const [fretsDraft, setFretsDraft] = useState<string | null>(null)
   const [kindFilter, setKindFilter] = useState<'all' | 'lick' | 'drill'>('all')
   const [genreFilter, setGenreFilter] = useState<GenreId | 'all'>('all')
+  const [techFilter, setTechFilter] = useState<TechniqueCategoryId | 'all'>(
+    'all',
+  )
   const [difficultyFilter, setDifficultyFilter] = useState<
     ExerciseDifficulty | 'all'
   >('all')
@@ -115,7 +123,7 @@ export function SettingsDialog({
   const patternModeLabel = getPatternModeLabel(scale)
 
   const filteredLicks = useMemo(() => {
-    if (kindFilter === 'drill') return []
+    if (kindFilter === 'drill' || techFilter !== 'all') return []
     return CURATED_LICKS.filter((lick) => {
       if (genreFilter !== 'all' && lick.genre !== genreFilter) return false
       if (difficultyFilter !== 'all' && lick.difficulty !== difficultyFilter)
@@ -123,16 +131,25 @@ export function SettingsDialog({
       if (matchModeOnly && lick.scale !== scale) return false
       return true
     })
-  }, [kindFilter, genreFilter, difficultyFilter, matchModeOnly, scale])
+  }, [
+    kindFilter,
+    genreFilter,
+    techFilter,
+    difficultyFilter,
+    matchModeOnly,
+    scale,
+  ])
 
   const filteredDrills = useMemo(() => {
     if (kindFilter === 'lick' || genreFilter !== 'all') return []
     return proceduralDrills.filter((drill) => {
+      if (techFilter !== 'all' && drill.techniqueCategory !== techFilter)
+        return false
       if (difficultyFilter !== 'all' && drill.difficulty !== difficultyFilter)
         return false
       return true
     })
-  }, [kindFilter, genreFilter, difficultyFilter, proceduralDrills])
+  }, [kindFilter, genreFilter, techFilter, difficultyFilter, proceduralDrills])
 
   function handleFretsChange(raw: string) {
     setFretsDraft(raw)
@@ -171,12 +188,65 @@ export function SettingsDialog({
     <Modal
       open={open}
       title={isExercisesTab ? 'Licks & Mode Drills' : 'Settings'}
-      subtitle={
-        isExercisesTab
-          ? `All licks auto-transpose to ${root} · Drills adapt to ${root} ${getScaleLabel(scale)}`
-          : undefined
-      }
       size={isExercisesTab ? 'xl' : 'md'}
+      compact
+      headerContent={
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div
+              className="inline-flex items-center rounded-lg border border-white/12 bg-[#070d16] p-0.5 shrink-0"
+              role="tablist"
+              aria-label="Settings sections"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={!isExercisesTab}
+                onClick={() => onTabChange('settings')}
+                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                  !isExercisesTab
+                    ? 'bg-[color:var(--accent-root)]/22 text-[#7ef0f4] border border-[color:var(--accent-root)]/40'
+                    : 'text-white/60 hover:text-white border border-transparent'
+                }`}
+              >
+                Fretboard Settings
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isExercisesTab}
+                onClick={() => onTabChange('exercises')}
+                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                  isExercisesTab
+                    ? 'bg-[color:var(--accent-character)]/22 text-[color:var(--accent-character-glow)] border border-[color:var(--accent-character)]/45'
+                    : 'text-white/60 hover:text-white border border-transparent'
+                }`}
+              >
+                Licks &amp; Drills
+              </button>
+            </div>
+
+            {isExercisesTab ? (
+              <span className="hidden md:inline-flex items-center gap-1.5 text-[11px] text-white/55 font-mono truncate">
+                <span className="w-1.5 h-1.5 rounded-full bg-[color:var(--accent-root)] shrink-0" />
+                {root} {getScaleLabel(scale)}
+              </span>
+            ) : null}
+          </div>
+
+          {isExercisesTab && activeExerciseId ? (
+            <button
+              type="button"
+              onClick={() => {
+                onClearExercise()
+              }}
+              className="text-[11px] font-medium text-white/60 hover:text-white px-2 py-1 rounded-md border border-white/12 hover:border-white/25 transition-colors cursor-pointer shrink-0"
+            >
+              Clear Active
+            </button>
+          ) : null}
+        </div>
+      }
       onClose={() => {
         handleFretsBlur()
         onClose()
@@ -186,63 +256,15 @@ export function SettingsDialog({
         <>
           <span>
             {isExercisesTab
-              ? `${filteredLicks.length} genre licks · ${filteredDrills.length} mode drills`
+              ? `${filteredLicks.length} genre licks · ${filteredDrills.length} technique drills`
               : 'Preferences save automatically.'}
           </span>
           <span>Press Esc to close</span>
         </>
       }
     >
-      {/* Top tab bar inside modal */}
-      <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-white/10">
-        <div
-          className="inline-flex items-center rounded-xl border border-white/12 bg-[#070d16] p-0.5"
-          role="tablist"
-          aria-label="Settings sections"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!isExercisesTab}
-            onClick={() => onTabChange('settings')}
-            className={`px-3 py-1.5 rounded-[9px] text-xs font-semibold transition-colors cursor-pointer ${
-              !isExercisesTab
-                ? 'bg-[color:var(--accent-root)]/22 text-[#7ef0f4] border border-[color:var(--accent-root)]/40'
-                : 'text-white/60 hover:text-white border border-transparent'
-            }`}
-          >
-            Fretboard Settings
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={isExercisesTab}
-            onClick={() => onTabChange('exercises')}
-            className={`px-3 py-1.5 rounded-[9px] text-xs font-semibold transition-colors cursor-pointer ${
-              isExercisesTab
-                ? 'bg-[color:var(--accent-character)]/22 text-[color:var(--accent-character-glow)] border border-[color:var(--accent-character)]/45'
-                : 'text-white/60 hover:text-white border border-transparent'
-            }`}
-          >
-            Licks &amp; Drills
-          </button>
-        </div>
-
-        {isExercisesTab && activeExerciseId ? (
-          <button
-            type="button"
-            onClick={() => {
-              onClearExercise()
-            }}
-            className="text-xs font-medium text-white/60 hover:text-white px-2.5 py-1 rounded-lg border border-white/12 hover:border-white/25 transition-colors cursor-pointer"
-          >
-            Clear Active Run
-          </button>
-        ) : null}
-      </div>
-
       {!isExercisesTab ? (
-        <>
+        <div className="flex-1 min-h-0 overflow-y-auto pr-0.5">
           <div className="grid grid-cols-2 gap-3">
             <div className={`${clsChip} justify-between py-2 px-3`}>
               <label className="flex items-center gap-2 cursor-pointer select-none">
@@ -375,26 +397,30 @@ export function SettingsDialog({
               Reset defaults
             </button>
           </div>
-        </>
+        </div>
       ) : (
         /* LICKS & DRILLS TAB */
-        <div>
-          {/* Filter controls row */}
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <div className="flex items-center gap-2 flex-wrap">
-              <div className="inline-flex rounded-lg border border-white/12 bg-[#070d16] p-0.5 text-xs">
+        <div className="flex-1 min-h-0 flex flex-col">
+          {/* Compact filter controls row */}
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-1.5 mb-2 pb-2 border-b border-white/10">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <div className="inline-flex rounded-lg border border-white/12 bg-[#070d16] p-0.5 text-[11px]">
                 {(
                   [
                     ['all', 'All'],
                     ['lick', 'Genre Licks'],
-                    ['drill', 'Mode Drills'],
+                    ['drill', 'Techniques'],
                   ] as const
                 ).map(([val, lbl]) => (
                   <button
                     key={val}
                     type="button"
-                    onClick={() => setKindFilter(val)}
-                    className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                    onClick={() => {
+                      setKindFilter(val)
+                      if (val === 'lick') setTechFilter('all')
+                      if (val === 'drill') setGenreFilter('all')
+                    }}
+                    className={`px-2 py-0.5 rounded-md font-medium transition-colors cursor-pointer ${
                       kindFilter === val
                         ? 'bg-white/12 text-white'
                         : 'text-white/55 hover:text-white/85'
@@ -405,23 +431,49 @@ export function SettingsDialog({
                 ))}
               </div>
 
-              <select
-                aria-label="Filter by genre"
-                value={genreFilter}
-                onChange={(e) =>
-                  setGenreFilter(e.target.value as GenreId | 'all')
-                }
-                className="bg-[#070d16] text-white text-xs font-medium border border-white/14 rounded-lg px-2.5 py-1.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[color:var(--accent-root)]/50"
-              >
-                <option value="all" className="bg-[#0b1320]">
-                  All Genres
-                </option>
-                {GENRE_PRESETS.map((g) => (
-                  <option key={g.id} value={g.id} className="bg-[#0b1320]">
-                    {g.name}
+              {kindFilter !== 'drill' ? (
+                <select
+                  aria-label="Filter by genre"
+                  value={genreFilter}
+                  onChange={(e) => {
+                    const v = e.target.value as GenreId | 'all'
+                    setGenreFilter(v)
+                    if (v !== 'all') setTechFilter('all')
+                  }}
+                  className="bg-[#070d16] text-white text-[11px] font-medium border border-white/14 rounded-lg px-2 py-1 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[color:var(--accent-root)]/50"
+                >
+                  <option value="all" className="bg-[#0b1320]">
+                    All Genres
                   </option>
-                ))}
-              </select>
+                  {GENRE_PRESETS.map((g) => (
+                    <option key={g.id} value={g.id} className="bg-[#0b1320]">
+                      {g.name}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
+
+              {kindFilter !== 'lick' ? (
+                <select
+                  aria-label="Filter by technique"
+                  value={techFilter}
+                  onChange={(e) => {
+                    const v = e.target.value as TechniqueCategoryId | 'all'
+                    setTechFilter(v)
+                    if (v !== 'all') setGenreFilter('all')
+                  }}
+                  className="bg-[#070d16] text-white text-[11px] font-medium border border-white/14 rounded-lg px-2 py-1 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[color:var(--accent-root)]/50"
+                >
+                  <option value="all" className="bg-[#0b1320]">
+                    All Techniques
+                  </option>
+                  {TECHNIQUE_CATEGORIES.map((c) => (
+                    <option key={c.id} value={c.id} className="bg-[#0b1320]">
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
 
               <select
                 aria-label="Filter by difficulty"
@@ -431,7 +483,7 @@ export function SettingsDialog({
                     e.target.value as ExerciseDifficulty | 'all',
                   )
                 }
-                className="bg-[#070d16] text-white text-xs font-medium border border-white/14 rounded-lg px-2.5 py-1.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[color:var(--accent-root)]/50"
+                className="bg-[#070d16] text-white text-[11px] font-medium border border-white/14 rounded-lg px-2 py-1 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[color:var(--accent-root)]/50"
               >
                 <option value="all" className="bg-[#0b1320]">
                   All Levels
@@ -448,7 +500,7 @@ export function SettingsDialog({
               </select>
             </div>
 
-            <label className="inline-flex items-center gap-1.5 text-xs text-white/70 cursor-pointer select-none">
+            <label className="inline-flex items-center gap-1.5 text-[11px] text-white/70 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={matchModeOnly}
@@ -459,140 +511,122 @@ export function SettingsDialog({
             </label>
           </div>
 
-          {/* Bounded scrollable library list */}
-          <div className="max-h-[46vh] overflow-y-auto pr-1 grid grid-cols-2 gap-2.5">
+          {/* Compact scrollable library grid — fits multiple full rows even on short screens */}
+          <div className="flex-1 min-h-0 overflow-y-auto pr-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 content-start">
             {filteredLicks.map((lick) => {
               const isActive = activeExerciseId === lick.id
               const isDropD = lick.recommendedTuning === 'drop_d'
               return (
-                <div
+                <button
                   key={lick.id}
-                  className={`rounded-xl border p-3 flex flex-col justify-between transition-colors ${
+                  type="button"
+                  title={lick.whyItSounds}
+                  onClick={() => onSelectLick(lick)}
+                  className={`group text-left rounded-lg border px-2.5 py-2 flex flex-col gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent-root)] ${
                     isActive
-                      ? 'border-[color:var(--accent-root)]/60 bg-[color:var(--accent-root)]/10'
-                      : 'border-white/12 bg-white/[0.035] hover:border-white/22'
+                      ? 'border-[color:var(--accent-root)]/70 bg-[color:var(--accent-root)]/14'
+                      : 'border-white/12 bg-white/[0.035] hover:border-[color:var(--accent-root)]/45 hover:bg-white/[0.065]'
                   }`}
                 >
-                  <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="font-semibold text-sm text-white leading-snug">
-                        {lick.title}
-                      </div>
-                      <span
-                        className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md border shrink-0 ${DIFFICULTY_STYLES[lick.difficulty]}`}
-                      >
-                        {lick.difficulty}
-                      </span>
-                    </div>
+                  <div className="flex items-center justify-between gap-2 w-full">
+                    <span className="font-semibold text-[12.5px] text-white leading-tight truncate">
+                      {lick.title}
+                    </span>
+                    <span
+                      className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border shrink-0 ${DIFFICULTY_STYLES[lick.difficulty]}`}
+                    >
+                      {lick.difficulty}
+                    </span>
+                  </div>
 
-                    <div className="mt-1.5 flex items-center gap-1.5 flex-wrap text-[10px] font-semibold">
-                      <span className="px-1.5 py-0.5 rounded-md bg-white/8 text-white/80">
+                  <div className="flex items-center justify-between gap-1.5 w-full">
+                    <div className="flex items-center gap-1 flex-wrap text-[10px] font-semibold min-w-0">
+                      <span className="px-1.5 py-0.5 rounded bg-white/8 text-white/80">
                         {GENRE_NAME_BY_ID[lick.genre]}
                       </span>
-                      <span className="px-1.5 py-0.5 rounded-md bg-white/6 text-[#7ef0f4] font-mono">
+                      <span className="px-1.5 py-0.5 rounded bg-white/6 text-[#7ef0f4] font-mono">
                         {root} {getScaleLabel(lick.scale)}
                       </span>
-                      <span
-                        className={`px-1.5 py-0.5 rounded-md ${
-                          isDropD
-                            ? 'bg-[color:var(--accent-character)]/18 text-[color:var(--accent-character-glow)]'
-                            : 'bg-white/6 text-white/60'
-                        }`}
-                      >
-                        {isDropD ? 'Drop D' : 'Std'}
-                      </span>
-                      <span className="text-white/45 font-mono">
+                      {isDropD ? (
+                        <span className="px-1.5 py-0.5 rounded bg-[color:var(--accent-character)]/18 text-[color:var(--accent-character-glow)]">
+                          Drop D
+                        </span>
+                      ) : null}
+                      <span className="text-white/50 font-mono">
                         {lick.bpm} BPM
                       </span>
                     </div>
 
-                    <p className="mt-1.5 text-xs text-white/60 leading-snug line-clamp-2">
-                      {lick.whyItSounds}
-                    </p>
-                  </div>
-
-                  <div className="mt-2.5 pt-2 border-t border-white/8 flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-white/45 font-mono">
-                      {lick.steps.length} notes · {lick.feel}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onSelectLick(lick)}
-                      className={
+                    <span
+                      className={`shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded ${
                         isActive
-                          ? `${clsBtn} text-xs py-1 px-2.5 cursor-pointer`
-                          : `${clsBtnPrimary} text-xs py-1 px-3 cursor-pointer`
-                      }
+                          ? 'bg-[color:var(--accent-root)]/25 text-[#7ef0f4]'
+                          : 'text-[color:var(--accent-root)] group-hover:bg-[color:var(--accent-root)]/18'
+                      }`}
                     >
-                      {isActive ? 'Loaded ✓' : 'Load Lick'}
-                    </button>
+                      {isActive ? 'Loaded ✓' : 'Load →'}
+                    </span>
                   </div>
-                </div>
+                </button>
               )
             })}
 
             {filteredDrills.map((drill) => {
               const isActive = activeExerciseId === drill.id
               return (
-                <div
+                <button
                   key={drill.id}
-                  className={`rounded-xl border p-3 flex flex-col justify-between transition-colors ${
+                  type="button"
+                  title={drill.whyItSounds}
+                  onClick={() => onSelectDrill(drill)}
+                  className={`group text-left rounded-lg border px-2.5 py-2 flex flex-col gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent-root)] ${
                     isActive
-                      ? 'border-[color:var(--accent-root)]/60 bg-[color:var(--accent-root)]/10'
-                      : 'border-white/12 bg-white/[0.035] hover:border-white/22'
+                      ? 'border-[color:var(--accent-root)]/70 bg-[color:var(--accent-root)]/14'
+                      : 'border-white/12 bg-white/[0.035] hover:border-[color:var(--accent-root)]/45 hover:bg-white/[0.065]'
                   }`}
                 >
-                  <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="font-semibold text-sm text-white leading-snug">
-                        {drill.title}
-                      </div>
-                      <span
-                        className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md border shrink-0 ${DIFFICULTY_STYLES[drill.difficulty]}`}
-                      >
-                        {drill.difficulty}
-                      </span>
-                    </div>
+                  <div className="flex items-center justify-between gap-2 w-full">
+                    <span className="font-semibold text-[12.5px] text-white leading-tight truncate">
+                      {drill.title}
+                    </span>
+                    <span
+                      className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border shrink-0 ${DIFFICULTY_STYLES[drill.difficulty]}`}
+                    >
+                      {drill.difficulty}
+                    </span>
+                  </div>
 
-                    <div className="mt-1.5 flex items-center gap-1.5 flex-wrap text-[10px] font-semibold">
-                      <span className="px-1.5 py-0.5 rounded-md bg-[color:var(--accent-root)]/16 text-[#7ef0f4]">
-                        Mode Drill
+                  <div className="flex items-center justify-between gap-1.5 w-full">
+                    <div className="flex items-center gap-1 flex-wrap text-[10px] font-semibold min-w-0">
+                      <span className="px-1.5 py-0.5 rounded bg-[color:var(--accent-root)]/16 text-[#7ef0f4]">
+                        {drill.techniqueCategory
+                          ? TECH_NAME_BY_ID[drill.techniqueCategory]
+                          : 'Technique'}
                       </span>
-                      <span className="px-1.5 py-0.5 rounded-md bg-white/6 text-white/75 font-mono">
+                      <span className="px-1.5 py-0.5 rounded bg-white/6 text-white/75 font-mono">
                         {root} {getScaleLabel(scale)}
                       </span>
-                      <span className="text-white/45 font-mono">
+                      <span className="text-white/50 font-mono">
                         {drill.bpm} BPM
                       </span>
                     </div>
 
-                    <p className="mt-1.5 text-xs text-white/60 leading-snug line-clamp-2">
-                      {drill.whyItSounds}
-                    </p>
-                  </div>
-
-                  <div className="mt-2.5 pt-2 border-t border-white/8 flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-white/45 font-mono">
-                      {drill.steps.length} steps
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onSelectDrill(drill)}
-                      className={
+                    <span
+                      className={`shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded ${
                         isActive
-                          ? `${clsBtn} text-xs py-1 px-2.5 cursor-pointer`
-                          : `${clsBtnPrimary} text-xs py-1 px-3 cursor-pointer`
-                      }
+                          ? 'bg-[color:var(--accent-root)]/25 text-[#7ef0f4]'
+                          : 'text-[color:var(--accent-root)] group-hover:bg-[color:var(--accent-root)]/18'
+                      }`}
                     >
-                      {isActive ? 'Loaded ✓' : 'Load Drill'}
-                    </button>
+                      {isActive ? 'Loaded ✓' : 'Load →'}
+                    </span>
                   </div>
-                </div>
+                </button>
               )
             })}
 
             {filteredLicks.length === 0 && filteredDrills.length === 0 ? (
-              <div className="col-span-2 rounded-xl border border-white/12 bg-white/[0.03] p-5 text-center text-sm text-white/65">
+              <div className="col-span-full rounded-xl border border-white/12 bg-white/[0.03] p-4 text-center text-xs text-white/65">
                 No licks or drills match these filters. Try clearing
                 &ldquo;Current mode only&rdquo; or switching genre.
               </div>

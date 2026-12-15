@@ -6,7 +6,11 @@ import { SettingsDialog, type SettingsTab } from './components/SettingsDialog'
 import { HeaderBar } from './components/HeaderBar'
 import { BackingTrackDialog } from './components/BackingTrackDialog'
 import { HomeScreen, type HomeLaunchConfig } from './components/HomeScreen'
-import { ExerciseBar, type SpeedOption } from './components/ExerciseBar'
+import {
+  ExerciseBar,
+  type ExerciseGroupKey,
+  type SpeedOption,
+} from './components/ExerciseBar'
 import { TabSheetOverlay } from './components/TabSheetOverlay'
 
 import {
@@ -401,24 +405,44 @@ export default function App() {
     [scale],
   )
 
-  const handleLaunchPreset = useCallback((config: HomeLaunchConfig) => {
-    setIsPlaying(false)
-    setRoot(config.root)
-    setScale(config.scale)
-    setTuning(config.tuning)
-    setPatternOffset(0)
-    setFocusMode(false)
-    if (config.genreId) {
-      const featured = getFeaturedLickForGenre(config.genreId)
-      setExerciseSelection({ kind: 'lick', lick: featured })
-      setTone(getDefaultToneForGenre(config.genreId))
-      setActiveStepIndex(0)
-    } else {
-      setExerciseSelection(null)
-      setActiveStepIndex(0)
-    }
-    setView('studio')
-  }, [])
+  const handleLaunchPreset = useCallback(
+    (config: HomeLaunchConfig) => {
+      setIsPlaying(false)
+      setRoot(config.root)
+      setScale(config.scale)
+      setTuning(config.tuning)
+      setPatternOffset(0)
+      setFocusMode(false)
+      if (config.genreId) {
+        const featured = getFeaturedLickForGenre(config.genreId)
+        setExerciseSelection({ kind: 'lick', lick: featured })
+        setTone(getDefaultToneForGenre(config.genreId))
+        setActiveStepIndex(0)
+      } else if (config.techniqueCategory) {
+        const drills = generateProceduralDrills({
+          root: config.root,
+          scale: config.scale,
+          tuning: config.tuning,
+          frets: fretsCount,
+          offset: 0,
+        })
+        const firstInCategory =
+          drills.find(
+            (d) => d.techniqueCategory === config.techniqueCategory,
+          ) ?? drills[0]
+        if (firstInCategory) {
+          setExerciseSelection({ kind: 'drill', drillId: firstInCategory.id })
+          setTone('crunch')
+        }
+        setActiveStepIndex(0)
+      } else {
+        setExerciseSelection(null)
+        setActiveStepIndex(0)
+      }
+      setView('studio')
+    },
+    [fretsCount],
+  )
 
   const handleSelectLick = useCallback((lick: CuratedLickDef) => {
     setIsPlaying(false)
@@ -438,18 +462,22 @@ export default function App() {
     setSettingsOpen(false)
   }, [])
 
-  const handleSwitchGenre = useCallback(
-    (genreOrDrills: GenreId | 'drills') => {
+  const handleSwitchGroup = useCallback(
+    (group: ExerciseGroupKey) => {
       setIsPlaying(false)
       setActiveStepIndex(0)
-      if (genreOrDrills === 'drills') {
-        const firstDrill = proceduralDrills[0]
-        if (firstDrill) {
-          setExerciseSelection({ kind: 'drill', drillId: firstDrill.id })
+      if (group.startsWith('tech:')) {
+        const techCat = group.slice(5)
+        const firstInCat =
+          proceduralDrills.find((d) => d.techniqueCategory === techCat) ??
+          proceduralDrills[0]
+        if (firstInCat) {
+          setExerciseSelection({ kind: 'drill', drillId: firstInCat.id })
         }
         return
       }
-      const featured = getFeaturedLickForGenre(genreOrDrills)
+      const genreId = group.slice(6) as GenreId
+      const featured = getFeaturedLickForGenre(genreId)
       setScale(featured.scale)
       setTuning(featured.recommendedTuning)
       setPatternOffset(0)
@@ -604,7 +632,7 @@ export default function App() {
               onToggleClick={() => setClickEnabled((c) => !c)}
               onSpeedChange={setSpeed}
               onToneChange={setTone}
-              onSwitchGenre={handleSwitchGenre}
+              onSwitchGroup={handleSwitchGroup}
               onSelectLick={handleSelectLick}
               onSelectDrill={handleSelectDrill}
               onSelectStep={handleSelectStepAndAudition}
@@ -642,7 +670,7 @@ export default function App() {
           onToggleClick={() => setClickEnabled((c) => !c)}
           onSpeedChange={setSpeed}
           onToneChange={setTone}
-          onSwitchGenre={handleSwitchGenre}
+          onSwitchGroup={handleSwitchGroup}
           onSelectLick={handleSelectLick}
           onSelectDrill={handleSelectDrill}
           onSelectStep={handleSelectStepAndAudition}
@@ -689,7 +717,6 @@ export default function App() {
         }}
         onClose={() => setSettingsOpen(false)}
         clsBtn={clsBtn}
-        clsBtnPrimary={clsBtnPrimary}
         clsChip={clsChip}
       />
 

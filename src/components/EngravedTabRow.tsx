@@ -57,8 +57,9 @@ export function EngravedTabRow({
   const STAFF_HEIGHT = STRING_GAP * 5
   const STAFF_BOTTOM = TOP_MARGIN + STAFF_HEIGHT
   const STEM_TOP = STAFF_BOTTOM + (isSheet ? 7 : 5)
-  const STEM_BOTTOM = STEM_TOP + (isSheet ? 22 : 15)
-  const TOTAL_HEIGHT = STEM_BOTTOM + (isSheet ? 14 : 9)
+  const STEM_BOTTOM = STEM_TOP + (isSheet ? 21 : 14)
+  const PICK_ROW_Y = STEM_BOTTOM + (isSheet ? 12 : 9.5)
+  const TOTAL_HEIGHT = PICK_ROW_Y + (isSheet ? 10 : 7)
   const NOTE_FONT_SIZE = isSheet ? 13 : 11
 
   const naturalMeasuresWidth = measures.reduce((sum, m) => sum + m.width, 0)
@@ -570,6 +571,49 @@ export function EngravedTabRow({
                         isActive ? '#35dfe5' : 'rgba(174, 200, 218, 0.55)'
                       }
                       strokeWidth={1.5}
+                    />
+                  ) : null}
+
+                  {/* Authentic picking direction & sweep-picking arrows below beam */}
+                  {node.step.pickStroke === 'sweep_down' ? (
+                    <text
+                      x={x}
+                      y={PICK_ROW_Y}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fill="#fcc558"
+                      fontFamily="Inter, system-ui, sans-serif"
+                      fontWeight="900"
+                      fontSize={isSheet ? 12 : 10}
+                    >
+                      ↓
+                    </text>
+                  ) : node.step.pickStroke === 'sweep_up' ? (
+                    <text
+                      x={x}
+                      y={PICK_ROW_Y}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fill="#7ef0f4"
+                      fontFamily="Inter, system-ui, sans-serif"
+                      fontWeight="900"
+                      fontSize={isSheet ? 12 : 10}
+                    >
+                      ↑
+                    </text>
+                  ) : node.step.pickStroke === 'down' ? (
+                    <path
+                      d={`M ${x - 3.2} ${PICK_ROW_Y + 2.5} V ${PICK_ROW_Y - 2.2} H ${x + 3.2} V ${PICK_ROW_Y + 2.5}`}
+                      fill="none"
+                      stroke="rgba(174, 200, 218, 0.65)"
+                      strokeWidth={1.3}
+                    />
+                  ) : node.step.pickStroke === 'up' ? (
+                    <path
+                      d={`M ${x - 3.2} ${PICK_ROW_Y - 2.2} L ${x} ${PICK_ROW_Y + 2.8} L ${x + 3.2} ${PICK_ROW_Y - 2.2}`}
+                      fill="none"
+                      stroke="rgba(174, 200, 218, 0.65)"
+                      strokeWidth={1.3}
                     />
                   ) : null}
 
