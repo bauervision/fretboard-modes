@@ -12,8 +12,10 @@ export type EngravedTabRowProps = {
   isPlaying: boolean
   isFinalRow: boolean
   variant: 'docked' | 'sheet'
-  /** Optional target pixel width to scale measures cleanly to fill a sheet row */
+  /** Optional target pixel width to stretch measures cleanly to fill a sheet row */
   stretchToWidth?: number
+  /** Optional container width to auto-squeeze or gently expand docked TAB horizontally onscreen */
+  fitToWidth?: number
   onSelectStep: (stepIdx: number) => void
 }
 
@@ -41,6 +43,7 @@ export function EngravedTabRow({
   isFinalRow,
   variant,
   stretchToWidth,
+  fitToWidth,
   onSelectStep,
 }: EngravedTabRowProps) {
   const activeHitRef = useRef<SVGRectElement | null>(null)
@@ -48,21 +51,28 @@ export function EngravedTabRow({
   const isDropD = tuning === 'drop_d'
   const isSheet = variant === 'sheet'
 
-  const CLEF_WIDTH = isSheet ? 62 : 54
-  const TOP_MARGIN = isSheet ? 30 : 22
-  const STRING_GAP = isSheet ? 17 : 13
+  const CLEF_WIDTH = isSheet ? 62 : 52
+  const TOP_MARGIN = isSheet ? 30 : 21
+  const STRING_GAP = isSheet ? 17 : 12.5
   const STAFF_HEIGHT = STRING_GAP * 5
   const STAFF_BOTTOM = TOP_MARGIN + STAFF_HEIGHT
   const STEM_TOP = STAFF_BOTTOM + (isSheet ? 7 : 5)
-  const STEM_BOTTOM = STEM_TOP + (isSheet ? 22 : 16)
-  const TOTAL_HEIGHT = STEM_BOTTOM + (isSheet ? 14 : 10)
+  const STEM_BOTTOM = STEM_TOP + (isSheet ? 22 : 15)
+  const TOTAL_HEIGHT = STEM_BOTTOM + (isSheet ? 14 : 9)
   const NOTE_FONT_SIZE = isSheet ? 13 : 11
 
   const naturalMeasuresWidth = measures.reduce((sum, m) => sum + m.width, 0)
-  const scaleX =
-    stretchToWidth && naturalMeasuresWidth > 0
-      ? Math.max(1, (stretchToWidth - CLEF_WIDTH - 8) / naturalMeasuresWidth)
-      : 1
+  let scaleX = 1
+  if (fitToWidth && naturalMeasuresWidth > 0) {
+    const avail = Math.max(240, fitToWidth - CLEF_WIDTH - 8)
+    const rawScale = avail / naturalMeasuresWidth
+    scaleX = Math.max(0.56, Math.min(1.25, rawScale))
+  } else if (stretchToWidth && naturalMeasuresWidth > 0) {
+    scaleX = Math.max(
+      1,
+      (stretchToWidth - CLEF_WIDTH - 8) / naturalMeasuresWidth,
+    )
+  }
 
   const totalWidth = CLEF_WIDTH + Math.round(naturalMeasuresWidth * scaleX) + 8
 
@@ -593,7 +603,7 @@ export function EngravedTabRow({
                     width={hitW}
                     height={TOTAL_HEIGHT}
                     fill="transparent"
-                    className="cursor-pointer"
+                    className="cursor-pointer focus:outline-none"
                     role="button"
                     tabIndex={0}
                     aria-label={`Step ${node.step.index + 1}: ${node.step.note} (${node.step.interval}), ${strLbl} string fret ${node.step.fret}, ${TECHNIQUE_LABEL[tech]}`}

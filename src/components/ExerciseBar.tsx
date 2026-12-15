@@ -2,9 +2,9 @@
 
 import { useState } from 'react'
 import { GUITAR_TONES, type GuitarToneId } from '../utils/audio'
-import { TECHNIQUE_LABEL, type ResolvedExercise } from '../utils/exercises'
+import type { CuratedLickDef, ResolvedExercise } from '../utils/exercises'
 import { GENRE_PRESETS, type GenreId } from '../utils/genres'
-import { getTuningDef } from '../utils/music'
+import { getLicksForGenre } from '../utils/licks'
 import { formatExerciseAsAsciiTab } from '../utils/tab'
 import { TabViewer } from './TabViewer'
 
@@ -14,6 +14,7 @@ const SPEED_OPTIONS: readonly SpeedOption[] = [0.5, 0.75, 1, 1.25] as const
 
 export type ExerciseBarProps = {
   exercise: ResolvedExercise
+  proceduralDrills: readonly ResolvedExercise[]
   activeStepIndex: number
   isPlaying: boolean
   loopEnabled: boolean
@@ -25,6 +26,9 @@ export type ExerciseBarProps = {
   onToggleClick: () => void
   onSpeedChange: (speed: SpeedOption) => void
   onToneChange: (tone: GuitarToneId) => void
+  onSwitchGenre: (genreOrDrills: GenreId | 'drills') => void
+  onSelectLick: (lick: CuratedLickDef) => void
+  onSelectDrill: (drill: ResolvedExercise) => void
   onSelectStep: (idx: number) => void
   onPrevStep: () => void
   onNextStep: () => void
@@ -33,10 +37,6 @@ export type ExerciseBarProps = {
   onCloseExercise: () => void
   clsBtn: string
 }
-
-const GENRE_NAME_BY_ID: Readonly<Record<GenreId, string>> = Object.fromEntries(
-  GENRE_PRESETS.map((g) => [g.id, g.name]),
-) as Record<GenreId, string>
 
 function PlayIcon() {
   return (
@@ -90,6 +90,7 @@ function LoopIcon() {
 
 export function ExerciseBar({
   exercise,
+  proceduralDrills,
   activeStepIndex,
   isPlaying,
   loopEnabled,
@@ -101,6 +102,9 @@ export function ExerciseBar({
   onToggleClick,
   onSpeedChange,
   onToneChange,
+  onSwitchGenre,
+  onSelectLick,
+  onSelectDrill,
   onSelectStep,
   onPrevStep,
   onNextStep,
@@ -114,12 +118,10 @@ export function ExerciseBar({
 
   const totalSteps = exercise.steps.length
   const safeIdx = Math.max(0, Math.min(totalSteps - 1, activeStepIndex))
-  const current = exercise.steps[safeIdx]
-  const tuningDef = getTuningDef(exercise.tuning)
-  const currentStringLabel = current
-    ? tuningDef.displayLabelsHighToLow[current.stringIdx]
-    : ''
   const effectiveBpm = Math.round(exercise.bpm * speed)
+
+  const currentGroupKey: GenreId | 'drills' = exercise.genre ?? 'drills'
+  const genreLicks = exercise.genre ? getLicksForGenre(exercise.genre) : []
 
   function handleCopyTab() {
     const ascii = formatExerciseAsAsciiTab(exercise)
@@ -133,16 +135,16 @@ export function ExerciseBar({
 
   return (
     <div className="shrink-0 mt-1.5 px-3 py-1.5 rounded-xl fm-glass-panel flex flex-col gap-1.5">
-      {/* Row 1: Play/Pause transport, title, speed/tone/loop/click, TAB controls */}
+      {/* Row 1: Play/Loop, 1-click Genre + Lick switcher, Speed/Tone/Click, Fullscreen/TAB */}
       <div className="flex items-center justify-between gap-2 flex-nowrap">
-        {/* Left: Play + Loop + Title */}
-        <div className="flex items-center gap-2 min-w-0">
+        {/* Left: Play + Loop + Genre switcher + Lick switcher */}
+        <div className="flex items-center gap-1.5 min-w-0">
           <button
             type="button"
             onClick={onTogglePlay}
             aria-label={isPlaying ? 'Pause playback' : 'Play run'}
             title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold cursor-pointer transition-all shrink-0 border border-[#3ce2e8]/35 bg-gradient-to-b from-[#2cd4da] to-[#1aa3a8] hover:from-[#3be1e7] hover:to-[#1fb3b8] text-[#041418] shadow-[0_0_14px_rgba(31,164,169,0.28)]"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition-all shrink-0 border border-[#3ce2e8]/35 bg-gradient-to-b from-[#2cd4da] to-[#1aa3a8] hover:from-[#3be1e7] hover:to-[#1fb3b8] text-[#041418] shadow-[0_0_14px_rgba(31,164,169,0.28)]"
           >
             {isPlaying ? <PauseIcon /> : <PlayIcon />}
             <span>{isPlaying ? 'Pause' : 'Play'}</span>
@@ -162,39 +164,74 @@ export function ExerciseBar({
             <LoopIcon />
           </button>
 
-          <span className="hidden lg:inline-block text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md border border-[color:var(--accent-character)]/45 bg-[color:var(--accent-character)]/18 text-[color:var(--accent-character-glow)] shrink-0">
-            {exercise.genre ? GENRE_NAME_BY_ID[exercise.genre] : 'Drill'}
-          </span>
+          {/* 1-click Genre Switcher */}
+          <select
+            aria-label="Switch genre"
+            title="Switch genre instantly"
+            value={currentGroupKey}
+            onChange={(e) =>
+              onSwitchGenre(e.target.value as GenreId | 'drills')
+            }
+            className="bg-[color:var(--accent-character)]/16 text-[color:var(--accent-character-glow)] border border-[color:var(--accent-character)]/45 hover:border-[color:var(--accent-character)]/70 rounded-lg px-2 py-1 text-[11px] font-bold uppercase tracking-wide cursor-pointer focus:outline-none focus:ring-1 focus:ring-[color:var(--accent-character)] shrink-0"
+          >
+            {GENRE_PRESETS.map((g) => (
+              <option
+                key={g.id}
+                value={g.id}
+                className="bg-[#0b1320] text-white font-semibold normal-case"
+              >
+                {g.name}
+              </option>
+            ))}
+            <option
+              value="drills"
+              className="bg-[#0b1320] text-white font-semibold normal-case"
+            >
+              Mode Drills
+            </option>
+          </select>
 
-          <span className="text-xs sm:text-sm font-bold text-white truncate">
-            {exercise.title}
-          </span>
-
-          {current ? (
-            <span className="hidden xl:inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-[#070d16]/85 px-2 py-0.5 text-[11px] font-mono shrink-0">
-              <span className="text-[#7ef0f4] font-bold">
-                {current.note} ({current.interval})
-              </span>
-              <span className="text-white/35">·</span>
-              <span className="text-white/75">
-                {currentStringLabel}
-                {current.fret}
-              </span>
-              {current.technique !== 'pick' ? (
-                <>
-                  <span className="text-white/35">·</span>
-                  <span className="text-[color:var(--accent-character-glow)] font-semibold">
-                    {TECHNIQUE_LABEL[current.technique]}
-                  </span>
-                </>
-              ) : null}
-            </span>
-          ) : null}
+          {/* 1-click Lick / Drill Switcher within Genre */}
+          <select
+            aria-label="Select lick or drill"
+            title={exercise.whyItSounds}
+            value={exercise.id}
+            onChange={(e) => {
+              const id = e.target.value
+              if (exercise.genre) {
+                const found = genreLicks.find((l) => l.id === id)
+                if (found) onSelectLick(found)
+              } else {
+                const found = proceduralDrills.find((d) => d.id === id)
+                if (found) onSelectDrill(found)
+              }
+            }}
+            className="min-w-0 max-w-[230px] xl:max-w-[310px] bg-[#070d16] text-white border border-white/14 hover:border-white/25 rounded-lg px-2 py-1 text-xs font-semibold cursor-pointer focus:outline-none focus:ring-1 focus:ring-[color:var(--accent-root)] truncate"
+          >
+            {exercise.genre
+              ? genreLicks.map((lick, idx) => (
+                  <option
+                    key={lick.id}
+                    value={lick.id}
+                    className="bg-[#0b1320] text-white"
+                  >
+                    {idx + 1}/{genreLicks.length} · {lick.title}
+                  </option>
+                ))
+              : proceduralDrills.map((drill, idx) => (
+                  <option
+                    key={drill.id}
+                    value={drill.id}
+                    className="bg-[#0b1320] text-white"
+                  >
+                    {idx + 1}/{proceduralDrills.length} · {drill.title}
+                  </option>
+                ))}
+          </select>
         </div>
 
-        {/* Right: Speed, Tone, Click, Stepper, Copy TAB, Collapse, Browse, Close */}
+        {/* Right: Speed, Tone, Click, Stepper, Copy TAB, Fullscreen, Collapse, Browse, Close */}
         <div className="flex items-center gap-1.5 shrink-0">
-          {/* Speed selector */}
           <select
             aria-label="Playback speed"
             title={`Speed (${effectiveBpm} BPM)`}
@@ -211,7 +248,6 @@ export function ExerciseBar({
             ))}
           </select>
 
-          {/* Guitar tone selector */}
           <select
             aria-label="Guitar tone"
             title="Guitar audio tone"
@@ -226,13 +262,12 @@ export function ExerciseBar({
             ))}
           </select>
 
-          {/* Metronome click toggle */}
           <button
             type="button"
             onClick={onToggleClick}
             aria-pressed={clickEnabled}
             title="Metronome click (M)"
-            className={`px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
+            className={`hidden md:inline-flex px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
               clickEnabled
                 ? 'border-[color:var(--accent-character)]/50 bg-[color:var(--accent-character)]/18 text-[color:var(--accent-character-glow)]'
                 : 'border-white/12 bg-white/[0.04] text-white/55 hover:text-white/85'
@@ -241,7 +276,6 @@ export function ExerciseBar({
             Click
           </button>
 
-          {/* Stepper */}
           <div className="inline-flex items-center rounded-lg border border-white/12 bg-[#070d16] p-0.5">
             <button
               type="button"
@@ -252,7 +286,7 @@ export function ExerciseBar({
             >
               ‹
             </button>
-            <span className="px-1.5 text-[11px] font-mono font-semibold text-white/90 min-w-[54px] text-center select-none">
+            <span className="px-1 text-[11px] font-mono font-semibold text-white/90 min-w-[46px] text-center select-none">
               {safeIdx + 1}/{totalSteps}
             </span>
             <button
@@ -270,7 +304,7 @@ export function ExerciseBar({
             type="button"
             onClick={handleCopyTab}
             title="Copy ASCII Guitar TAB to clipboard"
-            className="hidden lg:inline-flex px-2 py-1 rounded-lg border border-white/12 bg-white/[0.05] hover:bg-white/12 text-[11px] font-medium text-white/80 cursor-pointer transition-colors"
+            className="hidden xl:inline-flex px-2 py-1 rounded-lg border border-white/12 bg-white/[0.05] hover:bg-white/12 text-[11px] font-medium text-white/80 cursor-pointer transition-colors"
           >
             {copied ? 'Copied ✓' : 'Copy TAB'}
           </button>
@@ -297,7 +331,7 @@ export function ExerciseBar({
           <button
             type="button"
             onClick={onOpenLibrary}
-            className={`${clsBtn} text-[11px] py-1 px-2 cursor-pointer`}
+            className={`${clsBtn} hidden lg:inline-flex text-[11px] py-1 px-2 cursor-pointer`}
           >
             Browse
           </button>
@@ -314,7 +348,7 @@ export function ExerciseBar({
         </div>
       </div>
 
-      {/* Row 2: Real 6-string Interactive Guitar TAB */}
+      {/* Row 2: Auto-fit Engraved 6-string Interactive Guitar TAB */}
       {!tabCollapsed ? (
         <TabViewer
           exercise={exercise}

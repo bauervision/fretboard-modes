@@ -21,6 +21,7 @@ import {
   type ResolvedExercise,
 } from './utils/exercises'
 import { getFeaturedLickForGenre } from './utils/licks'
+import type { GenreId } from './utils/genres'
 import type { ScaleKey } from './utils/scales'
 import { getScaleLabel } from './utils/scales'
 import type { KeyName } from './utils/keys'
@@ -437,6 +438,27 @@ export default function App() {
     setSettingsOpen(false)
   }, [])
 
+  const handleSwitchGenre = useCallback(
+    (genreOrDrills: GenreId | 'drills') => {
+      setIsPlaying(false)
+      setActiveStepIndex(0)
+      if (genreOrDrills === 'drills') {
+        const firstDrill = proceduralDrills[0]
+        if (firstDrill) {
+          setExerciseSelection({ kind: 'drill', drillId: firstDrill.id })
+        }
+        return
+      }
+      const featured = getFeaturedLickForGenre(genreOrDrills)
+      setScale(featured.scale)
+      setTuning(featured.recommendedTuning)
+      setPatternOffset(0)
+      setTone(getDefaultToneForGenre(featured.genre))
+      setExerciseSelection({ kind: 'lick', lick: featured })
+    },
+    [proceduralDrills],
+  )
+
   const handleClearExercise = useCallback(() => {
     setIsPlaying(false)
     setTabFullscreen(false)
@@ -570,6 +592,7 @@ export default function App() {
           {activeExercise ? (
             <ExerciseBar
               exercise={activeExercise}
+              proceduralDrills={proceduralDrills}
               activeStepIndex={activeStepIndex}
               isPlaying={isPlaying}
               loopEnabled={loopEnabled}
@@ -581,6 +604,9 @@ export default function App() {
               onToggleClick={() => setClickEnabled((c) => !c)}
               onSpeedChange={setSpeed}
               onToneChange={setTone}
+              onSwitchGenre={handleSwitchGenre}
+              onSelectLick={handleSelectLick}
+              onSelectDrill={handleSelectDrill}
               onSelectStep={handleSelectStepAndAudition}
               onPrevStep={() =>
                 handleSelectStepAndAudition(activeStepIndex - 1)
@@ -604,6 +630,7 @@ export default function App() {
       {activeExercise && tabFullscreen ? (
         <TabSheetOverlay
           exercise={activeExercise}
+          proceduralDrills={proceduralDrills}
           activeStepIndex={activeStepIndex}
           isPlaying={isPlaying}
           loopEnabled={loopEnabled}
@@ -615,6 +642,9 @@ export default function App() {
           onToggleClick={() => setClickEnabled((c) => !c)}
           onSpeedChange={setSpeed}
           onToneChange={setTone}
+          onSwitchGenre={handleSwitchGenre}
+          onSelectLick={handleSelectLick}
+          onSelectDrill={handleSelectDrill}
           onSelectStep={handleSelectStepAndAudition}
           onPrevStep={() => handleSelectStepAndAudition(activeStepIndex - 1)}
           onNextStep={() => handleSelectStepAndAudition(activeStepIndex + 1)}

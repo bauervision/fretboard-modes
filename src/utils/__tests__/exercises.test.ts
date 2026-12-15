@@ -2,17 +2,21 @@ import { describe, expect, it } from 'vitest'
 import { generateProceduralDrills, resolveCuratedLick } from '../exercises'
 import { GENRE_PRESETS } from '../genres'
 import { KEYS } from '../keys'
-import { CURATED_LICKS, getFeaturedLickForGenre } from '../licks'
+import {
+  CURATED_LICKS,
+  getFeaturedLickForGenre,
+  getLicksForGenre,
+} from '../licks'
 import { getScaleData, getTuningDef, type TuningId } from '../music'
 
 const ALL_TUNINGS: TuningId[] = ['standard', 'drop_d']
 
 describe('curated genre licks and procedural mode drills', () => {
-  it('provides at least 2 curated licks for every one of the 7 genres', () => {
-    expect(CURATED_LICKS.length).toBeGreaterThanOrEqual(14)
+  it('provides 5 curated licks for every one of the 7 genres (35 total)', () => {
+    expect(CURATED_LICKS).toHaveLength(35)
     for (const genre of GENRE_PRESETS) {
-      const forGenre = CURATED_LICKS.filter((l) => l.genre === genre.id)
-      expect(forGenre.length).toBeGreaterThanOrEqual(2)
+      const forGenre = getLicksForGenre(genre.id)
+      expect(forGenre).toHaveLength(5)
       expect(getFeaturedLickForGenre(genre.id).genre).toBe(genre.id)
     }
   })

@@ -36,12 +36,12 @@ export type TabMeasureLayout = {
 
 export function getSlotWidthForStep(step: ResolvedExerciseStep): number {
   let base: number
-  if (step.durationBeats <= 0.25) base = 36
-  else if (step.durationBeats <= 0.35) base = 40
-  else if (step.durationBeats <= 0.5) base = 48
-  else if (step.durationBeats <= 0.75) base = 58
-  else if (step.durationBeats <= 1.0) base = 68
-  else base = 82
+  if (step.durationBeats <= 0.25) base = 32
+  else if (step.durationBeats <= 0.35) base = 36
+  else if (step.durationBeats <= 0.5) base = 42
+  else if (step.durationBeats <= 0.75) base = 50
+  else if (step.durationBeats <= 1.0) base = 58
+  else base = 68
 
   // Give curved bend/release arrows extra breathing room to the right
   if (
@@ -49,7 +49,7 @@ export function getSlotWidthForStep(step: ResolvedExerciseStep): number {
     step.technique === 'bend_half' ||
     step.technique === 'release'
   ) {
-    base += 18
+    base += 14
   }
 
   return base
@@ -88,8 +88,8 @@ export function layoutExerciseMeasures(
     currentBeat += step.durationBeats
   }
 
-  const LEFT_PAD = 22
-  const RIGHT_PAD = 18
+  const LEFT_PAD = 16
+  const RIGHT_PAD = 14
 
   return rawBuckets.map((bucket) => {
     const nodes: TabNoteNode[] = []

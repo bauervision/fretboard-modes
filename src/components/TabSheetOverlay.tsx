@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { GUITAR_TONES, type GuitarToneId } from '../utils/audio'
-import type { ResolvedExercise } from '../utils/exercises'
+import type { CuratedLickDef, ResolvedExercise } from '../utils/exercises'
 import { GENRE_PRESETS, type GenreId } from '../utils/genres'
+import { getLicksForGenre } from '../utils/licks'
 import { getTuningDef } from '../utils/music'
 import { getScaleLabel } from '../utils/scales'
 import { formatExerciseAsAsciiTab } from '../utils/tab'
@@ -16,12 +17,9 @@ import type { SpeedOption } from './ExerciseBar'
 
 const SPEED_OPTIONS: readonly SpeedOption[] = [0.5, 0.75, 1, 1.25] as const
 
-const GENRE_NAME_BY_ID: Readonly<Record<GenreId, string>> = Object.fromEntries(
-  GENRE_PRESETS.map((g) => [g.id, g.name]),
-) as Record<GenreId, string>
-
 export type TabSheetOverlayProps = {
   exercise: ResolvedExercise
+  proceduralDrills: readonly ResolvedExercise[]
   activeStepIndex: number
   isPlaying: boolean
   loopEnabled: boolean
@@ -33,6 +31,9 @@ export type TabSheetOverlayProps = {
   onToggleClick: () => void
   onSpeedChange: (speed: SpeedOption) => void
   onToneChange: (tone: GuitarToneId) => void
+  onSwitchGenre: (genreOrDrills: GenreId | 'drills') => void
+  onSelectLick: (lick: CuratedLickDef) => void
+  onSelectDrill: (drill: ResolvedExercise) => void
   onSelectStep: (idx: number) => void
   onPrevStep: () => void
   onNextStep: () => void
@@ -43,6 +44,7 @@ export type TabSheetOverlayProps = {
 
 export function TabSheetOverlay({
   exercise,
+  proceduralDrills,
   activeStepIndex,
   isPlaying,
   loopEnabled,
@@ -54,6 +56,9 @@ export function TabSheetOverlay({
   onToggleClick,
   onSpeedChange,
   onToneChange,
+  onSwitchGenre,
+  onSelectLick,
+  onSelectDrill,
   onSelectStep,
   onPrevStep,
   onNextStep,
@@ -86,6 +91,9 @@ export function TabSheetOverlay({
   const totalSteps = exercise.steps.length
   const safeIdx = Math.max(0, Math.min(totalSteps - 1, activeStepIndex))
 
+  const currentGroupKey: GenreId | 'drills' = exercise.genre ?? 'drills'
+  const genreLicks = exercise.genre ? getLicksForGenre(exercise.genre) : []
+
   function handleCopyTab() {
     const ascii = formatExerciseAsAsciiTab(exercise)
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -103,33 +111,86 @@ export function TabSheetOverlay({
       aria-modal="true"
       aria-label={`${exercise.title} Fullscreen Guitar TAB`}
     >
-      {/* Top transport & navigation header */}
+      {/* Top transport, 1-click genre/lick switchers & navigation header */}
       <header className="shrink-0 px-5 pt-3 pb-2.5">
-        <div className="max-w-[1160px] mx-auto fm-glass-panel rounded-2xl px-4 py-2.5 flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="max-w-[1160px] mx-auto fm-glass-panel rounded-2xl px-4 py-2.5 flex items-center justify-between gap-2.5 flex-wrap">
+          <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={onDock}
               className={`${clsBtn} text-xs py-1.5 px-3 cursor-pointer shrink-0`}
               title="Return to docked fretboard view (Esc)"
             >
-              ← Dock to Studio
+              ← Dock
             </button>
 
-            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border border-[color:var(--accent-character)]/45 bg-[color:var(--accent-character)]/18 text-[color:var(--accent-character-glow)] shrink-0">
-              {exercise.genre ? GENRE_NAME_BY_ID[exercise.genre] : 'Mode Drill'}
-            </span>
+            <select
+              aria-label="Switch genre in fullscreen sheet"
+              value={currentGroupKey}
+              onChange={(e) =>
+                onSwitchGenre(e.target.value as GenreId | 'drills')
+              }
+              className="bg-[color:var(--accent-character)]/16 text-[color:var(--accent-character-glow)] border border-[color:var(--accent-character)]/45 rounded-xl px-2.5 py-1.5 text-xs font-bold uppercase tracking-wide cursor-pointer shrink-0"
+            >
+              {GENRE_PRESETS.map((g) => (
+                <option
+                  key={g.id}
+                  value={g.id}
+                  className="bg-[#0b1320] text-white font-semibold normal-case"
+                >
+                  {g.name}
+                </option>
+              ))}
+              <option
+                value="drills"
+                className="bg-[#0b1320] text-white font-semibold normal-case"
+              >
+                Mode Drills
+              </option>
+            </select>
 
-            <h1 className="text-base font-bold text-white truncate">
-              {exercise.title}
-            </h1>
+            <select
+              aria-label="Select lick in fullscreen sheet"
+              value={exercise.id}
+              onChange={(e) => {
+                const id = e.target.value
+                if (exercise.genre) {
+                  const found = genreLicks.find((l) => l.id === id)
+                  if (found) onSelectLick(found)
+                } else {
+                  const found = proceduralDrills.find((d) => d.id === id)
+                  if (found) onSelectDrill(found)
+                }
+              }}
+              className="min-w-0 max-w-[260px] bg-[#070d16] text-white border border-white/14 rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer truncate"
+            >
+              {exercise.genre
+                ? genreLicks.map((lick, idx) => (
+                    <option
+                      key={lick.id}
+                      value={lick.id}
+                      className="bg-[#0b1320] text-white"
+                    >
+                      {idx + 1}/{genreLicks.length} · {lick.title}
+                    </option>
+                  ))
+                : proceduralDrills.map((drill, idx) => (
+                    <option
+                      key={drill.id}
+                      value={drill.id}
+                      className="bg-[#0b1320] text-white"
+                    >
+                      {idx + 1}/{proceduralDrills.length} · {drill.title}
+                    </option>
+                  ))}
+            </select>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
             <button
               type="button"
               onClick={onTogglePlay}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer border border-[#3ce2e8]/35 bg-gradient-to-b from-[#2cd4da] to-[#1aa3a8] hover:from-[#3be1e7] hover:to-[#1fb3b8] text-[#041418] shadow-[0_0_16px_rgba(31,164,169,0.28)]"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer border border-[#3ce2e8]/35 bg-gradient-to-b from-[#2cd4da] to-[#1aa3a8] hover:from-[#3be1e7] hover:to-[#1fb3b8] text-[#041418] shadow-[0_0_16px_rgba(31,164,169,0.28)]"
             >
               {isPlaying ? '❚❚ Pause' : '▶ Play'}
             </button>
@@ -198,7 +259,7 @@ export function TabSheetOverlay({
               >
                 ‹
               </button>
-              <span className="px-2 text-xs font-mono font-semibold text-white/90 min-w-[58px] text-center select-none">
+              <span className="px-1.5 text-xs font-mono font-semibold text-white/90 min-w-[50px] text-center select-none">
                 {safeIdx + 1}/{totalSteps}
               </span>
               <button
@@ -233,7 +294,7 @@ export function TabSheetOverlay({
       {/* Main scrollable engraved Guitar Pro sheet */}
       <main className="flex-1 min-h-0 overflow-y-auto px-5 pb-5">
         <div className="max-w-[1160px] mx-auto rounded-2xl border border-white/12 bg-[#070d16]/95 shadow-[0_24px_64px_rgba(0,0,0,0.55)] px-6 py-5">
-          {/* Sheet title & tempo markings (Guitar Pro style) */}
+          {/* Sheet title & tempo markings */}
           <div className="flex items-end justify-between gap-4 pb-4 mb-5 border-b border-white/10 flex-wrap">
             <div>
               <div className="flex items-center gap-2.5 flex-wrap">
