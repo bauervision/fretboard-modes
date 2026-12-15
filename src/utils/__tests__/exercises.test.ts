@@ -247,5 +247,22 @@ describe('curated genre licks and procedural technique drills', () => {
       expect(step.fret).toBeLessThanOrEqual(20)
       expect(eMinorChromas.has(step.midi % 12)).toBe(true)
     }
+
+    // Even a compact 1-octave Metalcore lick (3/5) genuinely climbs into Pos 4 when set to 4 Pos
+    const metalLick3 = getLicksForGenre('metalcore')[2]
+    const fourPosLick3 = resolveCuratedLick(metalLick3, {
+      root: 'E',
+      tuning: 'drop_d',
+      frets: 20,
+      offset: 0,
+      span: '4',
+    })
+    const maxFretFourPos = Math.max(...fourPosLick3.steps.map((s) => s.fret))
+    expect(maxFretFourPos).toBeGreaterThanOrEqual(10)
+    for (const step of fourPosLick3.steps) {
+      expect(step.fret).toBeGreaterThanOrEqual(0)
+      expect(step.fret).toBeLessThanOrEqual(20)
+      expect(eMinorChromas.has(step.midi % 12)).toBe(true)
+    }
   })
 })

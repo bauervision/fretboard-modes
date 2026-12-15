@@ -202,43 +202,46 @@ export function HeaderBar({
   const btTitle = btDisabled
     ? 'Backing track unavailable at the moment'
     : 'Open backing tracks'
-  const posText =
-    positionSpan === 'full'
-      ? 'Full Neck'
-      : patternEnabled || hasActiveExercise
-        ? positionLabel
-        : 'Full Neck'
+  const isFullNeck =
+    positionSpan === 'full' || (!patternEnabled && !hasActiveExercise)
   const clsIconBtn = iconBtnClass(clsBtn)
 
   const positionStepper = (
-    <div className="inline-flex items-center rounded-xl border border-white/12 bg-[#070d16]/90 p-0.5 shadow-inner">
-      <button
-        type="button"
-        onClick={onLower}
-        disabled={!canShift}
-        className="inline-flex items-center justify-center w-7 h-7 rounded-[9px] text-white/80 hover:text-white hover:bg-white/10 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
-        title="Lower position"
-        aria-label="Lower position"
-      >
-        <ChevronLeftIcon />
-      </button>
+    <div className="inline-flex items-center rounded-xl border border-white/12 bg-[#070d16]/90 p-0.5 shadow-inner shrink-0">
+      {!isFullNeck ? (
+        <>
+          <button
+            type="button"
+            onClick={onLower}
+            disabled={!canShift}
+            className="inline-flex items-center justify-center w-6 h-7 rounded-[8px] text-white/80 hover:text-white hover:bg-white/10 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+            title="Lower position"
+            aria-label="Lower position"
+          >
+            <ChevronLeftIcon />
+          </button>
 
-      <div className="px-2 text-xs font-semibold tracking-wide text-white/90 min-w-[74px] text-center select-none">
-        {posText}
-      </div>
+          <div
+            className="px-1 text-[11px] font-mono font-semibold tracking-tight text-white/90 min-w-[38px] text-center select-none"
+            title={`Active scale position (${positionLabel})`}
+          >
+            {positionLabel}
+          </div>
 
-      <button
-        type="button"
-        onClick={onRaise}
-        disabled={!canShift}
-        className="inline-flex items-center justify-center w-7 h-7 rounded-[9px] text-white/80 hover:text-white hover:bg-white/10 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
-        title="Raise position"
-        aria-label="Raise position"
-      >
-        <ChevronRightIcon />
-      </button>
+          <button
+            type="button"
+            onClick={onRaise}
+            disabled={!canShift}
+            className="inline-flex items-center justify-center w-6 h-7 rounded-[8px] text-white/80 hover:text-white hover:bg-white/10 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+            title="Raise position"
+            aria-label="Raise position"
+          >
+            <ChevronRightIcon />
+          </button>
 
-      <div className="h-4 w-px bg-white/12 mx-0.5 shrink-0" />
+          <div className="h-4 w-px bg-white/12 mx-0.5 shrink-0" />
+        </>
+      ) : null}
 
       <select
         aria-label="Position span across fretboard"
@@ -259,7 +262,7 @@ export function HeaderBar({
             value={opt.id}
             className="bg-[#0b1320] text-white font-medium"
           >
-            {opt.label}
+            {opt.shortLabel}
           </option>
         ))}
       </select>
@@ -268,10 +271,10 @@ export function HeaderBar({
 
   if (!focusMode) {
     return (
-      <header className={`${clsPanel} shrink-0 px-3 py-2`}>
-        <div className="flex items-center justify-between gap-2 whitespace-nowrap">
+      <header className={`${clsPanel} shrink-0 px-2.5 py-2`}>
+        <div className="flex items-center justify-between gap-1.5 whitespace-nowrap overflow-x-auto">
           {/* LEFT: brand emblem (Home) + key/scale + tuning + BT */}
-          <div className="flex items-end gap-2 shrink-0">
+          <div className="flex items-end gap-1.5 shrink-0">
             <button
               type="button"
               onClick={onGoHome}
@@ -320,8 +323,8 @@ export function HeaderBar({
             </button>
           </div>
 
-          {/* CENTER: unified position stepper */}
-          <div className="flex-1 flex items-center justify-center min-w-0">
+          {/* CENTER: unified position stepper & span selector */}
+          <div className="flex-1 flex items-center justify-center shrink-0">
             {positionStepper}
           </div>
 
@@ -330,7 +333,7 @@ export function HeaderBar({
             <button
               type="button"
               onClick={onOpenExercises}
-              className={`px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition-all duration-150 cursor-pointer whitespace-nowrap ${
+              className={`px-2 py-1.5 rounded-xl border text-[11px] lg:text-xs font-semibold transition-all duration-150 cursor-pointer whitespace-nowrap ${
                 hasActiveExercise
                   ? 'border-[color:var(--accent-character)]/55 bg-[color:var(--accent-character)]/18 text-[color:var(--accent-character-glow)] hover:bg-[color:var(--accent-character)]/26'
                   : 'border-white/12 bg-white/[0.06] hover:bg-white/[0.12] hover:border-white/22 text-white/90'
@@ -353,7 +356,7 @@ export function HeaderBar({
             <button
               type="button"
               onClick={onEnterFocus}
-              className={`${clsBtnPrimary} cursor-pointer`}
+              className={`${clsBtnPrimary} !px-2.5 text-xs cursor-pointer`}
             >
               Focus
             </button>

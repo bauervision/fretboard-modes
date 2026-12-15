@@ -192,9 +192,9 @@ export default function App() {
     if (positionSpan === 'full') return 'Full Neck'
     const spanNum = Math.min(boxCount, Math.max(1, Number(positionSpan)))
     const startPos = actualOffset + 1
-    if (spanNum === 1) return `Pos ${startPos} / ${boxCount}`
+    if (spanNum === 1) return `${startPos}/${boxCount}`
     const endPos = clampMod(actualOffset + spanNum - 1, boxCount) + 1
-    return `Pos ${startPos}–${endPos} / ${boxCount}`
+    return `${startPos}–${endPos}/${boxCount}`
   }, [actualOffset, boxCount, positionSpan])
 
   // Procedural drills adapt live to current root, scale, tuning, frets, position & span
