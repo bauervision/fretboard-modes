@@ -36,6 +36,7 @@ export type HeaderBarProps = {
   onExitFocus: () => void
 
   btUrl: string | null
+  drumJamPlaying?: boolean
   onOpenBackingTrack: () => void
 
   hasBtForKey?: (k: KeyName) => boolean
@@ -192,16 +193,18 @@ export function HeaderBar({
   onEnterFocus,
   onExitFocus,
   btUrl,
+  drumJamPlaying = false,
   onOpenBackingTrack,
   hasBtForKey,
   clsPanel,
   clsBtn,
   clsBtnPrimary,
 }: HeaderBarProps) {
-  const btDisabled = !btUrl
-  const btTitle = btDisabled
-    ? 'Backing track unavailable at the moment'
-    : 'Open backing tracks'
+  const btTitle = drumJamPlaying
+    ? 'Studio drums playing — click to adjust groove/BPM or stop'
+    : btUrl
+      ? 'Open built-in drum kit & backing tracks'
+      : 'Open built-in studio drum kit'
   const isFullNeck =
     positionSpan === 'full' || (!patternEnabled && !hasActiveExercise)
   const clsIconBtn = iconBtnClass(clsBtn)
@@ -314,10 +317,13 @@ export function HeaderBar({
             <button
               type="button"
               onClick={onOpenBackingTrack}
-              disabled={btDisabled}
-              className={clsIconBtn}
+              className={`${clsIconBtn} ${
+                drumJamPlaying
+                  ? '!border-[color:var(--accent-root)]/70 !bg-[color:var(--accent-root)]/20 !text-[#7ef0f4] shadow-[0_0_12px_rgba(40,211,217,0.3)]'
+                  : ''
+              }`}
               title={btTitle}
-              aria-label="Open backing tracks"
+              aria-label="Open drum kit and backing tracks"
             >
               <MusicNoteIcon />
             </button>
@@ -386,10 +392,13 @@ export function HeaderBar({
           <button
             type="button"
             onClick={onOpenBackingTrack}
-            disabled={btDisabled}
-            className={clsIconBtn}
+            className={`${clsIconBtn} ${
+              drumJamPlaying
+                ? '!border-[color:var(--accent-root)]/70 !bg-[color:var(--accent-root)]/20 !text-[#7ef0f4]'
+                : ''
+            }`}
             title={btTitle}
-            aria-label="Open backing tracks"
+            aria-label="Open drum kit and backing tracks"
           >
             <MusicNoteIcon />
           </button>

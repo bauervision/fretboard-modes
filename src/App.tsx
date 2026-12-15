@@ -20,6 +20,17 @@ import {
   type GuitarToneId,
 } from './utils/audio'
 import {
+  generateDailyRiff,
+  loadSavedRiffs,
+  persistSavedRiffs,
+  type SavedRiffRecord,
+} from './utils/dailyRiff'
+import {
+  drumEngine,
+  getDefaultGrooveForGenre,
+  type DrumGrooveId,
+} from './utils/drums'
+import {
   generateProceduralDrills,
   resolveCuratedLick,
   type CuratedLickDef,
@@ -146,10 +157,20 @@ export default function App() {
   // Active Exercise + live playback transport state
   const [exerciseSelection, setExerciseSelection] =
     useState<ActiveExerciseSelection>(null)
+  const [dailyRollIndex, setDailyRollIndex] = useState<number>(0)
+  const [savedRiffs, setSavedRiffs] = useState<SavedRiffRecord[]>(() =>
+    loadSavedRiffs(),
+  )
   const [activeStepIndex, setActiveStepIndex] = useState<number>(0)
   const [isPlaying, setIsPlaying] = useState<boolean>(false)
   const [loopEnabled, setLoopEnabled] = useState<boolean>(true)
   const [clickEnabled, setClickEnabled] = useState<boolean>(false)
+  const [drumsEnabled, setDrumsEnabled] = useState<boolean>(false)
+  const [drumGroove, setDrumGroove] = useState<DrumGrooveId>('metalcore')
+  const [guitarMuted, setGuitarMuted] = useState<boolean>(false)
+  const [countInBeats, setCountInBeats] = useState<number | null>(null)
+  const [drumJamPlaying, setDrumJamPlaying] = useState<boolean>(false)
+  const [drumJamBpm, setDrumJamBpm] = useState<number>(120)
   const [speed, setSpeed] = useState<SpeedOption>(1)
   const [tone, setTone] = useState<GuitarToneId>('crunch')
   const [tabFullscreen, setTabFullscreen] = useState<boolean>(false)
@@ -181,6 +202,17 @@ export default function App() {
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('settings')
   const [focusMode, setFocusMode] = useState<boolean>(false)
   const [btOpen, setBtOpen] = useState<boolean>(false)
+
+  const todayRiff = useMemo(() => generateDailyRiff({ rollIndex: 0 }), [])
+
+  const isDailyRiffActive =
+    exerciseSelection?.kind === 'lick' &&
+    exerciseSelection.lick.id.startsWith('daily-')
+
+  const isCurrentRiffSaved = useMemo(() => {
+    if (exerciseSelection?.kind !== 'lick') return false
+    return savedRiffs.some((r) => r.lick.id === exerciseSelection.lick.id)
+  }, [exerciseSelection, savedRiffs])
 
   const btTracks = useMemo(() => getBackingTracks(root, scale), [root, scale])
 
@@ -263,12 +295,41 @@ export default function App() {
   const stepCursorRef = useRef<number>(activeStepIndex)
   stepCursorRef.current = activeStepIndex
 
+  // Synced Studio Drum Kit + Standalone Free-Explore Drum Jam lifecycle
+  useEffect(() => {
+    if (view !== 'studio') {
+      drumEngine.stop()
+      return
+    }
+    if (isPlaying && activeExercise && drumsEnabled && countInBeats === null) {
+      drumEngine.startLoop(drumGroove, Math.round(activeExercise.bpm * speed))
+      return () => drumEngine.stop()
+    }
+    if (drumJamPlaying && !isPlaying) {
+      drumEngine.startLoop(drumGroove, drumJamBpm)
+      return () => drumEngine.stop()
+    }
+    drumEngine.stop()
+    return () => drumEngine.stop()
+  }, [
+    view,
+    isPlaying,
+    activeExercise,
+    drumsEnabled,
+    countInBeats,
+    drumGroove,
+    speed,
+    drumJamPlaying,
+    drumJamBpm,
+  ])
+
   useEffect(() => {
     if (!isPlaying || !activeExercise || view !== 'studio') {
       if (timerRef.current !== null) {
         window.clearTimeout(timerRef.current)
         timerRef.current = null
       }
+      setCountInBeats(null)
       return
     }
 
@@ -300,7 +361,9 @@ export default function App() {
         }
       }
 
-      playStepAudio(activeExercise, safeIdx, speed)
+      if (!guitarMuted) {
+        playStepAudio(activeExercise, safeIdx, speed)
+      }
 
       expectedAt += stepSec * 1000
       const delayMs = Math.max(8, expectedAt - performance.now())
@@ -319,7 +382,31 @@ export default function App() {
       }, delayMs)
     }
 
-    scheduleStep(stepCursorRef.current)
+    // Play-Along Mode (Drums ON + Guitar Muted) gets a crisp 4-beat stick count-in!
+    if (drumsEnabled && guitarMuted) {
+      const beatMs = (60 / (activeExercise.bpm * speed)) * 1000
+      let remaining = 4
+      const tickCountIn = () => {
+        if (cancelled) return
+        setCountInBeats(remaining)
+        guitarAudio.playClick(remaining === 4)
+        remaining -= 1
+        timerRef.current = window.setTimeout(() => {
+          if (cancelled) return
+          if (remaining > 0) {
+            tickCountIn()
+          } else {
+            setCountInBeats(null)
+            expectedAt = performance.now()
+            scheduleStep(stepCursorRef.current)
+          }
+        }, beatMs)
+      }
+      tickCountIn()
+    } else {
+      setCountInBeats(null)
+      scheduleStep(stepCursorRef.current)
+    }
 
     return () => {
       cancelled = true
@@ -335,6 +422,8 @@ export default function App() {
     speed,
     loopEnabled,
     clickEnabled,
+    drumsEnabled,
+    guitarMuted,
     playStepAudio,
   ])
 
@@ -443,11 +532,19 @@ export default function App() {
       setTuning(config.tuning)
       setPatternOffset(0)
       setFocusMode(false)
-      if (config.genreId) {
+      if (config.dailyRiff) {
+        setPositionSpan('full')
+        setDailyRollIndex(config.dailyRiff.rollIndex)
+        setExerciseSelection({ kind: 'lick', lick: config.dailyRiff.lick })
+        setTone(getDefaultToneForGenre(config.dailyRiff.lick.genre))
+        setDrumGroove(getDefaultGrooveForGenre(config.dailyRiff.lick.genre))
+        setActiveStepIndex(0)
+      } else if (config.genreId) {
         const featured = getFeaturedLickForGenre(config.genreId)
         setPositionSpan('full')
         setExerciseSelection({ kind: 'lick', lick: featured })
         setTone(getDefaultToneForGenre(config.genreId))
+        setDrumGroove(getDefaultGrooveForGenre(config.genreId))
         setActiveStepIndex(0)
       } else if (config.techniqueCategory) {
         setPositionSpan('1')
@@ -484,6 +581,7 @@ export default function App() {
     setTuning(lick.recommendedTuning)
     setPatternOffset(0)
     setTone(getDefaultToneForGenre(lick.genre))
+    setDrumGroove(getDefaultGrooveForGenre(lick.genre))
     setExerciseSelection({ kind: 'lick', lick })
     setActiveStepIndex(0)
     setSettingsOpen(false)
@@ -497,10 +595,98 @@ export default function App() {
     setSettingsOpen(false)
   }, [])
 
+  const handleLaunchDailyRiff = useCallback(() => {
+    setIsPlaying(false)
+    guitarAudio.stopAll()
+    const bundle = generateDailyRiff({ rollIndex: 0 })
+    setDailyRollIndex(0)
+    setRoot(bundle.recommendedRoot)
+    setScale(bundle.lick.scale)
+    setTuning(bundle.lick.recommendedTuning)
+    setPatternOffset(0)
+    setPositionSpan('full')
+    setTone(getDefaultToneForGenre(bundle.lick.genre))
+    setDrumGroove(getDefaultGrooveForGenre(bundle.lick.genre))
+    setExerciseSelection({ kind: 'lick', lick: bundle.lick })
+    setActiveStepIndex(0)
+    setSettingsOpen(false)
+  }, [])
+
+  const handleRollDailyRiff = useCallback(() => {
+    setIsPlaying(false)
+    guitarAudio.stopAll()
+    const nextRoll = dailyRollIndex + 1
+    setDailyRollIndex(nextRoll)
+    const bundle = generateDailyRiff({ rollIndex: nextRoll })
+    setRoot(bundle.recommendedRoot)
+    setScale(bundle.lick.scale)
+    setTuning(bundle.lick.recommendedTuning)
+    setPatternOffset(0)
+    setTone(getDefaultToneForGenre(bundle.lick.genre))
+    setDrumGroove(getDefaultGrooveForGenre(bundle.lick.genre))
+    setExerciseSelection({ kind: 'lick', lick: bundle.lick })
+    setActiveStepIndex(0)
+  }, [dailyRollIndex])
+
+  const handleToggleSaveRiff = useCallback(() => {
+    if (exerciseSelection?.kind !== 'lick') return
+    const targetLick = exerciseSelection.lick
+    setSavedRiffs((prev) => {
+      const exists = prev.some((r) => r.lick.id === targetLick.id)
+      const next = exists
+        ? prev.filter((r) => r.lick.id !== targetLick.id)
+        : [
+            {
+              lick: targetLick,
+              root,
+              tuning,
+              savedAt: new Date().toISOString(),
+            },
+            ...prev,
+          ].slice(0, 40)
+      persistSavedRiffs(next)
+      return next
+    })
+  }, [exerciseSelection, root, tuning])
+
+  const handleSelectSavedRiff = useCallback((record: SavedRiffRecord) => {
+    setIsPlaying(false)
+    guitarAudio.stopAll()
+    setRoot(record.root)
+    setScale(record.lick.scale)
+    setTuning(record.tuning)
+    setPatternOffset(0)
+    setPositionSpan('full')
+    setTone(getDefaultToneForGenre(record.lick.genre))
+    setDrumGroove(getDefaultGrooveForGenre(record.lick.genre))
+    setExerciseSelection({ kind: 'lick', lick: record.lick })
+    setActiveStepIndex(0)
+    setSettingsOpen(false)
+  }, [])
+
+  const handleDeleteSavedRiff = useCallback((id: string) => {
+    setSavedRiffs((prev) => {
+      const next = prev.filter((r) => r.lick.id !== id)
+      persistSavedRiffs(next)
+      return next
+    })
+  }, [])
+
   const handleSwitchGroup = useCallback(
     (group: ExerciseGroupKey) => {
       setIsPlaying(false)
+      guitarAudio.stopAll()
       setActiveStepIndex(0)
+      if (group === 'daily') {
+        handleLaunchDailyRiff()
+        return
+      }
+      if (group === 'saved') {
+        if (savedRiffs.length > 0) {
+          handleSelectSavedRiff(savedRiffs[0])
+        }
+        return
+      }
       if (group.startsWith('tech:')) {
         const techCat = group.slice(5)
         const firstInCat =
@@ -518,9 +704,15 @@ export default function App() {
       setTuning(featured.recommendedTuning)
       setPatternOffset(0)
       setTone(getDefaultToneForGenre(featured.genre))
+      setDrumGroove(getDefaultGrooveForGenre(featured.genre))
       setExerciseSelection({ kind: 'lick', lick: featured })
     },
-    [proceduralDrills],
+    [
+      proceduralDrills,
+      savedRiffs,
+      handleLaunchDailyRiff,
+      handleSelectSavedRiff,
+    ],
   )
 
   const handleClearExercise = useCallback(() => {
@@ -546,6 +738,7 @@ export default function App() {
         savedRoot={root}
         savedScale={scale}
         savedTuning={tuning}
+        dailyRiff={todayRiff}
         onResumeStudio={() => setView('studio')}
         onLaunchPreset={handleLaunchPreset}
         clsBtnPrimary={clsBtnPrimary}
@@ -631,6 +824,8 @@ export default function App() {
           hasActiveExercise={activeExercise !== null}
           onGoHome={() => {
             setIsPlaying(false)
+            setDrumJamPlaying(false)
+            drumEngine.stop()
             guitarAudio.stopAll()
             setTabFullscreen(false)
             setSettingsOpen(false)
@@ -641,6 +836,7 @@ export default function App() {
           onEnterFocus={() => setFocusMode(true)}
           onExitFocus={() => setFocusMode(false)}
           btUrl={btUrl}
+          drumJamPlaying={drumJamPlaying}
           onOpenBackingTrack={onOpenBackingTrack}
           hasBtForKey={hasBtForKey}
           clsPanel={clsPanel}
@@ -675,25 +871,42 @@ export default function App() {
             <ExerciseBar
               exercise={activeExercise}
               proceduralDrills={proceduralDrills}
+              savedRiffs={savedRiffs}
+              isDailyRiff={isDailyRiffActive}
+              isSavedRiff={isCurrentRiffSaved}
               activeStepIndex={activeStepIndex}
               isPlaying={isPlaying}
               loopEnabled={loopEnabled}
               clickEnabled={clickEnabled}
+              drumsEnabled={drumsEnabled}
+              drumGroove={drumGroove}
+              guitarMuted={guitarMuted}
+              countInBeats={countInBeats}
               speed={speed}
               tone={tone}
-              onTogglePlay={() =>
+              onTogglePlay={() => {
+                setDrumJamPlaying(false)
                 setIsPlaying((p) => {
-                  if (p) guitarAudio.stopAll()
+                  if (p) {
+                    guitarAudio.stopAll()
+                    drumEngine.stop()
+                  }
                   return !p
                 })
-              }
+              }}
               onToggleLoop={() => setLoopEnabled((l) => !l)}
               onToggleClick={() => setClickEnabled((c) => !c)}
+              onToggleDrums={() => setDrumsEnabled((d) => !d)}
+              onDrumGrooveChange={setDrumGroove}
+              onToggleGuitarMuted={() => setGuitarMuted((m) => !m)}
               onSpeedChange={setSpeed}
               onToneChange={setTone}
               onSwitchGroup={handleSwitchGroup}
               onSelectLick={handleSelectLick}
               onSelectDrill={handleSelectDrill}
+              onSelectSavedRiff={handleSelectSavedRiff}
+              onRollDailyRiff={handleRollDailyRiff}
+              onToggleSaveRiff={handleToggleSaveRiff}
               onSelectStep={handleSelectStepAndAudition}
               onPrevStep={() =>
                 handleSelectStepAndAudition(activeStepIndex - 1)
@@ -718,10 +931,17 @@ export default function App() {
         <TabSheetOverlay
           exercise={activeExercise}
           proceduralDrills={proceduralDrills}
+          savedRiffs={savedRiffs}
+          isDailyRiff={isDailyRiffActive}
+          isSavedRiff={isCurrentRiffSaved}
           activeStepIndex={activeStepIndex}
           isPlaying={isPlaying}
           loopEnabled={loopEnabled}
           clickEnabled={clickEnabled}
+          drumsEnabled={drumsEnabled}
+          drumGroove={drumGroove}
+          guitarMuted={guitarMuted}
+          countInBeats={countInBeats}
           speed={speed}
           tone={tone}
           positionSpan={positionSpan}
@@ -731,19 +951,29 @@ export default function App() {
             setPositionSpan(nextSpan)
             setActiveStepIndex(0)
           }}
-          onTogglePlay={() =>
+          onTogglePlay={() => {
+            setDrumJamPlaying(false)
             setIsPlaying((p) => {
-              if (p) guitarAudio.stopAll()
+              if (p) {
+                guitarAudio.stopAll()
+                drumEngine.stop()
+              }
               return !p
             })
-          }
+          }}
           onToggleLoop={() => setLoopEnabled((l) => !l)}
           onToggleClick={() => setClickEnabled((c) => !c)}
+          onToggleDrums={() => setDrumsEnabled((d) => !d)}
+          onDrumGrooveChange={setDrumGroove}
+          onToggleGuitarMuted={() => setGuitarMuted((m) => !m)}
           onSpeedChange={setSpeed}
           onToneChange={setTone}
           onSwitchGroup={handleSwitchGroup}
           onSelectLick={handleSelectLick}
           onSelectDrill={handleSelectDrill}
+          onSelectSavedRiff={handleSelectSavedRiff}
+          onRollDailyRiff={handleRollDailyRiff}
+          onToggleSaveRiff={handleToggleSaveRiff}
           onSelectStep={handleSelectStepAndAudition}
           onPrevStep={() => handleSelectStepAndAudition(activeStepIndex - 1)}
           onNextStep={() => handleSelectStepAndAudition(activeStepIndex + 1)}
@@ -774,9 +1004,13 @@ export default function App() {
         fretsCount={fretsCount}
         onFretsCountChange={(v) => setFretsCount(clampFrets(v))}
         proceduralDrills={proceduralDrills}
+        savedRiffs={savedRiffs}
         activeExerciseId={activeExercise?.id ?? null}
         onSelectLick={handleSelectLick}
         onSelectDrill={handleSelectDrill}
+        onLaunchDailyRiff={handleLaunchDailyRiff}
+        onSelectSavedRiff={handleSelectSavedRiff}
+        onDeleteSavedRiff={handleDeleteSavedRiff}
         onClearExercise={handleClearExercise}
         onResetDefaults={() => {
           setTuning(DEFAULT_PREFS.tuning)
@@ -793,8 +1027,18 @@ export default function App() {
 
       <BackingTrackDialog
         open={btOpen}
-        title={`${root} ${getScaleLabel(scale)} Backing Tracks`}
+        title={`${root} ${getScaleLabel(scale)} Drums & Backing Tracks`}
         tracks={btTracks}
+        drumJamPlaying={drumJamPlaying}
+        drumGroove={drumGroove}
+        drumJamBpm={drumJamBpm}
+        onToggleDrumJam={() => {
+          setIsPlaying(false)
+          guitarAudio.stopAll()
+          setDrumJamPlaying((p) => !p)
+        }}
+        onDrumGrooveChange={setDrumGroove}
+        onDrumJamBpmChange={setDrumJamBpm}
         onClose={() => setBtOpen(false)}
         onOpenTrack={onOpenTrackUrl}
         clsBtn={clsBtn}

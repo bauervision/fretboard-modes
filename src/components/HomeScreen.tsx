@@ -1,6 +1,7 @@
 // src/components/HomeScreen.tsx
 
 import { useState } from 'react'
+import type { DailyRiffBundle } from '../utils/dailyRiff'
 import {
   CORE_MODE_CARDS,
   GENRE_PRESETS,
@@ -18,12 +19,14 @@ export type HomeLaunchConfig = {
   tuning: TuningId
   genreId?: GenreId
   techniqueCategory?: TechniqueCategoryId
+  dailyRiff?: DailyRiffBundle
 }
 
 export type HomeScreenProps = {
   savedRoot: KeyName
   savedScale: ScaleKey
   savedTuning: TuningId
+  dailyRiff: DailyRiffBundle
   onResumeStudio: () => void
   onLaunchPreset: (config: HomeLaunchConfig) => void
   clsBtnPrimary: string
@@ -53,6 +56,7 @@ export function HomeScreen({
   savedRoot,
   savedScale,
   savedTuning,
+  dailyRiff,
   onResumeStudio,
   onLaunchPreset,
   clsBtnPrimary,
@@ -111,6 +115,34 @@ export function HomeScreen({
               </p>
             </div>
           </div>
+
+          {/* Center: Zero-height-cost Riff of the Day quick-launch pill */}
+          <button
+            type="button"
+            onClick={() =>
+              onLaunchPreset({
+                root:
+                  quickKey === 'auto' ? dailyRiff.recommendedRoot : quickKey,
+                scale: dailyRiff.lick.scale,
+                tuning: dailyRiff.lick.recommendedTuning,
+                dailyRiff,
+              })
+            }
+            title={`Play today's generated riff (${dailyRiff.dateKey})`}
+            className="hidden md:flex items-center gap-2.5 px-3 py-1.5 rounded-xl border border-[color:var(--accent-character)]/40 bg-[color:var(--accent-character)]/10 hover:bg-[color:var(--accent-character)]/18 hover:border-[color:var(--accent-character)]/65 transition-all cursor-pointer group min-w-0 max-w-[420px]"
+          >
+            <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-[color:var(--accent-character)]/25 text-[color:var(--accent-character-glow)] shrink-0">
+              Daily Riff
+            </span>
+            <span className="text-xs font-semibold text-white truncate">
+              {dailyRiff.lick.title}
+            </span>
+            <span className="text-[11px] font-mono text-[#7ef0f4] shrink-0">
+              {quickKey === 'auto' ? dailyRiff.recommendedRoot : quickKey}{' '}
+              {getScaleLabel(dailyRiff.lick.scale)}
+            </span>
+            <ArrowRightIcon />
+          </button>
 
           <div className="flex items-center gap-3 shrink-0">
             <div className="hidden lg:flex flex-col items-end leading-tight">

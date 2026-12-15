@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { GUITAR_TONES, type GuitarToneId } from '../utils/audio'
+import type { SavedRiffRecord } from '../utils/dailyRiff'
+import { DRUM_GROOVES, type DrumGrooveId } from '../utils/drums'
 import {
   TECHNIQUE_CATEGORIES,
   type CuratedLickDef,
@@ -25,10 +27,17 @@ const SPEED_OPTIONS: readonly SpeedOption[] = [0.5, 0.75, 1, 1.25] as const
 export type TabSheetOverlayProps = {
   exercise: ResolvedExercise
   proceduralDrills: readonly ResolvedExercise[]
+  savedRiffs: readonly SavedRiffRecord[]
+  isDailyRiff: boolean
+  isSavedRiff: boolean
   activeStepIndex: number
   isPlaying: boolean
   loopEnabled: boolean
   clickEnabled: boolean
+  drumsEnabled: boolean
+  drumGroove: DrumGrooveId
+  guitarMuted: boolean
+  countInBeats: number | null
   speed: SpeedOption
   tone: GuitarToneId
   positionSpan: PositionSpan
@@ -36,11 +45,17 @@ export type TabSheetOverlayProps = {
   onTogglePlay: () => void
   onToggleLoop: () => void
   onToggleClick: () => void
+  onToggleDrums: () => void
+  onDrumGrooveChange: (groove: DrumGrooveId) => void
+  onToggleGuitarMuted: () => void
   onSpeedChange: (speed: SpeedOption) => void
   onToneChange: (tone: GuitarToneId) => void
   onSwitchGroup: (group: ExerciseGroupKey) => void
   onSelectLick: (lick: CuratedLickDef) => void
   onSelectDrill: (drill: ResolvedExercise) => void
+  onSelectSavedRiff: (record: SavedRiffRecord) => void
+  onRollDailyRiff: () => void
+  onToggleSaveRiff: () => void
   onSelectStep: (idx: number) => void
   onPrevStep: () => void
   onNextStep: () => void
@@ -52,10 +67,17 @@ export type TabSheetOverlayProps = {
 export function TabSheetOverlay({
   exercise,
   proceduralDrills,
+  savedRiffs,
+  isDailyRiff,
+  isSavedRiff,
   activeStepIndex,
   isPlaying,
   loopEnabled,
   clickEnabled,
+  drumsEnabled,
+  drumGroove,
+  guitarMuted,
+  countInBeats,
   speed,
   tone,
   positionSpan,
@@ -63,11 +85,17 @@ export function TabSheetOverlay({
   onTogglePlay,
   onToggleLoop,
   onToggleClick,
+  onToggleDrums,
+  onDrumGrooveChange,
+  onToggleGuitarMuted,
   onSpeedChange,
   onToneChange,
   onSwitchGroup,
   onSelectLick,
   onSelectDrill,
+  onSelectSavedRiff,
+  onRollDailyRiff,
+  onToggleSaveRiff,
   onSelectStep,
   onPrevStep,
   onNextStep,
@@ -117,17 +145,21 @@ export function TabSheetOverlay({
   const totalSteps = exercise.steps.length
   const safeIdx = Math.max(0, Math.min(totalSteps - 1, activeStepIndex))
 
-  const currentGroupKey: ExerciseGroupKey = exercise.genre
-    ? `genre:${exercise.genre}`
-    : `tech:${exercise.techniqueCategory ?? 'sweep_picking'}`
-  const genreLicks = exercise.genre ? getLicksForGenre(exercise.genre) : []
-  const categoryDrills = exercise.genre
-    ? []
-    : proceduralDrills.filter(
-        (d) =>
-          d.techniqueCategory ===
-          (exercise.techniqueCategory ?? 'sweep_picking'),
-      )
+  const currentGroupKey: ExerciseGroupKey = isDailyRiff
+    ? 'daily'
+    : exercise.genre
+      ? `genre:${exercise.genre}`
+      : `tech:${exercise.techniqueCategory ?? 'sweep_picking'}`
+  const genreLicks =
+    !isDailyRiff && exercise.genre ? getLicksForGenre(exercise.genre) : []
+  const categoryDrills =
+    !isDailyRiff && !exercise.genre
+      ? proceduralDrills.filter(
+          (d) =>
+            d.techniqueCategory ===
+            (exercise.techniqueCategory ?? 'sweep_picking'),
+        )
+      : []
 
   function handleCopyTab() {
     const ascii = formatExerciseAsAsciiTab(exercise)
@@ -164,7 +196,11 @@ export function TabSheetOverlay({
               onClick={onTogglePlay}
               className="inline-flex items-center justify-center gap-1 h-7 px-2.5 rounded-lg text-[11px] font-bold cursor-pointer shrink-0 whitespace-nowrap border border-[#3ce2e8]/35 bg-gradient-to-b from-[#2cd4da] to-[#1aa3a8] hover:from-[#3be1e7] hover:to-[#1fb3b8] text-[#041418] shadow-[0_0_14px_rgba(31,164,169,0.28)]"
             >
-              {isPlaying ? '❚❚ Pause' : '▶ Play'}
+              {countInBeats !== null
+                ? `In ${countInBeats}`
+                : isPlaying
+                  ? '❚❚ Pause'
+                  : '▶ Play'}
             </button>
 
             <button
@@ -189,11 +225,30 @@ export function TabSheetOverlay({
                 onSwitchGroup(e.target.value as ExerciseGroupKey)
               }
               className={`h-7 border rounded-lg px-1.5 text-[11px] font-bold uppercase tracking-wide cursor-pointer shrink-0 ${
-                exercise.genre
+                isDailyRiff || exercise.genre
                   ? 'bg-[color:var(--accent-character)]/16 text-[color:var(--accent-character-glow)] border-[color:var(--accent-character)]/45'
                   : 'bg-[color:var(--accent-root)]/18 text-[#7ef0f4] border-[color:var(--accent-root)]/45'
               }`}
             >
+              <optgroup
+                label="Daily & Saved"
+                className="bg-[#0b1320] text-white/60"
+              >
+                <option
+                  value="daily"
+                  className="bg-[#0b1320] text-white font-semibold normal-case"
+                >
+                  ★ Daily Riff
+                </option>
+                {savedRiffs.length > 0 ? (
+                  <option
+                    value="saved"
+                    className="bg-[#0b1320] text-white font-semibold normal-case"
+                  >
+                    Saved Riffs ({savedRiffs.length})
+                  </option>
+                ) : null}
+              </optgroup>
               <optgroup
                 label="Genre Licks"
                 className="bg-[#0b1320] text-white/60"
@@ -224,42 +279,100 @@ export function TabSheetOverlay({
               </optgroup>
             </select>
 
-            <select
-              aria-label="Select lick or drill in fullscreen sheet"
-              title={exercise.whyItSounds}
-              value={exercise.id}
-              onChange={(e) => {
-                const id = e.target.value
-                if (exercise.genre) {
-                  const found = genreLicks.find((l) => l.id === id)
-                  if (found) onSelectLick(found)
-                } else {
-                  const found = categoryDrills.find((d) => d.id === id)
-                  if (found) onSelectDrill(found)
-                }
-              }}
-              className="h-7 min-w-[110px] flex-1 max-w-[260px] bg-[#070d16] text-white border border-white/14 rounded-lg px-1.5 text-[11px] font-semibold cursor-pointer truncate"
-            >
-              {exercise.genre
-                ? genreLicks.map((lick, idx) => (
-                    <option
-                      key={lick.id}
-                      value={lick.id}
-                      className="bg-[#0b1320] text-white"
-                    >
-                      {idx + 1}/{genreLicks.length} · {lick.title}
-                    </option>
-                  ))
-                : categoryDrills.map((drill, idx) => (
-                    <option
-                      key={drill.id}
-                      value={drill.id}
-                      className="bg-[#0b1320] text-white"
-                    >
-                      {idx + 1}/{categoryDrills.length} · {drill.title}
-                    </option>
-                  ))}
-            </select>
+            {isDailyRiff ? (
+              <div className="flex items-center gap-1 min-w-0 flex-1">
+                <span
+                  title={exercise.whyItSounds}
+                  className="text-xs font-semibold text-white truncate max-w-[180px]"
+                >
+                  {exercise.title}
+                </span>
+                <button
+                  type="button"
+                  onClick={onRollDailyRiff}
+                  title="Generate a fresh playable riff"
+                  className="h-7 px-2 rounded-lg border border-[color:var(--accent-root)]/45 bg-[color:var(--accent-root)]/15 hover:bg-[color:var(--accent-root)]/25 text-[11px] font-semibold text-[#7ef0f4] cursor-pointer shrink-0 whitespace-nowrap"
+                >
+                  🎲 New
+                </button>
+                <button
+                  type="button"
+                  onClick={onToggleSaveRiff}
+                  aria-pressed={isSavedRiff}
+                  title={
+                    isSavedRiff ? 'Remove from Saved Riffs' : 'Save this riff'
+                  }
+                  className={`h-7 px-2 rounded-lg border text-[11px] font-semibold cursor-pointer shrink-0 whitespace-nowrap ${
+                    isSavedRiff
+                      ? 'border-[color:var(--accent-character)]/55 bg-[color:var(--accent-character)]/20 text-[color:var(--accent-character-glow)]'
+                      : 'border-white/14 bg-white/[0.06] text-white/85 hover:text-white'
+                  }`}
+                >
+                  {isSavedRiff ? '★ Saved' : '☆ Save'}
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1 min-w-0 flex-1">
+                <select
+                  aria-label="Select lick or drill in fullscreen sheet"
+                  title={exercise.whyItSounds}
+                  value={exercise.id}
+                  onChange={(e) => {
+                    const id = e.target.value
+                    const savedMatch = savedRiffs.find((r) => r.lick.id === id)
+                    if (savedMatch && !genreLicks.some((l) => l.id === id)) {
+                      onSelectSavedRiff(savedMatch)
+                      return
+                    }
+                    if (exercise.genre) {
+                      const found = genreLicks.find((l) => l.id === id)
+                      if (found) onSelectLick(found)
+                    } else {
+                      const found = categoryDrills.find((d) => d.id === id)
+                      if (found) onSelectDrill(found)
+                    }
+                  }}
+                  className="h-7 min-w-[100px] flex-1 max-w-[220px] bg-[#070d16] text-white border border-white/14 rounded-lg px-1.5 text-[11px] font-semibold cursor-pointer truncate"
+                >
+                  {exercise.genre
+                    ? genreLicks.map((lick, idx) => (
+                        <option
+                          key={lick.id}
+                          value={lick.id}
+                          className="bg-[#0b1320] text-white"
+                        >
+                          {idx + 1}/{genreLicks.length} · {lick.title}
+                        </option>
+                      ))
+                    : categoryDrills.map((drill, idx) => (
+                        <option
+                          key={drill.id}
+                          value={drill.id}
+                          className="bg-[#0b1320] text-white"
+                        >
+                          {idx + 1}/{categoryDrills.length} · {drill.title}
+                        </option>
+                      ))}
+                </select>
+                {exercise.kind === 'lick' ? (
+                  <button
+                    type="button"
+                    onClick={onToggleSaveRiff}
+                    aria-pressed={isSavedRiff}
+                    title={
+                      isSavedRiff ? 'Remove from Saved Riffs' : 'Save this riff'
+                    }
+                    className={`h-7 px-2 rounded-lg border text-[11px] font-semibold cursor-pointer shrink-0 whitespace-nowrap ${
+                      isSavedRiff
+                        ? 'border-[color:var(--accent-character)]/55 bg-[color:var(--accent-character)]/20 text-[color:var(--accent-character-glow)]'
+                        : 'border-white/14 bg-white/[0.06] text-white/85 hover:text-white'
+                    }`}
+                  >
+                    {isSavedRiff ? '★ Saved' : '☆ Save'}
+                  </button>
+                ) : null}
+              </div>
+            )}
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
@@ -291,6 +404,59 @@ export function TabSheetOverlay({
                 </option>
               ))}
             </select>
+
+            <button
+              type="button"
+              onClick={onToggleDrums}
+              aria-pressed={drumsEnabled}
+              title="Toggle built-in studio drum kit backing track"
+              className={`h-7 px-2 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                drumsEnabled
+                  ? 'border-[color:var(--accent-root)]/55 bg-[color:var(--accent-root)]/20 text-[#7ef0f4]'
+                  : 'border-white/12 bg-white/[0.04] text-white/65 hover:text-white'
+              }`}
+            >
+              🥁 Drums
+            </button>
+
+            {drumsEnabled ? (
+              <select
+                aria-label="Drum groove in fullscreen sheet"
+                value={drumGroove}
+                onChange={(e) =>
+                  onDrumGrooveChange(e.target.value as DrumGrooveId)
+                }
+                className="h-7 bg-[#070d16] text-[#7ef0f4] text-[11px] font-semibold border border-[color:var(--accent-root)]/35 rounded-lg px-1.5 cursor-pointer"
+              >
+                {DRUM_GROOVES.map((g) => (
+                  <option
+                    key={g.id}
+                    value={g.id}
+                    className="bg-[#0b1320] text-white"
+                  >
+                    {g.shortLabel}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+
+            <button
+              type="button"
+              onClick={onToggleGuitarMuted}
+              aria-pressed={guitarMuted}
+              title={
+                guitarMuted
+                  ? 'Play-Along Mode: synth guitar muted'
+                  : 'Mute synth guitar to play along over drums'
+              }
+              className={`h-7 px-2 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                guitarMuted
+                  ? 'border-[color:var(--accent-character)]/55 bg-[color:var(--accent-character)]/20 text-[color:var(--accent-character-glow)]'
+                  : 'border-white/12 bg-white/[0.04] text-white/60 hover:text-white'
+              }`}
+            >
+              {guitarMuted ? '🔇 Gtr' : '🎸 Gtr'}
+            </button>
 
             <button
               type="button"

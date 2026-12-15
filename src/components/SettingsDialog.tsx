@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { Modal } from './Modal'
+import type { SavedRiffRecord } from '../utils/dailyRiff'
 import {
   TECHNIQUE_CATEGORIES,
   type CuratedLickDef,
@@ -51,9 +52,13 @@ export type SettingsDialogProps = {
   onFretsCountChange: (v: number) => void
 
   proceduralDrills: readonly ResolvedExercise[]
+  savedRiffs: readonly SavedRiffRecord[]
   activeExerciseId: string | null
   onSelectLick: (lick: CuratedLickDef) => void
   onSelectDrill: (drill: ResolvedExercise) => void
+  onLaunchDailyRiff: () => void
+  onSelectSavedRiff: (record: SavedRiffRecord) => void
+  onDeleteSavedRiff: (id: string) => void
   onClearExercise: () => void
 
   onResetDefaults: () => void
@@ -99,9 +104,13 @@ export function SettingsDialog({
   fretsCount,
   onFretsCountChange,
   proceduralDrills,
+  savedRiffs,
   activeExerciseId,
   onSelectLick,
   onSelectDrill,
+  onLaunchDailyRiff,
+  onSelectSavedRiff,
+  onDeleteSavedRiff,
   onClearExercise,
   onResetDefaults,
   onClose,
@@ -109,7 +118,9 @@ export function SettingsDialog({
   clsChip,
 }: SettingsDialogProps) {
   const [fretsDraft, setFretsDraft] = useState<string | null>(null)
-  const [kindFilter, setKindFilter] = useState<'all' | 'lick' | 'drill'>('all')
+  const [kindFilter, setKindFilter] = useState<
+    'all' | 'lick' | 'drill' | 'saved'
+  >('all')
   const [genreFilter, setGenreFilter] = useState<GenreId | 'all'>('all')
   const [techFilter, setTechFilter] = useState<TechniqueCategoryId | 'all'>(
     'all',
@@ -123,7 +134,12 @@ export function SettingsDialog({
   const patternModeLabel = getPatternModeLabel(scale)
 
   const filteredLicks = useMemo(() => {
-    if (kindFilter === 'drill' || techFilter !== 'all') return []
+    if (
+      kindFilter === 'drill' ||
+      kindFilter === 'saved' ||
+      techFilter !== 'all'
+    )
+      return []
     return CURATED_LICKS.filter((lick) => {
       if (genreFilter !== 'all' && lick.genre !== genreFilter) return false
       if (difficultyFilter !== 'all' && lick.difficulty !== difficultyFilter)
@@ -141,7 +157,12 @@ export function SettingsDialog({
   ])
 
   const filteredDrills = useMemo(() => {
-    if (kindFilter === 'lick' || genreFilter !== 'all') return []
+    if (
+      kindFilter === 'lick' ||
+      kindFilter === 'saved' ||
+      genreFilter !== 'all'
+    )
+      return []
     return proceduralDrills.filter((drill) => {
       if (techFilter !== 'all' && drill.techniqueCategory !== techFilter)
         return false
@@ -150,6 +171,20 @@ export function SettingsDialog({
       return true
     })
   }, [kindFilter, genreFilter, techFilter, difficultyFilter, proceduralDrills])
+
+  const filteredSaved = useMemo(() => {
+    if (kindFilter !== 'saved' && kindFilter !== 'all') return []
+    if (techFilter !== 'all') return []
+    return savedRiffs.filter((rec) => {
+      if (genreFilter !== 'all' && rec.lick.genre !== genreFilter) return false
+      if (
+        difficultyFilter !== 'all' &&
+        rec.lick.difficulty !== difficultyFilter
+      )
+        return false
+      return true
+    })
+  }, [kindFilter, genreFilter, techFilter, difficultyFilter, savedRiffs])
 
   function handleFretsChange(raw: string) {
     setFretsDraft(raw)
@@ -256,7 +291,7 @@ export function SettingsDialog({
         <>
           <span>
             {isExercisesTab
-              ? `${filteredLicks.length} genre licks · ${filteredDrills.length} technique drills`
+              ? `${filteredLicks.length} genre licks · ${filteredDrills.length} technique drills${savedRiffs.length > 0 ? ` · ${savedRiffs.length} saved` : ''}`
               : 'Preferences save automatically.'}
           </span>
           <span>Press Esc to close</span>
@@ -410,6 +445,7 @@ export function SettingsDialog({
                     ['all', 'All'],
                     ['lick', 'Genre Licks'],
                     ['drill', 'Techniques'],
+                    ['saved', `Saved (${savedRiffs.length})`],
                   ] as const
                 ).map(([val, lbl]) => (
                   <button
@@ -417,7 +453,8 @@ export function SettingsDialog({
                     type="button"
                     onClick={() => {
                       setKindFilter(val)
-                      if (val === 'lick') setTechFilter('all')
+                      if (val === 'lick' || val === 'saved')
+                        setTechFilter('all')
                       if (val === 'drill') setGenreFilter('all')
                     }}
                     className={`px-2 py-0.5 rounded-md font-medium transition-colors cursor-pointer ${
@@ -430,6 +467,15 @@ export function SettingsDialog({
                   </button>
                 ))}
               </div>
+
+              <button
+                type="button"
+                onClick={onLaunchDailyRiff}
+                className="px-2 py-1 rounded-lg border border-[color:var(--accent-character)]/45 bg-[color:var(--accent-character)]/14 hover:bg-[color:var(--accent-character)]/24 text-[11px] font-semibold text-[color:var(--accent-character-glow)] cursor-pointer transition-colors"
+                title="Load today's Riff of the Day"
+              >
+                ★ Daily Riff
+              </button>
 
               {kindFilter !== 'drill' ? (
                 <select
@@ -513,6 +559,72 @@ export function SettingsDialog({
 
           {/* Compact scrollable library grid — fits multiple full rows even on short screens */}
           <div className="flex-1 min-h-0 overflow-y-auto pr-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 content-start">
+            {filteredSaved.map((rec) => {
+              const isActive = activeExerciseId === rec.lick.id
+              const isDropD = rec.tuning === 'drop_d'
+              return (
+                <div
+                  key={`saved-${rec.lick.id}`}
+                  className={`group rounded-lg border px-2.5 py-2 flex flex-col gap-1.5 transition-colors ${
+                    isActive
+                      ? 'border-[color:var(--accent-character)]/75 bg-[color:var(--accent-character)]/14'
+                      : 'border-[color:var(--accent-character)]/28 bg-[color:var(--accent-character)]/[0.05] hover:border-[color:var(--accent-character)]/55'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 w-full">
+                    <button
+                      type="button"
+                      title={rec.lick.whyItSounds}
+                      onClick={() => onSelectSavedRiff(rec)}
+                      className="text-left font-semibold text-[12.5px] text-white leading-tight truncate cursor-pointer flex-1"
+                    >
+                      ★ {rec.lick.title}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteSavedRiff(rec.lick.id)}
+                      aria-label={`Remove ${rec.lick.title} from saved`}
+                      title="Remove saved riff"
+                      className="text-white/40 hover:text-white text-xs px-1 cursor-pointer shrink-0"
+                    >
+                      ×
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-1.5 w-full">
+                    <div className="flex items-center gap-1 flex-wrap text-[10px] font-semibold min-w-0">
+                      <span className="px-1.5 py-0.5 rounded bg-[color:var(--accent-character)]/18 text-[color:var(--accent-character-glow)]">
+                        {GENRE_NAME_BY_ID[rec.lick.genre]}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-white/6 text-[#7ef0f4] font-mono">
+                        {rec.root} {getScaleLabel(rec.lick.scale)}
+                      </span>
+                      {isDropD ? (
+                        <span className="px-1.5 py-0.5 rounded bg-white/8 text-white/70">
+                          Drop D
+                        </span>
+                      ) : null}
+                      <span className="text-white/50 font-mono">
+                        {rec.lick.bpm} BPM
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => onSelectSavedRiff(rec)}
+                      className={`shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded cursor-pointer ${
+                        isActive
+                          ? 'bg-[color:var(--accent-character)]/25 text-[color:var(--accent-character-glow)]'
+                          : 'text-[color:var(--accent-character-glow)] hover:bg-[color:var(--accent-character)]/18'
+                      }`}
+                    >
+                      {isActive ? 'Loaded ✓' : 'Load →'}
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+
             {filteredLicks.map((lick) => {
               const isActive = activeExerciseId === lick.id
               const isDropD = lick.recommendedTuning === 'drop_d'
@@ -625,10 +737,13 @@ export function SettingsDialog({
               )
             })}
 
-            {filteredLicks.length === 0 && filteredDrills.length === 0 ? (
+            {filteredSaved.length === 0 &&
+            filteredLicks.length === 0 &&
+            filteredDrills.length === 0 ? (
               <div className="col-span-full rounded-xl border border-white/12 bg-white/[0.03] p-4 text-center text-xs text-white/65">
-                No licks or drills match these filters. Try clearing
-                &ldquo;Current mode only&rdquo; or switching genre.
+                {kindFilter === 'saved'
+                  ? 'No saved riffs yet — click ★ Daily Riff and hit ☆ Save on any riff you love!'
+                  : 'No licks or drills match these filters. Try clearing “Current mode only” or switching genre.'}
               </div>
             ) : null}
           </div>

@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import { GUITAR_TONES, type GuitarToneId } from '../utils/audio'
+import type { SavedRiffRecord } from '../utils/dailyRiff'
+import { DRUM_GROOVES, type DrumGrooveId } from '../utils/drums'
 import {
   TECHNIQUE_CATEGORIES,
   type CuratedLickDef,
@@ -15,27 +17,40 @@ import { TabViewer } from './TabViewer'
 
 export type SpeedOption = 0.5 | 0.75 | 1 | 1.25
 export type ExerciseGroupKey =
-  `genre:${GenreId}` | `tech:${TechniqueCategoryId}`
+  `genre:${GenreId}` | `tech:${TechniqueCategoryId}` | 'daily' | 'saved'
 
 const SPEED_OPTIONS: readonly SpeedOption[] = [0.5, 0.75, 1, 1.25] as const
 
 export type ExerciseBarProps = {
   exercise: ResolvedExercise
   proceduralDrills: readonly ResolvedExercise[]
+  savedRiffs: readonly SavedRiffRecord[]
+  isDailyRiff: boolean
+  isSavedRiff: boolean
   activeStepIndex: number
   isPlaying: boolean
   loopEnabled: boolean
   clickEnabled: boolean
+  drumsEnabled: boolean
+  drumGroove: DrumGrooveId
+  guitarMuted: boolean
+  countInBeats: number | null
   speed: SpeedOption
   tone: GuitarToneId
   onTogglePlay: () => void
   onToggleLoop: () => void
   onToggleClick: () => void
+  onToggleDrums: () => void
+  onDrumGrooveChange: (groove: DrumGrooveId) => void
+  onToggleGuitarMuted: () => void
   onSpeedChange: (speed: SpeedOption) => void
   onToneChange: (tone: GuitarToneId) => void
   onSwitchGroup: (group: ExerciseGroupKey) => void
   onSelectLick: (lick: CuratedLickDef) => void
   onSelectDrill: (drill: ResolvedExercise) => void
+  onSelectSavedRiff: (record: SavedRiffRecord) => void
+  onRollDailyRiff: () => void
+  onToggleSaveRiff: () => void
   onSelectStep: (idx: number) => void
   onPrevStep: () => void
   onNextStep: () => void
@@ -98,20 +113,33 @@ function LoopIcon() {
 export function ExerciseBar({
   exercise,
   proceduralDrills,
+  savedRiffs,
+  isDailyRiff,
+  isSavedRiff,
   activeStepIndex,
   isPlaying,
   loopEnabled,
   clickEnabled,
+  drumsEnabled,
+  drumGroove,
+  guitarMuted,
+  countInBeats,
   speed,
   tone,
   onTogglePlay,
   onToggleLoop,
   onToggleClick,
+  onToggleDrums,
+  onDrumGrooveChange,
+  onToggleGuitarMuted,
   onSpeedChange,
   onToneChange,
   onSwitchGroup,
   onSelectLick,
   onSelectDrill,
+  onSelectSavedRiff,
+  onRollDailyRiff,
+  onToggleSaveRiff,
   onSelectStep,
   onPrevStep,
   onNextStep,
@@ -127,17 +155,21 @@ export function ExerciseBar({
   const safeIdx = Math.max(0, Math.min(totalSteps - 1, activeStepIndex))
   const effectiveBpm = Math.round(exercise.bpm * speed)
 
-  const currentGroupKey: ExerciseGroupKey = exercise.genre
-    ? `genre:${exercise.genre}`
-    : `tech:${exercise.techniqueCategory ?? 'sweep_picking'}`
-  const genreLicks = exercise.genre ? getLicksForGenre(exercise.genre) : []
-  const categoryDrills = exercise.genre
-    ? []
-    : proceduralDrills.filter(
-        (d) =>
-          d.techniqueCategory ===
-          (exercise.techniqueCategory ?? 'sweep_picking'),
-      )
+  const currentGroupKey: ExerciseGroupKey = isDailyRiff
+    ? 'daily'
+    : exercise.genre
+      ? `genre:${exercise.genre}`
+      : `tech:${exercise.techniqueCategory ?? 'sweep_picking'}`
+  const genreLicks =
+    !isDailyRiff && exercise.genre ? getLicksForGenre(exercise.genre) : []
+  const categoryDrills =
+    !isDailyRiff && !exercise.genre
+      ? proceduralDrills.filter(
+          (d) =>
+            d.techniqueCategory ===
+            (exercise.techniqueCategory ?? 'sweep_picking'),
+        )
+      : []
 
   function handleCopyTab() {
     const ascii = formatExerciseAsAsciiTab(exercise)
@@ -151,10 +183,12 @@ export function ExerciseBar({
 
   return (
     <div className="shrink-0 mt-1.5 px-3 py-1.5 rounded-xl fm-glass-panel flex flex-col gap-1.5">
-      {/* Row 1: Play/Loop, 1-click Genre + Lick switcher, Speed/Tone/Click, Fullscreen/TAB */}
-      <div className="flex items-center justify-between gap-2 flex-nowrap">
+      {/* Row 1: Play/Loop, 1-click Genre + Lick switcher, Speed/Tone/Drums/Play-Along, Fullscreen */}
+      <div className="flex items-center justify-between gap-1.5 flex-nowrap overflow-x-auto">
         {/* Left: Play + Loop + Genre switcher + Lick switcher */}
-        <div className="flex items-center gap-1.5 min-w-0">
+        <div
+          className={`flex items-center gap-1 ${isDailyRiff ? 'shrink-0' : 'min-w-0'}`}
+        >
           <button
             type="button"
             onClick={onTogglePlay}
@@ -163,7 +197,13 @@ export function ExerciseBar({
             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition-all shrink-0 border border-[#3ce2e8]/35 bg-gradient-to-b from-[#2cd4da] to-[#1aa3a8] hover:from-[#3be1e7] hover:to-[#1fb3b8] text-[#041418] shadow-[0_0_14px_rgba(31,164,169,0.28)]"
           >
             {isPlaying ? <PauseIcon /> : <PlayIcon />}
-            <span>{isPlaying ? 'Pause' : 'Play'}</span>
+            <span>
+              {countInBeats !== null
+                ? `In ${countInBeats}`
+                : isPlaying
+                  ? 'Pause'
+                  : 'Play'}
+            </span>
           </button>
 
           <button
@@ -180,18 +220,37 @@ export function ExerciseBar({
             <LoopIcon />
           </button>
 
-          {/* 1-click Genre / Technique Category Switcher */}
+          {/* 1-click Daily / Genre / Technique Category Switcher */}
           <select
             aria-label="Switch genre or technique category"
-            title="Switch between Genre Licks and Technique Exercises"
+            title="Switch between Daily Riff, Genre Licks, and Technique Exercises"
             value={currentGroupKey}
             onChange={(e) => onSwitchGroup(e.target.value as ExerciseGroupKey)}
             className={`border rounded-lg px-2 py-1 text-[11px] font-bold uppercase tracking-wide cursor-pointer focus:outline-none focus:ring-1 shrink-0 ${
-              exercise.genre
+              isDailyRiff || exercise.genre
                 ? 'bg-[color:var(--accent-character)]/16 text-[color:var(--accent-character-glow)] border-[color:var(--accent-character)]/45 hover:border-[color:var(--accent-character)]/70 focus:ring-[color:var(--accent-character)]'
                 : 'bg-[color:var(--accent-root)]/18 text-[#7ef0f4] border-[color:var(--accent-root)]/45 hover:border-[color:var(--accent-root)]/70 focus:ring-[color:var(--accent-root)]'
             }`}
           >
+            <optgroup
+              label="Daily & Saved"
+              className="bg-[#0b1320] text-white/60"
+            >
+              <option
+                value="daily"
+                className="bg-[#0b1320] text-white font-semibold normal-case"
+              >
+                ★ Daily Riff
+              </option>
+              {savedRiffs.length > 0 ? (
+                <option
+                  value="saved"
+                  className="bg-[#0b1320] text-white font-semibold normal-case"
+                >
+                  Saved Riffs ({savedRiffs.length})
+                </option>
+              ) : null}
+            </optgroup>
             <optgroup
               label="Genre Licks"
               className="bg-[#0b1320] text-white/60"
@@ -222,47 +281,110 @@ export function ExerciseBar({
             </optgroup>
           </select>
 
-          {/* 1-click Lick / Exercise Switcher within Category */}
-          <select
-            aria-label="Select lick or drill"
-            title={exercise.whyItSounds}
-            value={exercise.id}
-            onChange={(e) => {
-              const id = e.target.value
-              if (exercise.genre) {
-                const found = genreLicks.find((l) => l.id === id)
-                if (found) onSelectLick(found)
-              } else {
-                const found = categoryDrills.find((d) => d.id === id)
-                if (found) onSelectDrill(found)
-              }
-            }}
-            className="min-w-0 max-w-[230px] xl:max-w-[310px] bg-[#070d16] text-white border border-white/14 hover:border-white/25 rounded-lg px-2 py-1 text-xs font-semibold cursor-pointer focus:outline-none focus:ring-1 focus:ring-[color:var(--accent-root)] truncate"
-          >
-            {exercise.genre
-              ? genreLicks.map((lick, idx) => (
-                  <option
-                    key={lick.id}
-                    value={lick.id}
-                    className="bg-[#0b1320] text-white"
-                  >
-                    {idx + 1}/{genreLicks.length} · {lick.title}
-                  </option>
-                ))
-              : categoryDrills.map((drill, idx) => (
-                  <option
-                    key={drill.id}
-                    value={drill.id}
-                    className="bg-[#0b1320] text-white"
-                  >
-                    {idx + 1}/{categoryDrills.length} · {drill.title}
-                  </option>
-                ))}
-          </select>
+          {isDailyRiff ? (
+            <div className="flex items-center gap-1 min-w-0">
+              <span
+                title={exercise.whyItSounds}
+                className="hidden xl:inline text-xs font-semibold text-white truncate max-w-[180px]"
+              >
+                {exercise.title}
+              </span>
+              <button
+                type="button"
+                onClick={onRollDailyRiff}
+                title="Generate a fresh playable riff"
+                className="px-2 py-1 rounded-lg border border-[color:var(--accent-root)]/45 bg-[color:var(--accent-root)]/15 hover:bg-[color:var(--accent-root)]/25 text-[11px] font-semibold text-[#7ef0f4] cursor-pointer shrink-0 whitespace-nowrap"
+              >
+                🎲 New
+              </button>
+              <button
+                type="button"
+                onClick={onToggleSaveRiff}
+                aria-pressed={isSavedRiff}
+                title={
+                  isSavedRiff
+                    ? 'Remove from Saved Riffs'
+                    : 'Save this riff to Favorites'
+                }
+                className={`px-2 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer shrink-0 whitespace-nowrap transition-colors ${
+                  isSavedRiff
+                    ? 'border-[color:var(--accent-character)]/55 bg-[color:var(--accent-character)]/22 text-[color:var(--accent-character-glow)]'
+                    : 'border-white/16 bg-white/[0.06] text-white/85 hover:text-white hover:border-white/30'
+                }`}
+              >
+                {isSavedRiff ? '★ Saved' : '☆ Save'}
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-1 min-w-0">
+              {/* 1-click Lick / Exercise Switcher within Category */}
+              <select
+                aria-label="Select lick or drill"
+                title={exercise.whyItSounds}
+                value={exercise.id}
+                onChange={(e) => {
+                  const id = e.target.value
+                  const savedMatch = savedRiffs.find((r) => r.lick.id === id)
+                  if (savedMatch && !genreLicks.some((l) => l.id === id)) {
+                    onSelectSavedRiff(savedMatch)
+                    return
+                  }
+                  if (exercise.genre) {
+                    const found = genreLicks.find((l) => l.id === id)
+                    if (found) onSelectLick(found)
+                  } else {
+                    const found = categoryDrills.find((d) => d.id === id)
+                    if (found) onSelectDrill(found)
+                  }
+                }}
+                className="min-w-0 max-w-[165px] xl:max-w-[240px] bg-[#070d16] text-white border border-white/14 hover:border-white/25 rounded-lg px-2 py-1 text-xs font-semibold cursor-pointer focus:outline-none focus:ring-1 focus:ring-[color:var(--accent-root)] truncate"
+              >
+                {exercise.genre
+                  ? genreLicks.map((lick, idx) => (
+                      <option
+                        key={lick.id}
+                        value={lick.id}
+                        className="bg-[#0b1320] text-white"
+                      >
+                        {idx + 1}/{genreLicks.length} · {lick.title}
+                      </option>
+                    ))
+                  : categoryDrills.map((drill, idx) => (
+                      <option
+                        key={drill.id}
+                        value={drill.id}
+                        className="bg-[#0b1320] text-white"
+                      >
+                        {idx + 1}/{categoryDrills.length} · {drill.title}
+                      </option>
+                    ))}
+              </select>
+
+              {exercise.kind === 'lick' ? (
+                <button
+                  type="button"
+                  onClick={onToggleSaveRiff}
+                  aria-pressed={isSavedRiff}
+                  title={
+                    isSavedRiff
+                      ? 'Remove from Saved Riffs'
+                      : 'Save this riff to Favorites'
+                  }
+                  className={`px-2 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer shrink-0 whitespace-nowrap transition-colors ${
+                    isSavedRiff
+                      ? 'border-[color:var(--accent-character)]/55 bg-[color:var(--accent-character)]/22 text-[color:var(--accent-character-glow)]'
+                      : 'border-white/14 bg-white/[0.05] text-white/75 hover:text-white'
+                  }`}
+                >
+                  {isSavedRiff ? '★ Saved' : '☆ Save'}
+                </button>
+              ) : null}
+            </div>
+          )}
         </div>
 
-        {/* Right: Speed, Tone, Click, Stepper, Copy TAB, Fullscreen, Collapse, Browse, Close */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        {/* Right: Speed, Tone, Drums, Play-Along Mute, Stepper, Fullscreen, TAB, Close */}
+        <div className="flex items-center gap-1 shrink-0">
           <select
             aria-label="Playback speed"
             title={`Speed (${effectiveBpm} BPM)`}
@@ -295,10 +417,72 @@ export function ExerciseBar({
 
           <button
             type="button"
+            onClick={onToggleDrums}
+            aria-pressed={drumsEnabled}
+            title={
+              drumsEnabled
+                ? 'Disable built-in studio drum kit'
+                : 'Enable built-in studio drum kit backing track'
+            }
+            className={`px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+              drumsEnabled
+                ? 'border-[color:var(--accent-root)]/55 bg-[color:var(--accent-root)]/20 text-[#7ef0f4]'
+                : 'border-white/12 bg-white/[0.04] text-white/65 hover:text-white'
+            }`}
+          >
+            🥁
+            <span className={drumsEnabled ? 'hidden lg:inline' : ''}>
+              {' '}
+              Drums
+            </span>
+          </button>
+
+          {drumsEnabled ? (
+            <select
+              aria-label="Drum groove"
+              title="Drum backing track groove"
+              value={drumGroove}
+              onChange={(e) =>
+                onDrumGrooveChange(e.target.value as DrumGrooveId)
+              }
+              className="bg-[#070d16] text-[#7ef0f4] text-[11px] font-semibold border border-[color:var(--accent-root)]/35 rounded-lg px-1.5 py-1 cursor-pointer focus:outline-none focus:ring-1 focus:ring-[color:var(--accent-root)]"
+            >
+              {DRUM_GROOVES.map((g) => (
+                <option
+                  key={g.id}
+                  value={g.id}
+                  className="bg-[#0b1320] text-white"
+                >
+                  {g.shortLabel}
+                </option>
+              ))}
+            </select>
+          ) : null}
+
+          <button
+            type="button"
+            onClick={onToggleGuitarMuted}
+            aria-pressed={guitarMuted}
+            title={
+              guitarMuted
+                ? 'Play-Along Mode: synth guitar muted (click to unmute)'
+                : 'Mute synth guitar to play along yourself over drums/TAB'
+            }
+            className={`px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+              guitarMuted
+                ? 'border-[color:var(--accent-character)]/55 bg-[color:var(--accent-character)]/20 text-[color:var(--accent-character-glow)]'
+                : 'border-white/12 bg-white/[0.04] text-white/60 hover:text-white'
+            }`}
+          >
+            {guitarMuted ? '🔇 Gtr' : '🎸 Gtr'}
+          </button>
+
+          <button
+            type="button"
             onClick={onToggleClick}
             aria-pressed={clickEnabled}
             title="Metronome click (M)"
-            className={`hidden md:inline-flex px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
+            className={`hidden xl:inline-flex px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
               clickEnabled
                 ? 'border-[color:var(--accent-character)]/50 bg-[color:var(--accent-character)]/18 text-[color:var(--accent-character-glow)]'
                 : 'border-white/12 bg-white/[0.04] text-white/55 hover:text-white/85'
@@ -307,7 +491,7 @@ export function ExerciseBar({
             Click
           </button>
 
-          <div className="inline-flex items-center rounded-lg border border-white/12 bg-[#070d16] p-0.5">
+          <div className="hidden lg:inline-flex items-center rounded-lg border border-white/12 bg-[#070d16] p-0.5">
             <button
               type="button"
               onClick={onPrevStep}
@@ -317,7 +501,7 @@ export function ExerciseBar({
             >
               ‹
             </button>
-            <span className="px-1 text-[11px] font-mono font-semibold text-white/90 min-w-[46px] text-center select-none">
+            <span className="px-1 text-[11px] font-mono font-semibold text-white/90 min-w-[40px] text-center select-none">
               {safeIdx + 1}/{totalSteps}
             </span>
             <button
@@ -335,7 +519,7 @@ export function ExerciseBar({
             type="button"
             onClick={handleCopyTab}
             title="Copy ASCII Guitar TAB to clipboard"
-            className="hidden xl:inline-flex px-2 py-1 rounded-lg border border-white/12 bg-white/[0.05] hover:bg-white/12 text-[11px] font-medium text-white/80 cursor-pointer transition-colors"
+            className="hidden 2xl:inline-flex px-2 py-1 rounded-lg border border-white/12 bg-white/[0.05] hover:bg-white/12 text-[11px] font-medium text-white/80 cursor-pointer transition-colors"
           >
             {copied ? 'Copied ✓' : 'Copy TAB'}
           </button>
@@ -344,9 +528,9 @@ export function ExerciseBar({
             type="button"
             onClick={onOpenFullscreen}
             title="Open Fullscreen Guitar TAB Sheet"
-            className="px-2 py-1 rounded-lg border border-[color:var(--accent-root)]/40 bg-[color:var(--accent-root)]/14 hover:bg-[color:var(--accent-root)]/24 text-[11px] font-semibold text-[#7ef0f4] cursor-pointer transition-colors"
+            className="px-2 py-1 rounded-lg border border-[color:var(--accent-root)]/40 bg-[color:var(--accent-root)]/14 hover:bg-[color:var(--accent-root)]/24 text-[11px] font-semibold text-[#7ef0f4] cursor-pointer transition-colors whitespace-nowrap"
           >
-            ⤢ Fullscreen
+            ⤢<span className="hidden xl:inline"> Fullscreen</span>
           </button>
 
           <button
@@ -354,7 +538,7 @@ export function ExerciseBar({
             onClick={() => setTabCollapsed((v) => !v)}
             aria-expanded={!tabCollapsed}
             title={tabCollapsed ? 'Show Guitar TAB' : 'Hide Guitar TAB'}
-            className="px-2 py-1 rounded-lg border border-white/12 bg-white/[0.05] hover:bg-white/12 text-[11px] font-semibold text-white/80 cursor-pointer transition-colors"
+            className="hidden lg:inline-flex px-2 py-1 rounded-lg border border-white/12 bg-white/[0.05] hover:bg-white/12 text-[11px] font-semibold text-white/80 cursor-pointer transition-colors"
           >
             {tabCollapsed ? 'Show TAB' : 'TAB ▾'}
           </button>
@@ -362,7 +546,7 @@ export function ExerciseBar({
           <button
             type="button"
             onClick={onOpenLibrary}
-            className={`${clsBtn} hidden lg:inline-flex text-[11px] py-1 px-2 cursor-pointer`}
+            className={`${clsBtn} hidden 2xl:inline-flex text-[11px] py-1 px-2 cursor-pointer`}
           >
             Browse
           </button>

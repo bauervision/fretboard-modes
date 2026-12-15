@@ -1,12 +1,19 @@
 // src/components/BackingTrackDialog.tsx
 
 import type { BackingTrack } from '../utils/backingTracks'
+import { DRUM_GROOVES, type DrumGrooveId } from '../utils/drums'
 import { Modal } from './Modal'
 
 export type BackingTrackDialogProps = {
   open: boolean
   title: string
   tracks: BackingTrack[]
+  drumJamPlaying: boolean
+  drumGroove: DrumGrooveId
+  drumJamBpm: number
+  onToggleDrumJam: () => void
+  onDrumGrooveChange: (groove: DrumGrooveId) => void
+  onDrumJamBpmChange: (bpm: number) => void
   onClose: () => void
   onOpenTrack: (url: string) => void
   clsBtn: string
@@ -16,6 +23,12 @@ export function BackingTrackDialog({
   open,
   title,
   tracks,
+  drumJamPlaying,
+  drumGroove,
+  drumJamBpm,
+  onToggleDrumJam,
+  onDrumGrooveChange,
+  onDrumJamBpmChange,
   onClose,
   onOpenTrack,
   clsBtn,
@@ -24,17 +37,81 @@ export function BackingTrackDialog({
     <Modal
       open={open}
       title={title}
-      subtitle="Opens YouTube in a new tab or app."
+      subtitle="Jam over the built-in studio drum kit or open curated YouTube backing tracks."
       size="lg"
+      compact
       onClose={onClose}
       clsBtn={clsBtn}
       footer={
         <>
-          <span>Curated &amp; Elevated Jam Tracks</span>
+          <span>Built-In Drum Kit + Curated Jam Tracks</span>
           <span>Press Esc to close</span>
         </>
       }
     >
+      {/* Built-In Standalone Studio Drum Kit Jammer */}
+      <div className="shrink-0 mb-3 rounded-xl border border-[color:var(--accent-root)]/35 bg-[color:var(--accent-root)]/[0.08] p-3">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <div className="text-xs font-bold uppercase tracking-wider text-[#7ef0f4]">
+              🥁 Built-In Studio Drum Kit
+            </div>
+            <div className="text-[11px] text-white/60">
+              Stays playing after you close this modal so you can jam freely
+              over the fretboard.
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onToggleDrumJam}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all shrink-0 border ${
+              drumJamPlaying
+                ? 'border-[color:var(--accent-character)]/60 bg-[color:var(--accent-character)]/25 text-[color:var(--accent-character-glow)]'
+                : 'border-[#3ce2e8]/35 bg-gradient-to-b from-[#2cd4da] to-[#1aa3a8] text-[#041418]'
+            }`}
+          >
+            {drumJamPlaying ? '■ Stop Drums' : '▶ Start Drums'}
+          </button>
+        </div>
+
+        <div className="mt-2.5 flex items-center gap-3 flex-wrap">
+          <label className="flex items-center gap-2 text-xs text-white/75">
+            <span>Groove</span>
+            <select
+              aria-label="Standalone drum groove"
+              value={drumGroove}
+              onChange={(e) =>
+                onDrumGrooveChange(e.target.value as DrumGrooveId)
+              }
+              className="bg-[#070d16] text-white text-xs font-semibold border border-white/16 rounded-lg px-2 py-1 cursor-pointer"
+            >
+              {DRUM_GROOVES.map((g) => (
+                <option key={g.id} value={g.id} className="bg-[#0b1320]">
+                  {g.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex items-center gap-2 text-xs text-white/75 flex-1 min-w-[180px]">
+            <span className="font-mono font-semibold text-white min-w-[58px]">
+              {drumJamBpm} BPM
+            </span>
+            <input
+              type="range"
+              aria-label="Drum jam BPM"
+              min={60}
+              max={200}
+              step={2}
+              value={drumJamBpm}
+              onChange={(e) => onDrumJamBpmChange(Number(e.target.value))}
+              className="flex-1 accent-[color:var(--accent-root)] cursor-pointer"
+            />
+          </label>
+        </div>
+      </div>
+
       <div className="flex-1 min-h-0 overflow-y-auto space-y-2 pr-0.5">
         {tracks.length === 0 ? (
           <div className="rounded-lg border border-white/15 bg-white/5 p-3 text-sm text-white/80">
