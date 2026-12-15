@@ -226,11 +226,13 @@ export default function App() {
       const { stepSec } = computeStepDurationSec(exercise, idx, currentSpeed)
       guitarAudio.playNote({
         midi: step.midi,
-        durationSec: Math.max(0.22, stepSec * 1.15),
+        durationSec: Math.max(0.18, stepSec * 1.15),
         technique: step.technique,
         bendSemitones: step.bendSemitones,
         tone,
         fromMidi: prevStep?.midi,
+        stringIdx: step.stringIdx,
+        pickStroke: step.pickStroke,
       })
     },
     [tone],
@@ -353,7 +355,10 @@ export default function App() {
 
       if (e.code === 'Space' && activeExercise) {
         e.preventDefault()
-        setIsPlaying((p) => !p)
+        setIsPlaying((p) => {
+          if (p) guitarAudio.stopAll()
+          return !p
+        })
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault()
         if (activeExercise) {
@@ -489,6 +494,7 @@ export default function App() {
 
   const handleClearExercise = useCallback(() => {
     setIsPlaying(false)
+    guitarAudio.stopAll()
     setTabFullscreen(false)
     setExerciseSelection(null)
     setActiveStepIndex(0)
@@ -579,6 +585,7 @@ export default function App() {
           hasActiveExercise={activeExercise !== null}
           onGoHome={() => {
             setIsPlaying(false)
+            guitarAudio.stopAll()
             setTabFullscreen(false)
             setSettingsOpen(false)
             setBtOpen(false)
@@ -627,7 +634,12 @@ export default function App() {
               clickEnabled={clickEnabled}
               speed={speed}
               tone={tone}
-              onTogglePlay={() => setIsPlaying((p) => !p)}
+              onTogglePlay={() =>
+                setIsPlaying((p) => {
+                  if (p) guitarAudio.stopAll()
+                  return !p
+                })
+              }
               onToggleLoop={() => setLoopEnabled((l) => !l)}
               onToggleClick={() => setClickEnabled((c) => !c)}
               onSpeedChange={setSpeed}
@@ -665,7 +677,12 @@ export default function App() {
           clickEnabled={clickEnabled}
           speed={speed}
           tone={tone}
-          onTogglePlay={() => setIsPlaying((p) => !p)}
+          onTogglePlay={() =>
+            setIsPlaying((p) => {
+              if (p) guitarAudio.stopAll()
+              return !p
+            })
+          }
           onToggleLoop={() => setLoopEnabled((l) => !l)}
           onToggleClick={() => setClickEnabled((c) => !c)}
           onSpeedChange={setSpeed}
