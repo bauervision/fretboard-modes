@@ -10,6 +10,7 @@ import {
 import { GENRE_PRESETS } from '../utils/genres'
 import { getLicksForGenre } from '../utils/licks'
 import { getTuningDef } from '../utils/music'
+import { POSITION_SPAN_OPTIONS, type PositionSpan } from '../utils/patterns'
 import { getScaleLabel } from '../utils/scales'
 import { formatExerciseAsAsciiTab } from '../utils/tab'
 import {
@@ -30,6 +31,8 @@ export type TabSheetOverlayProps = {
   clickEnabled: boolean
   speed: SpeedOption
   tone: GuitarToneId
+  positionSpan: PositionSpan
+  onPositionSpanChange: (span: PositionSpan) => void
   onTogglePlay: () => void
   onToggleLoop: () => void
   onToggleClick: () => void
@@ -55,6 +58,8 @@ export function TabSheetOverlay({
   clickEnabled,
   speed,
   tone,
+  positionSpan,
+  onPositionSpanChange,
   onTogglePlay,
   onToggleLoop,
   onToggleClick,
@@ -360,6 +365,25 @@ export function TabSheetOverlay({
               >
                 {tuningDef.shortLabel}
               </span>
+              <select
+                aria-label="Position span in fullscreen sheet"
+                title="Stay in 1 shape, connect 2–4 positions, or span the full neck"
+                value={positionSpan}
+                onChange={(e) =>
+                  onPositionSpanChange(e.target.value as PositionSpan)
+                }
+                className="bg-[#0b1320] text-[#7ef0f4] border border-white/14 rounded px-1.5 py-0.5 text-[11px] font-semibold cursor-pointer focus:outline-none focus:ring-1 focus:ring-[color:var(--accent-root)]"
+              >
+                {POSITION_SPAN_OPTIONS.map((opt) => (
+                  <option
+                    key={opt.id}
+                    value={opt.id}
+                    className="bg-[#0b1320] text-white"
+                  >
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
               <span className="text-white/60">
                 ♩ = <strong className="text-white/90">{effectiveBpm}</strong> ·{' '}
                 {exercise.feel === 'swing' ? 'Swing' : 'Straight'}

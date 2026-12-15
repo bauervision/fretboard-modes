@@ -3,6 +3,7 @@
 import { ScaleControls } from './ScaleControls'
 import type { KeyName } from '../utils/keys'
 import { TUNING_LIST, type TuningId } from '../utils/music'
+import { POSITION_SPAN_OPTIONS, type PositionSpan } from '../utils/patterns'
 import type { ScaleKey } from '../utils/scales'
 
 export type HeaderBarProps = {
@@ -19,6 +20,8 @@ export type HeaderBarProps = {
 
   patternEnabled: boolean
   positionLabel: string
+  positionSpan: PositionSpan
+  onPositionSpanChange: (span: PositionSpan) => void
 
   canShift: boolean
   onLower: () => void
@@ -177,6 +180,8 @@ export function HeaderBar({
   modeLabel,
   patternEnabled,
   positionLabel,
+  positionSpan,
+  onPositionSpanChange,
   canShift,
   onLower,
   onRaise,
@@ -197,7 +202,12 @@ export function HeaderBar({
   const btTitle = btDisabled
     ? 'Backing track unavailable at the moment'
     : 'Open backing tracks'
-  const posText = patternEnabled ? positionLabel : 'Full Neck'
+  const posText =
+    positionSpan === 'full'
+      ? 'Full Neck'
+      : patternEnabled || hasActiveExercise
+        ? positionLabel
+        : 'Full Neck'
   const clsIconBtn = iconBtnClass(clsBtn)
 
   const positionStepper = (
@@ -206,14 +216,14 @@ export function HeaderBar({
         type="button"
         onClick={onLower}
         disabled={!canShift}
-        className="inline-flex items-center justify-center w-8 h-8 rounded-[9px] text-white/80 hover:text-white hover:bg-white/10 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+        className="inline-flex items-center justify-center w-7 h-7 rounded-[9px] text-white/80 hover:text-white hover:bg-white/10 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
         title="Lower position"
         aria-label="Lower position"
       >
         <ChevronLeftIcon />
       </button>
 
-      <div className="px-3 text-xs font-semibold tracking-wide text-white/90 min-w-[82px] text-center select-none">
+      <div className="px-2 text-xs font-semibold tracking-wide text-white/90 min-w-[74px] text-center select-none">
         {posText}
       </div>
 
@@ -221,12 +231,38 @@ export function HeaderBar({
         type="button"
         onClick={onRaise}
         disabled={!canShift}
-        className="inline-flex items-center justify-center w-8 h-8 rounded-[9px] text-white/80 hover:text-white hover:bg-white/10 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+        className="inline-flex items-center justify-center w-7 h-7 rounded-[9px] text-white/80 hover:text-white hover:bg-white/10 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
         title="Raise position"
         aria-label="Raise position"
       >
         <ChevronRightIcon />
       </button>
+
+      <div className="h-4 w-px bg-white/12 mx-0.5 shrink-0" />
+
+      <select
+        aria-label="Position span across fretboard"
+        title="Stay in 1 shape, connect 2–4 positions, or span the full neck"
+        value={positionSpan}
+        onChange={(e) => onPositionSpanChange(e.target.value as PositionSpan)}
+        className={`h-7 rounded-[8px] px-1.5 text-[11px] font-semibold cursor-pointer focus:outline-none focus:ring-1 focus:ring-[color:var(--accent-root)] ${
+          positionSpan === 'full'
+            ? 'bg-[color:var(--accent-character)]/16 text-[color:var(--accent-character-glow)]'
+            : positionSpan !== '1'
+              ? 'bg-[color:var(--accent-root)]/18 text-[#7ef0f4]'
+              : 'bg-transparent text-white/80 hover:text-white'
+        }`}
+      >
+        {POSITION_SPAN_OPTIONS.map((opt) => (
+          <option
+            key={opt.id}
+            value={opt.id}
+            className="bg-[#0b1320] text-white font-medium"
+          >
+            {opt.label}
+          </option>
+        ))}
+      </select>
     </div>
   )
 

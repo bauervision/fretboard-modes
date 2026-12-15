@@ -128,10 +128,10 @@ describe('curated genre licks and procedural technique drills', () => {
         expect(sweep.steps.some((s) => s.pickStroke === 'sweep_up')).toBe(true)
       }
 
-      // Fast ascending arpeggio climbs strictly upward across the neck
+      // Fast ascending arpeggio climbs strictly upward across the active span
       const fastArp = drills.find((d) => d.id === 'drill-arp-fast-ascending')
       expect(fastArp).toBeDefined()
-      expect(fastArp!.steps.length).toBeGreaterThanOrEqual(9)
+      expect(fastArp!.steps.length).toBeGreaterThanOrEqual(6)
       for (let i = 1; i < fastArp!.steps.length; i++) {
         expect(fastArp!.steps[i].midi).toBeGreaterThan(
           fastArp!.steps[i - 1].midi,
@@ -180,6 +180,72 @@ describe('curated genre licks and procedural technique drills', () => {
           }
         }
       }
+    }
+  })
+
+  it('expands procedural drills and constrains curated licks cleanly across 1, 2, 3, 4 positions and Full Neck', () => {
+    const spans = ['1', '2', '3', '4', 'full'] as const
+    const openMidis = getTuningDef('drop_d').midiLowToHigh.slice().reverse()
+    const eMinorChromas = new Set(getScaleData('E', 'aeolian').chromas)
+
+    const legatoMaxFrets: number[] = []
+    for (const span of spans) {
+      const drills = generateProceduralDrills({
+        root: 'E',
+        scale: 'aeolian',
+        tuning: 'drop_d',
+        frets: 20,
+        offset: 0,
+        span,
+      })
+      expect(drills).toHaveLength(20)
+
+      for (const drill of drills) {
+        for (const step of drill.steps) {
+          expect(step.fret).toBeGreaterThanOrEqual(0)
+          expect(step.fret).toBeLessThanOrEqual(20)
+          expect(step.midi).toBe(openMidis[step.stringIdx] + step.fret)
+          expect(eMinorChromas.has(step.midi % 12)).toBe(true)
+        }
+      }
+
+      const legato = drills.find((d) => d.id === 'drill-legato-pure-box')!
+      legatoMaxFrets.push(Math.max(...legato.steps.map((s) => s.fret)))
+    }
+
+    // Legato climb spans progressively wider across the fretboard from 1 Pos -> Full Neck
+    expect(legatoMaxFrets[0]).toBeLessThanOrEqual(6)
+    expect(legatoMaxFrets[2]).toBeGreaterThan(legatoMaxFrets[0])
+    expect(legatoMaxFrets[4]).toBeGreaterThanOrEqual(14)
+
+    // Curated Metalcore lick stays wide in Full Neck and fits compactly in 1 Pos
+    const metalLick = getFeaturedLickForGenre('metalcore')
+    const fullLick = resolveCuratedLick(metalLick, {
+      root: 'E',
+      tuning: 'drop_d',
+      frets: 20,
+      offset: 0,
+      span: 'full',
+    })
+    const shapeLick = resolveCuratedLick(metalLick, {
+      root: 'E',
+      tuning: 'drop_d',
+      frets: 20,
+      offset: 0,
+      span: '1',
+    })
+    const fullSpread =
+      Math.max(...fullLick.steps.map((s) => s.fret)) -
+      Math.min(...fullLick.steps.map((s) => s.fret))
+    const shapeSpread =
+      Math.max(...shapeLick.steps.map((s) => s.fret)) -
+      Math.min(...shapeLick.steps.map((s) => s.fret))
+
+    expect(shapeSpread).toBeLessThan(fullSpread)
+    for (const step of shapeLick.steps) {
+      expect(step.fret).toBeGreaterThanOrEqual(0)
+      expect(step.fret).toBeLessThanOrEqual(20)
+      expect(eMinorChromas.has(step.midi % 12)).toBe(true)
     }
   })
 })

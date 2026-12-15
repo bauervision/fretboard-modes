@@ -9,12 +9,27 @@ import {
 } from './scales'
 import { clampMod } from './ui'
 
+export type PositionSpan = '1' | '2' | '3' | '4' | 'full'
+
+export const POSITION_SPAN_OPTIONS: readonly {
+  id: PositionSpan
+  label: string
+  shortLabel: string
+}[] = [
+  { id: '1', label: '1 Pos (In Shape)', shortLabel: '1 Pos' },
+  { id: '2', label: '2 Positions', shortLabel: '2 Pos' },
+  { id: '3', label: '3 Positions', shortLabel: '3 Pos' },
+  { id: '4', label: '4 Positions', shortLabel: '4 Pos' },
+  { id: 'full', label: 'Full Neck', shortLabel: 'Full Neck' },
+] as const
+
 export type PatternOptions = {
   root: string
   scale: string
   frets: number
   offset: number
   tuning?: TuningId
+  span?: PositionSpan
 }
 
 export type PatternResult = {
@@ -193,12 +208,215 @@ export function getPositionCount(root: string, scale: string): number {
   return Math.max(1, data.chromas.length)
 }
 
+function buildRawBoxForIndex(
+  data: ReturnType<typeof getScaleData>,
+  strategy: PatternStrategy,
+  positionIndex: number,
+  tuningMidiLowToHigh: readonly number[],
+): number[][] {
+  if (strategy === 'blues') {
+    const rootChroma = data.chromas[0] ?? 0
+    return buildBluesBoxLowToHigh(
+      rootChroma,
+      positionIndex,
+      tuningMidiLowToHigh,
+    )
+  }
+  const nps = strategy === '2nps' ? 2 : 3
+  return buildConsecutiveBoxLowToHigh(
+    data.chromas,
+    positionIndex,
+    nps,
+    tuningMidiLowToHigh,
+  )
+}
+
+function placeBoxNearMin(
+  rawLowToHigh: number[][],
+  frets: number,
+  targetMinFret: number | null,
+): number[][] {
+  const flat = rawLowToHigh.flat()
+  if (flat.length === 0) return Array.from({ length: 6 }, () => [])
+
+  let minF = Math.min(...flat)
+  let normalized = rawLowToHigh
+  while (minF < 0) {
+    normalized = normalized.map((sf) => sf.map((f) => f + 12))
+    minF += 12
+  }
+
+  const shifts = [-24, -12, 0, 12, 24]
+  let bestShift = 0
+  let bestScore = Number.NEGATIVE_INFINITY
+
+  for (const shift of shifts) {
+    const shiftedFlat = normalized.flat().map((f) => f + shift)
+    const inRange = shiftedFlat.filter((f) => f >= 0 && f <= frets)
+    if (inRange.length === 0) continue
+
+    const sMin = Math.min(...inRange)
+    const sMax = Math.max(...inRange)
+    const isComplete = inRange.length === shiftedFlat.length
+
+    let score = inRange.length * 100 + (isComplete ? 400 : 0)
+    if (targetMinFret === null) {
+      // Anchor primary position near the lowest playable octave
+      score -= sMin * 3
+    } else {
+      const delta = sMin - targetMinFret
+      if (delta >= 0 && delta <= 6) {
+        score += 320 - delta * 12
+      } else if (delta > 6) {
+        score += 140 - delta * 10
+      } else {
+        score -= Math.abs(delta) * 28
+      }
+      if (sMax > frets) score -= (sMax - frets) * 25
+    }
+
+    if (score > bestScore) {
+      bestScore = score
+      bestShift = shift
+    }
+  }
+
+  return normalized.map((sf) =>
+    sf
+      .map((f) => f + bestShift)
+      .filter((f) => f >= 0 && f <= frets)
+      .sort((a, b) => a - b),
+  )
+}
+
+export type LinkedPositionsResult = {
+  /** Contiguous linked boxes in low-6th..high-1st string order */
+  boxesLowToHigh: number[][][]
+  /** Union of all active frets in display order (high e..low 6th) */
+  fretsByDisplayString: number[][]
+  minFret: number
+  maxFret: number
+  positionCount: number
+  positionIndex: number
+  linkedCount: number
+}
+
+/**
+ * Computes 1, 2, 3, 4 contiguous linked positions (or Full Neck) starting from
+ * `offset`, returning both the individual ordered boxes (for diagonal climbing
+ * drills) and the union of active frets (for fretboard display & lick fitting).
+ */
+export function computeLinkedPositionBoxes({
+  root,
+  scale,
+  frets,
+  offset,
+  tuning = 'standard',
+  span = '1',
+}: PatternOptions): LinkedPositionsResult {
+  const data = getScaleData(root, scale)
+  const tuningDef = getTuningDef(tuning)
+  const strategy: PatternStrategy = data.def
+    ? getPatternStrategy(data.def.key as ScaleKey)
+    : '3nps'
+
+  const positionCount =
+    strategy === 'blues' ? 5 : Math.max(1, data.chromas.length)
+  const positionIndex = clampMod(offset, positionCount)
+
+  if (span === 'full') {
+    const chromaSet = new Set(data.chromas)
+    const fullLowToHigh = tuningDef.midiLowToHigh.map((openMidi) => {
+      const fs: number[] = []
+      for (let f = 0; f <= frets; f++) {
+        if (chromaSet.has((openMidi + f) % 12)) fs.push(f)
+      }
+      return fs
+    })
+    // Also build ordered ascending boxes spanning the whole neck for diagonal runs
+    const boxes: number[][][] = []
+    let cursorMin: number | null = 0
+    for (let step = 0; step < Math.min(positionCount + 2, 8); step++) {
+      const idx = clampMod(positionIndex + step, positionCount)
+      const raw = buildRawBoxForIndex(
+        data,
+        strategy,
+        idx,
+        tuningDef.midiLowToHigh,
+      )
+      const placed = placeBoxNearMin(raw, frets, cursorMin)
+      const flat = placed.flat()
+      if (flat.length === 0) continue
+      const pMin = Math.min(...flat)
+      if (cursorMin !== null && pMin < cursorMin && boxes.length > 0) break
+      boxes.push(placed)
+      cursorMin = pMin + 1
+      if (Math.max(...flat) >= frets - 1) break
+    }
+    return {
+      boxesLowToHigh: boxes.length > 0 ? boxes : [fullLowToHigh],
+      fretsByDisplayString: fullLowToHigh.slice().reverse(),
+      minFret: 0,
+      maxFret: frets,
+      positionCount,
+      positionIndex,
+      linkedCount: positionCount,
+    }
+  }
+
+  const requestedCount = Number(span)
+  const linkedCount = Math.max(1, Math.min(positionCount, requestedCount))
+
+  const boxesLowToHigh: number[][][] = []
+  let prevMin: number | null = null
+
+  for (let j = 0; j < linkedCount; j++) {
+    const idx = clampMod(positionIndex + j, positionCount)
+    const raw = buildRawBoxForIndex(
+      data,
+      strategy,
+      idx,
+      tuningDef.midiLowToHigh,
+    )
+    const placed = placeBoxNearMin(
+      raw,
+      frets,
+      prevMin === null ? null : prevMin + 1,
+    )
+    boxesLowToHigh.push(placed)
+    const flat = placed.flat()
+    if (flat.length > 0) {
+      prevMin = Math.min(...flat)
+    }
+  }
+
+  const unionLowToHigh: number[][] = Array.from({ length: 6 }, (_, s) => {
+    const merged = boxesLowToHigh.flatMap((box) => box[s] ?? [])
+    return Array.from(new Set(merged)).sort((a, b) => a - b)
+  })
+
+  const allFrets = unionLowToHigh.flat()
+  const minFret = allFrets.length > 0 ? Math.min(...allFrets) : 0
+  const maxFret = allFrets.length > 0 ? Math.max(...allFrets) : frets
+
+  return {
+    boxesLowToHigh,
+    fretsByDisplayString: unionLowToHigh.slice().reverse(),
+    minFret,
+    maxFret,
+    positionCount,
+    positionIndex,
+    linkedCount,
+  }
+}
+
 export function computePatternPositions({
   root,
   scale,
   frets,
   offset,
   tuning = 'standard',
+  span = '1',
 }: PatternOptions): PatternResult {
   const data = getScaleData(root, scale)
   const tuningDef = getTuningDef(tuning)
@@ -210,23 +428,29 @@ export function computePatternPositions({
     strategy === 'blues' ? 5 : Math.max(1, data.chromas.length)
   const positionIndex = clampMod(offset, positionCount)
 
-  let baseLowToHigh: number[][]
-  if (strategy === 'blues') {
-    const rootChroma = data.chromas[0] ?? 0
-    baseLowToHigh = buildBluesBoxLowToHigh(
-      rootChroma,
+  if (span !== '1') {
+    const linked = computeLinkedPositionBoxes({
+      root,
+      scale,
+      frets,
+      offset,
+      tuning,
+      span,
+    })
+    return {
+      fretsByDisplayString: linked.fretsByDisplayString,
+      positionCount,
       positionIndex,
-      tuningDef.midiLowToHigh,
-    )
-  } else {
-    const nps = strategy === '2nps' ? 2 : 3
-    baseLowToHigh = buildConsecutiveBoxLowToHigh(
-      data.chromas,
-      positionIndex,
-      nps,
-      tuningDef.midiLowToHigh,
-    )
+      strategy,
+    }
   }
+
+  const baseLowToHigh = buildRawBoxForIndex(
+    data,
+    strategy,
+    positionIndex,
+    tuningDef.midiLowToHigh,
+  )
 
   return {
     fretsByDisplayString: tileBoxAcrossNeck(baseLowToHigh, frets),

@@ -31,7 +31,7 @@ import type { ScaleKey } from './utils/scales'
 import { getScaleLabel } from './utils/scales'
 import type { KeyName } from './utils/keys'
 import type { TuningId } from './utils/music'
-import { getPositionCount } from './utils/patterns'
+import { getPositionCount, type PositionSpan } from './utils/patterns'
 
 import {
   btnClass,
@@ -141,6 +141,7 @@ export default function App() {
   const [patternOffset, setPatternOffset] = useState<number>(
     initialPrefs.patternOffset,
   )
+  const [positionSpan, setPositionSpan] = useState<PositionSpan>('1')
 
   // Active Exercise + live playback transport state
   const [exerciseSelection, setExerciseSelection] =
@@ -187,9 +188,16 @@ export default function App() {
 
   const boxCount = useMemo(() => getPositionCount(root, scale), [root, scale])
   const actualOffset = clampMod(patternOffset, boxCount)
-  const positionLabel = `Pos ${actualOffset + 1} / ${boxCount}`
+  const positionLabel = useMemo(() => {
+    if (positionSpan === 'full') return 'Full Neck'
+    const spanNum = Math.min(boxCount, Math.max(1, Number(positionSpan)))
+    const startPos = actualOffset + 1
+    if (spanNum === 1) return `Pos ${startPos} / ${boxCount}`
+    const endPos = clampMod(actualOffset + spanNum - 1, boxCount) + 1
+    return `Pos ${startPos}–${endPos} / ${boxCount}`
+  }, [actualOffset, boxCount, positionSpan])
 
-  // Procedural drills adapt live to current root, scale, tuning, frets & position
+  // Procedural drills adapt live to current root, scale, tuning, frets, position & span
   const proceduralDrills = useMemo(
     () =>
       generateProceduralDrills({
@@ -198,11 +206,12 @@ export default function App() {
         tuning,
         frets: fretsCount,
         offset: actualOffset,
+        span: positionSpan,
       }),
-    [root, scale, tuning, fretsCount, actualOffset],
+    [root, scale, tuning, fretsCount, actualOffset, positionSpan],
   )
 
-  // Active exercise auto-transposes whenever root, tuning, frets, or position changes
+  // Active exercise auto-transposes whenever root, tuning, frets, position, or span changes
   const activeExercise: ResolvedExercise | null = useMemo(() => {
     if (!exerciseSelection) return null
     if (exerciseSelection.kind === 'lick') {
@@ -210,6 +219,8 @@ export default function App() {
         root,
         tuning,
         frets: fretsCount,
+        offset: actualOffset,
+        span: positionSpan,
       })
     }
     return (
@@ -217,7 +228,15 @@ export default function App() {
       proceduralDrills[0] ??
       null
     )
-  }, [exerciseSelection, root, tuning, fretsCount, proceduralDrills])
+  }, [
+    exerciseSelection,
+    root,
+    tuning,
+    fretsCount,
+    actualOffset,
+    positionSpan,
+    proceduralDrills,
+  ])
 
   const playStepAudio = useCallback(
     (exercise: ResolvedExercise, idx: number, currentSpeed: SpeedOption) => {
@@ -398,7 +417,8 @@ export default function App() {
   ])
 
   const modeLabel = `${root} ${getScaleLabel(scale)}`
-  const canShift = patternEnabled && !activeExercise
+  const canShift =
+    positionSpan !== 'full' && (patternEnabled || activeExercise !== null)
 
   const clsPanel = panelClass(dark)
   const clsChip = chipClass(dark)
@@ -425,16 +445,19 @@ export default function App() {
       setFocusMode(false)
       if (config.genreId) {
         const featured = getFeaturedLickForGenre(config.genreId)
+        setPositionSpan('full')
         setExerciseSelection({ kind: 'lick', lick: featured })
         setTone(getDefaultToneForGenre(config.genreId))
         setActiveStepIndex(0)
       } else if (config.techniqueCategory) {
+        setPositionSpan('1')
         const drills = generateProceduralDrills({
           root: config.root,
           scale: config.scale,
           tuning: config.tuning,
           frets: fretsCount,
           offset: 0,
+          span: '1',
         })
         const firstInCategory =
           drills.find(
@@ -446,6 +469,7 @@ export default function App() {
         }
         setActiveStepIndex(0)
       } else {
+        setPositionSpan('1')
         setExerciseSelection(null)
         setActiveStepIndex(0)
       }
@@ -576,9 +600,24 @@ export default function App() {
           modeLabel={modeLabel}
           patternEnabled={patternEnabled}
           positionLabel={positionLabel}
+          positionSpan={positionSpan}
+          onPositionSpanChange={(nextSpan) => {
+            setIsPlaying(false)
+            guitarAudio.stopAll()
+            setPositionSpan(nextSpan)
+            setActiveStepIndex(0)
+          }}
           canShift={canShift}
-          onLower={() => setPatternOffset((v) => v - 1)}
-          onRaise={() => setPatternOffset((v) => v + 1)}
+          onLower={() => {
+            setIsPlaying(false)
+            setPatternOffset((v) => v - 1)
+            setActiveStepIndex(0)
+          }}
+          onRaise={() => {
+            setIsPlaying(false)
+            setPatternOffset((v) => v + 1)
+            setActiveStepIndex(0)
+          }}
           onOpenSettings={() => {
             setIsPlaying(false)
             setSettingsTab('settings')
@@ -621,6 +660,7 @@ export default function App() {
               theme={theme}
               patternEnabled={patternEnabled}
               patternOffset={patternOffset}
+              patternSpan={positionSpan}
               showCharacteristic={showCharacteristic}
               activeExercise={activeExercise}
               activeStepIndex={activeStepIndex}
@@ -684,6 +724,13 @@ export default function App() {
           clickEnabled={clickEnabled}
           speed={speed}
           tone={tone}
+          positionSpan={positionSpan}
+          onPositionSpanChange={(nextSpan) => {
+            setIsPlaying(false)
+            guitarAudio.stopAll()
+            setPositionSpan(nextSpan)
+            setActiveStepIndex(0)
+          }}
           onTogglePlay={() =>
             setIsPlaying((p) => {
               if (p) guitarAudio.stopAll()

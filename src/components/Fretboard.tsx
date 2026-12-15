@@ -3,7 +3,7 @@
 import { useMemo } from 'react'
 import { TECHNIQUE_BADGE, type ResolvedExercise } from '../utils/exercises'
 import { getScaleData, getTuningDef, type TuningId } from '../utils/music'
-import { computePatternPositions } from '../utils/patterns'
+import { computePatternPositions, type PositionSpan } from '../utils/patterns'
 import type { LabelType } from '../utils/storage'
 
 export interface FretboardProps {
@@ -15,6 +15,7 @@ export interface FretboardProps {
   theme: 'dark' | 'light'
   patternEnabled: boolean
   patternOffset: number
+  patternSpan?: PositionSpan
   showCharacteristic?: boolean
   activeExercise?: ResolvedExercise | null
   activeStepIndex?: number
@@ -53,6 +54,7 @@ export default function Fretboard({
   theme,
   patternEnabled,
   patternOffset,
+  patternSpan = '1',
   showCharacteristic = true,
   activeExercise = null,
   activeStepIndex = 0,
@@ -101,8 +103,9 @@ export default function Fretboard({
       frets,
       offset: patternOffset,
       tuning,
+      span: patternSpan,
     })
-  }, [patternEnabled, root, scale, frets, patternOffset, tuning])
+  }, [patternEnabled, root, scale, frets, patternOffset, tuning, patternSpan])
 
   const dark = theme === 'dark'
   const colCount = frets + 1

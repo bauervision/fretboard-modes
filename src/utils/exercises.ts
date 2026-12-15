@@ -2,7 +2,11 @@
 
 import type { GenreId } from './genres'
 import { getScaleData, getTuningDef, type TuningId } from './music'
-import { computePatternPositions } from './patterns'
+import {
+  computeLinkedPositionBoxes,
+  computePatternPositions,
+  type PositionSpan,
+} from './patterns'
 import type { ScaleKey } from './scales'
 
 export type ExerciseKind = 'drill' | 'lick'
@@ -198,9 +202,11 @@ export function resolveCuratedLick(
     root: string
     tuning: TuningId
     frets: number
+    offset?: number
+    span?: PositionSpan
   },
 ): ResolvedExercise {
-  const { root, tuning, frets } = options
+  const { root, tuning, frets, offset = 0, span = 'full' } = options
   const scaleData = getScaleData(root, lick.scale)
   const tuningDef = getTuningDef(tuning)
   const displayOpenMidis = tuningDef.midiLowToHigh.slice().reverse()
@@ -218,6 +224,34 @@ export function resolveCuratedLick(
     return oct * 12 + (degreeSemis[degMod] ?? 0)
   })
 
+  // Optional shape/position constraint when span is 1..4 positions
+  const spanWindow =
+    span !== 'full'
+      ? computeLinkedPositionBoxes({
+          root,
+          scale: lick.scale,
+          tuning,
+          frets,
+          offset,
+          span,
+        })
+      : null
+
+  const shapeCellSet = new Set<string>()
+  let clusterMinMidi = Number.POSITIVE_INFINITY
+  let clusterMaxMidi = Number.NEGATIVE_INFINITY
+  if (spanWindow) {
+    spanWindow.fretsByDisplayString.forEach((sf, sIdx) => {
+      const openM = displayOpenMidis[sIdx]
+      for (const f of sf) {
+        shapeCellSet.add(`${sIdx}-${f}`)
+        const m = openM + f
+        if (m < clusterMinMidi) clusterMinMidi = m
+        if (m > clusterMaxMidi) clusterMaxMidi = m
+      }
+    })
+  }
+
   const anchorStr = lick.anchorString ?? 5
   const anchorOpenMidi = displayOpenMidis[anchorStr] ?? displayOpenMidis[5]
   const baseFretOnAnchor =
@@ -231,6 +265,7 @@ export function resolveCuratedLick(
     anchorRootMidi - 12,
     anchorRootMidi,
     anchorRootMidi + 12,
+    anchorRootMidi + 24,
   ]
 
   let bestAnchor = anchorRootMidi
@@ -245,11 +280,18 @@ export function resolveCuratedLick(
     ).length
 
     let score = inRangeCount * 1000
-    if (minM >= minNeckMidi && maxM <= maxNeckMidi) score += 500
-    const anchorFret = cand - anchorOpenMidi
-    if (anchorFret >= 0 && anchorFret <= 9) score += 80
-    else if (anchorFret >= 0 && anchorFret <= 12) score += 40
-    if (maxM <= maxNeckMidi - 2) score += 30
+    if (spanWindow && clusterMinMidi <= clusterMaxMidi) {
+      const inClusterCount = midis.filter(
+        (m) => m >= clusterMinMidi && m <= clusterMaxMidi,
+      ).length
+      score += inClusterCount * 220
+    } else {
+      if (minM >= minNeckMidi && maxM <= maxNeckMidi) score += 500
+      const anchorFret = cand - anchorOpenMidi
+      if (anchorFret >= 0 && anchorFret <= 9) score += 80
+      else if (anchorFret >= 0 && anchorFret <= 12) score += 40
+      if (maxM <= maxNeckMidi - 2) score += 30
+    }
 
     if (score > bestScore) {
       bestScore = score
@@ -265,6 +307,15 @@ export function resolveCuratedLick(
   for (let i = 0; i < lick.steps.length; i++) {
     const spec = lick.steps[i]
     let targetMidi = anchorRootMidi + relativeSemis[i]
+
+    if (spanWindow && clusterMinMidi <= clusterMaxMidi) {
+      while (targetMidi > clusterMaxMidi && targetMidi - 12 >= clusterMinMidi) {
+        targetMidi -= 12
+      }
+      while (targetMidi < clusterMinMidi && targetMidi + 12 <= clusterMaxMidi) {
+        targetMidi += 12
+      }
+    }
 
     while (targetMidi > maxNeckMidi && targetMidi - 12 >= minNeckMidi) {
       targetMidi -= 12
@@ -285,12 +336,27 @@ export function resolveCuratedLick(
       for (const c of candidates) {
         let penalty = 0
 
-        if (typeof spec.preferredString === 'number') {
-          penalty += Math.abs(c.stringIdx - spec.preferredString) * 6
-        }
+        if (spanWindow) {
+          const inShape = shapeCellSet.has(`${c.stringIdx}-${c.fret}`)
+          if (inShape) {
+            penalty -= 45
+          } else {
+            if (c.fret < spanWindow.minFret) {
+              penalty += (spanWindow.minFret - c.fret) * 35
+            } else if (c.fret > spanWindow.maxFret) {
+              penalty += (c.fret - spanWindow.maxFret) * 35
+            } else {
+              penalty += 12
+            }
+          }
+        } else {
+          if (typeof spec.preferredString === 'number') {
+            penalty += Math.abs(c.stringIdx - spec.preferredString) * 6
+          }
 
-        if (typeof spec.minFret === 'number' && c.fret < spec.minFret) {
-          penalty += (spec.minFret - c.fret) * 5
+          if (typeof spec.minFret === 'number' && c.fret < spec.minFret) {
+            penalty += (spec.minFret - c.fret) * 5
+          }
         }
 
         const isBend =
@@ -368,48 +434,110 @@ type BoxNote = {
   midi: number
 }
 
-function extractPrimaryBoxNotesAscending(
+function extractSpanBoxNotesAscending(
   root: string,
   scale: ScaleKey,
   tuning: TuningId,
   frets: number,
   offset: number,
-): BoxNote[] {
+  span: PositionSpan,
+): { notes: BoxNote[]; minFret: number; maxFret: number } {
   const tuningDef = getTuningDef(tuning)
   const displayOpenMidis = tuningDef.midiLowToHigh.slice().reverse()
 
-  const pattern = computePatternPositions({
+  if (span === '1') {
+    const pattern = computePatternPositions({
+      root,
+      scale,
+      tuning,
+      frets,
+      offset,
+    })
+
+    const lowToHigh = pattern.fretsByDisplayString.slice().reverse()
+    const notes: BoxNote[] = []
+
+    const firstStringFrets = lowToHigh[0] ?? []
+    const anchorMin = firstStringFrets[0] ?? 0
+    const clusterMax = anchorMin + 8
+
+    for (let lowIdx = 0; lowIdx < lowToHigh.length; lowIdx++) {
+      const displayIdx = 5 - lowIdx
+      const openMidi = displayOpenMidis[displayIdx]
+      const sf = lowToHigh[lowIdx] ?? []
+      const inCluster = sf.filter((f) => f >= anchorMin - 3 && f <= clusterMax)
+      const useFrets = inCluster.length > 0 ? inCluster : sf.slice(0, 3)
+
+      for (const fret of useFrets) {
+        notes.push({
+          stringIdx: displayIdx,
+          fret,
+          midi: openMidi + fret,
+        })
+      }
+    }
+
+    const sorted = notes.sort((a, b) => a.midi - b.midi)
+    const minFret =
+      sorted.length > 0 ? Math.min(...sorted.map((n) => n.fret)) : 0
+    const maxFret =
+      sorted.length > 0 ? Math.max(...sorted.map((n) => n.fret)) : frets
+    return { notes: sorted, minFret, maxFret }
+  }
+
+  // Multi-position diagonal linked path across 2, 3, 4 positions or Full Neck!
+  const linked = computeLinkedPositionBoxes({
     root,
     scale,
     tuning,
     frets,
     offset,
+    span,
   })
-
-  const lowToHigh = pattern.fretsByDisplayString.slice().reverse()
+  const boxes = linked.boxesLowToHigh
+  const boxCount = Math.max(1, boxes.length)
   const notes: BoxNote[] = []
+  let prevMidi = -1
 
-  const firstStringFrets = lowToHigh[0] ?? []
-  const anchorMin = firstStringFrets[0] ?? 0
-  const clusterMax = anchorMin + 8
-
-  for (let lowIdx = 0; lowIdx < lowToHigh.length; lowIdx++) {
+  for (let lowIdx = 0; lowIdx < 6; lowIdx++) {
     const displayIdx = 5 - lowIdx
     const openMidi = displayOpenMidis[displayIdx]
-    const sf = lowToHigh[lowIdx] ?? []
-    const inCluster = sf.filter((f) => f >= anchorMin - 3 && f <= clusterMax)
-    const useFrets = inCluster.length > 0 ? inCluster : sf.slice(0, 3)
+    const targetBoxIdx = Math.min(
+      boxCount - 1,
+      Math.floor((lowIdx * boxCount) / 6),
+    )
 
-    for (const fret of useFrets) {
-      notes.push({
-        stringIdx: displayIdx,
-        fret,
-        midi: openMidi + fret,
-      })
+    // Combine current target box + next box on shift strings for smooth diagonal slide
+    const candidateFrets = new Set<number>(boxes[targetBoxIdx]?.[lowIdx] ?? [])
+    if (lowIdx === 5 && span === 'full') {
+      // On the high e string in Full Neck mode, climb all the way up the neck!
+      for (const b of boxes.slice(targetBoxIdx)) {
+        for (const f of b[lowIdx] ?? []) candidateFrets.add(f)
+      }
+    }
+
+    const sortedFrets = Array.from(candidateFrets)
+      .filter((f) => f >= 0 && f <= frets && openMidi + f > prevMidi)
+      .sort((a, b) => a - b)
+
+    const limitPerStr =
+      lowIdx === 5 && span === 'full' ? 6 : span === 'full' ? 4 : 3
+    const chosen = sortedFrets.slice(0, limitPerStr)
+    for (const fret of chosen) {
+      const midi = openMidi + fret
+      notes.push({ stringIdx: displayIdx, fret, midi })
+      prevMidi = midi
     }
   }
 
-  return notes.sort((a, b) => a.midi - b.midi)
+  // Fallback if sparse on short neck
+  if (notes.length < 6) {
+    return extractSpanBoxNotesAscending(root, scale, tuning, frets, offset, '1')
+  }
+
+  const minFret = Math.min(...notes.map((n) => n.fret))
+  const maxFret = Math.max(...notes.map((n) => n.fret))
+  return { notes, minFret, maxFret }
 }
 
 /**
@@ -483,46 +611,23 @@ function buildSweepTriad3String(
   chord: { root: number; third: number; fifth: number },
   frets: number,
   scaleByChroma: ReturnType<typeof getScaleData>['byChroma'],
+  centerFret: number,
+  span: PositionSpan,
 ): ResolvedExerciseStep[] {
-  // Classic 3-string sweep across G(2) -> B(1) -> e(0): 5th on G, Root on B, 3rd & 5th on e
-  const center = Math.min(10, Math.max(5, Math.floor(frets * 0.45)))
-  const fB = findFretOnStringNear(
-    displayOpenMidis[1],
-    chord.root,
-    center,
-    frets,
-    2,
-  )
-  if (fB === null) return []
-  const fG = findFretOnStringNear(
-    displayOpenMidis[2],
-    chord.fifth,
-    fB,
-    frets,
-    0,
-  )
-  const fE1 = findFretOnStringNear(
-    displayOpenMidis[0],
-    chord.third,
-    fB,
-    frets,
-    0,
-  )
-  if (fG === null || fE1 === null) return []
-
-  // Top note on high e (next chord tone above fE1)
-  const highMidi1 = displayOpenMidis[0] + fE1
-  let fE2 = fE1
-  for (let f = fE1 + 1; f <= frets; f++) {
-    const c = (displayOpenMidis[0] + f) % 12
-    if (c === chord.fifth || c === chord.root) {
-      fE2 = f
-      break
-    }
-  }
-  if (fE2 === fE1 || displayOpenMidis[0] + fE2 <= highMidi1) {
-    fE2 = Math.min(frets, fE1)
-  }
+  // 3-string sweep across G(2) -> B(1) -> e(0); chains ascending inversions when span > 1!
+  const inversions: ReadonlyArray<readonly [number, number, number]> = [
+    [chord.fifth, chord.root, chord.third],
+    [chord.root, chord.third, chord.fifth],
+    [chord.third, chord.fifth, chord.root],
+  ]
+  const invCount =
+    span === '1'
+      ? 1
+      : span === '2'
+        ? 2
+        : span === '3'
+          ? 3
+          : Math.min(3, Math.max(2, Math.floor(frets / 6)))
 
   const seq: Array<{
     s: number
@@ -530,49 +635,78 @@ function buildSweepTriad3String(
     dur: number
     tech: GuitarTechnique
     stroke?: PickStroke
-  }> = [
-    { s: 2, f: fG, dur: 0.333, tech: 'pick', stroke: 'sweep_down' },
-    { s: 1, f: fB, dur: 0.333, tech: 'pick', stroke: 'sweep_down' },
-    { s: 0, f: fE1, dur: 0.333, tech: 'pick', stroke: 'sweep_down' },
-    ...(fE2 !== fE1
-      ? [
-          {
-            s: 0,
-            f: fE2,
-            dur: 0.333,
-            tech: 'hammer' as GuitarTechnique,
-          },
-          {
-            s: 0,
-            f: fE1,
-            dur: 0.333,
-            tech: 'pull' as GuitarTechnique,
-          },
-        ]
-      : []),
-    { s: 1, f: fB, dur: 0.333, tech: 'pick', stroke: 'sweep_up' },
-    { s: 2, f: fG, dur: 0.333, tech: 'pick', stroke: 'sweep_up' },
-    // Repeat a second cycle ending on Root vibrato!
-    { s: 1, f: fB, dur: 0.333, tech: 'pick', stroke: 'sweep_down' },
-    { s: 0, f: fE1, dur: 0.333, tech: 'pick', stroke: 'sweep_down' },
-    ...(fE2 !== fE1
-      ? [
-          {
-            s: 0,
-            f: fE2,
-            dur: 0.333,
-            tech: 'hammer' as GuitarTechnique,
-          },
-          {
-            s: 0,
-            f: fE1,
-            dur: 0.333,
-            tech: 'pull' as GuitarTechnique,
-          },
-        ]
-      : []),
-    { s: 1, f: fB, dur: 1, tech: 'vibrato', stroke: 'up' },
-  ]
+  }> = []
+
+  const cycles = invCount === 1 ? 2 : invCount
+  for (let c = 0; c < cycles; c++) {
+    const [gChroma, bChroma, eChroma] =
+      inversions[invCount === 1 ? 0 : c % inversions.length]
+    const targetCenter =
+      invCount === 1
+        ? Math.min(frets - 3, Math.max(2, centerFret))
+        : Math.min(frets - 3, Math.max(2, centerFret + c * 4))
+
+    const fB = findFretOnStringNear(
+      displayOpenMidis[1],
+      bChroma,
+      targetCenter,
+      frets,
+      1,
+    )
+    if (fB === null) continue
+    const fG = findFretOnStringNear(displayOpenMidis[2], gChroma, fB, frets, 0)
+    const fE1 = findFretOnStringNear(displayOpenMidis[0], eChroma, fB, frets, 0)
+    if (fG === null || fE1 === null) continue
+
+    const highMidi1 = displayOpenMidis[0] + fE1
+    let fE2 = fE1
+    for (let f = fE1 + 1; f <= frets; f++) {
+      const ch = (displayOpenMidis[0] + f) % 12
+      if (ch === chord.root || ch === chord.third || ch === chord.fifth) {
+        if (displayOpenMidis[0] + f > highMidi1) {
+          fE2 = f
+          break
+        }
+      }
+    }
+
+    const isLast = c === cycles - 1
+    seq.push(
+      {
+        s: 2,
+        f: fG,
+        dur: 0.333,
+        tech: c > 0 && invCount > 1 ? 'slide_up' : 'pick',
+        stroke: 'sweep_down',
+      },
+      { s: 1, f: fB, dur: 0.333, tech: 'pick', stroke: 'sweep_down' },
+      { s: 0, f: fE1, dur: 0.333, tech: 'pick', stroke: 'sweep_down' },
+      ...(fE2 !== fE1
+        ? [
+            { s: 0, f: fE2, dur: 0.333, tech: 'hammer' as GuitarTechnique },
+            { s: 0, f: fE1, dur: 0.333, tech: 'pull' as GuitarTechnique },
+          ]
+        : []),
+      {
+        s: 1,
+        f: fB,
+        dur: isLast ? 1 : 0.333,
+        tech: isLast ? 'vibrato' : 'pick',
+        stroke: isLast ? 'up' : 'sweep_up',
+      },
+      ...(!isLast
+        ? [
+            {
+              s: 2,
+              f: fG,
+              dur: 0.333,
+              tech: 'pick' as GuitarTechnique,
+              stroke: 'sweep_up' as PickStroke,
+            },
+          ]
+        : []),
+    )
+  }
 
   return seq.map((item, idx) =>
     buildStep(
@@ -594,80 +728,90 @@ function buildSweep5String(
   chord: { root: number; third: number; fifth: number },
   frets: number,
   scaleByChroma: ReturnType<typeof getScaleData>['byChroma'],
+  centerFret: number,
+  span: PositionSpan,
 ): ResolvedExerciseStep[] {
-  // Classic 5-string CAGED sweep (A -> D -> G -> B -> e and back!)
-  const center = Math.min(11, Math.max(5, Math.floor(frets * 0.45)))
-  const fA1 = findFretOnStringNear(
-    displayOpenMidis[4],
-    chord.root,
-    center,
-    frets,
-    2,
-  )
-  if (fA1 === null) return []
-  const fD = findFretOnStringNear(
-    displayOpenMidis[3],
-    chord.fifth,
-    fA1,
-    frets,
-    0,
-  )
-  const fG = findFretOnStringNear(
-    displayOpenMidis[2],
-    chord.root,
-    fA1,
-    frets,
-    0,
-  )
-  const fB = findFretOnStringNear(
-    displayOpenMidis[1],
-    chord.third,
-    fA1,
-    frets,
-    0,
-  )
-  const fE1 = findFretOnStringNear(
-    displayOpenMidis[0],
-    chord.fifth,
-    fA1,
-    frets,
-    0,
-  )
-  if (fD === null || fG === null || fB === null || fE1 === null) return []
-
-  // Top turnaround note on high e (next chord tone up, usually Root)
-  let fE2: number | null = null
-  for (let f = fE1 + 1; f <= frets; f++) {
-    const c = (displayOpenMidis[0] + f) % 12
-    if (c === chord.root || c === chord.third) {
-      fE2 = f
-      break
-    }
-  }
-
+  // Classic 5-string CAGED sweep (A -> D -> G -> B -> e and back); chains 2nd shape up the neck when span > 1!
+  const shapeCount = span === '1' ? 1 : 2
   const seq: Array<{
     s: number
     f: number
     dur: number
     tech: GuitarTechnique
     stroke?: PickStroke
-  }> = [
-    { s: 4, f: fA1, dur: 0.25, tech: 'pick', stroke: 'sweep_down' },
-    { s: 3, f: fD, dur: 0.25, tech: 'pick', stroke: 'sweep_down' },
-    { s: 2, f: fG, dur: 0.25, tech: 'pick', stroke: 'sweep_down' },
-    { s: 1, f: fB, dur: 0.25, tech: 'pick', stroke: 'sweep_down' },
-    { s: 0, f: fE1, dur: 0.25, tech: 'pick', stroke: 'sweep_down' },
-    ...(fE2 !== null
-      ? [
-          { s: 0, f: fE2, dur: 0.25, tech: 'hammer' as GuitarTechnique },
-          { s: 0, f: fE1, dur: 0.25, tech: 'pull' as GuitarTechnique },
-        ]
-      : []),
-    { s: 1, f: fB, dur: 0.25, tech: 'pick', stroke: 'sweep_up' },
-    { s: 2, f: fG, dur: 0.25, tech: 'pick', stroke: 'sweep_up' },
-    { s: 3, f: fD, dur: 0.25, tech: 'pick', stroke: 'sweep_up' },
-    { s: 4, f: fA1, dur: 1, tech: 'vibrato', stroke: 'up' },
-  ]
+  }> = []
+
+  for (let c = 0; c < shapeCount; c++) {
+    const targetCenter = Math.min(
+      frets - 3,
+      Math.max(2, centerFret + c * (span === 'full' ? 7 : 5)),
+    )
+    const aChroma = c === 0 ? chord.root : chord.third
+    const dChroma = c === 0 ? chord.fifth : chord.root
+    const gChroma = c === 0 ? chord.root : chord.fifth
+    const bChroma = c === 0 ? chord.third : chord.root
+    const eChroma = c === 0 ? chord.fifth : chord.third
+
+    const fA1 = findFretOnStringNear(
+      displayOpenMidis[4],
+      aChroma,
+      targetCenter,
+      frets,
+      1,
+    )
+    if (fA1 === null) continue
+    const fD = findFretOnStringNear(displayOpenMidis[3], dChroma, fA1, frets, 0)
+    const fG = findFretOnStringNear(displayOpenMidis[2], gChroma, fA1, frets, 0)
+    const fB = findFretOnStringNear(displayOpenMidis[1], bChroma, fA1, frets, 0)
+    const fE1 = findFretOnStringNear(
+      displayOpenMidis[0],
+      eChroma,
+      fA1,
+      frets,
+      0,
+    )
+    if (fD === null || fG === null || fB === null || fE1 === null) continue
+
+    let fE2: number | null = null
+    for (let f = fE1 + 1; f <= frets; f++) {
+      const ch = (displayOpenMidis[0] + f) % 12
+      if (ch === chord.root || ch === chord.third || ch === chord.fifth) {
+        fE2 = f
+        break
+      }
+    }
+
+    const isLast = c === shapeCount - 1
+    seq.push(
+      {
+        s: 4,
+        f: fA1,
+        dur: 0.25,
+        tech: c > 0 ? 'slide_up' : 'pick',
+        stroke: 'sweep_down',
+      },
+      { s: 3, f: fD, dur: 0.25, tech: 'pick', stroke: 'sweep_down' },
+      { s: 2, f: fG, dur: 0.25, tech: 'pick', stroke: 'sweep_down' },
+      { s: 1, f: fB, dur: 0.25, tech: 'pick', stroke: 'sweep_down' },
+      { s: 0, f: fE1, dur: 0.25, tech: 'pick', stroke: 'sweep_down' },
+      ...(fE2 !== null
+        ? [
+            { s: 0, f: fE2, dur: 0.25, tech: 'hammer' as GuitarTechnique },
+            { s: 0, f: fE1, dur: 0.25, tech: 'pull' as GuitarTechnique },
+          ]
+        : []),
+      { s: 1, f: fB, dur: 0.25, tech: 'pick', stroke: 'sweep_up' },
+      { s: 2, f: fG, dur: 0.25, tech: 'pick', stroke: 'sweep_up' },
+      { s: 3, f: fD, dur: 0.25, tech: 'pick', stroke: 'sweep_up' },
+      {
+        s: 4,
+        f: fA1,
+        dur: isLast ? 1 : 0.25,
+        tech: isLast ? 'vibrato' : 'pick',
+        stroke: isLast ? 'up' : 'sweep_up',
+      },
+    )
+  }
 
   return seq.map((item, idx) =>
     buildStep(
@@ -689,69 +833,80 @@ function buildSweep7th4String(
   chord: { root: number; third: number; fifth: number; seventh: number },
   frets: number,
   scaleByChroma: ReturnType<typeof getScaleData>['byChroma'],
+  centerFret: number,
+  span: PositionSpan,
 ): ResolvedExerciseStep[] {
   // 4-string modal 7th chord sweep across D(3) -> G(2) -> B(1) -> e(0)
-  const center = Math.min(11, Math.max(5, Math.floor(frets * 0.45)))
-  const fD = findFretOnStringNear(
-    displayOpenMidis[3],
-    chord.root,
-    center,
-    frets,
-    2,
-  )
-  if (fD === null) return []
-  const fG = findFretOnStringNear(
-    displayOpenMidis[2],
-    chord.third,
-    fD,
-    frets,
-    0,
-  )
-  const fB = findFretOnStringNear(
-    displayOpenMidis[1],
-    chord.fifth,
-    fD,
-    frets,
-    0,
-  )
-  const fE1 = findFretOnStringNear(
-    displayOpenMidis[0],
-    chord.seventh,
-    fD,
-    frets,
-    0,
-  )
-  if (fG === null || fB === null || fE1 === null) return []
-
-  let fE2: number | null = null
-  for (let f = fE1 + 1; f <= frets; f++) {
-    if ((displayOpenMidis[0] + f) % 12 === chord.root) {
-      fE2 = f
-      break
-    }
-  }
-
+  const shapeCount = span === '1' ? 1 : 2
   const seq: Array<{
     s: number
     f: number
     dur: number
     tech: GuitarTechnique
     stroke?: PickStroke
-  }> = [
-    { s: 3, f: fD, dur: 0.25, tech: 'pick', stroke: 'sweep_down' },
-    { s: 2, f: fG, dur: 0.25, tech: 'pick', stroke: 'sweep_down' },
-    { s: 1, f: fB, dur: 0.25, tech: 'pick', stroke: 'sweep_down' },
-    { s: 0, f: fE1, dur: 0.25, tech: 'pick', stroke: 'sweep_down' },
-    ...(fE2 !== null
-      ? [
-          { s: 0, f: fE2, dur: 0.5, tech: 'hammer' as GuitarTechnique },
-          { s: 0, f: fE1, dur: 0.25, tech: 'pull' as GuitarTechnique },
-        ]
-      : []),
-    { s: 1, f: fB, dur: 0.25, tech: 'pick', stroke: 'sweep_up' },
-    { s: 2, f: fG, dur: 0.25, tech: 'pick', stroke: 'sweep_up' },
-    { s: 3, f: fD, dur: 1, tech: 'vibrato', stroke: 'up' },
-  ]
+  }> = []
+
+  for (let c = 0; c < shapeCount; c++) {
+    const targetCenter = Math.min(
+      frets - 3,
+      Math.max(2, centerFret + c * (span === 'full' ? 6 : 4)),
+    )
+    const dChroma = c === 0 ? chord.root : chord.fifth
+    const gChroma = c === 0 ? chord.third : chord.seventh
+    const bChroma = c === 0 ? chord.fifth : chord.root
+    const eChroma = c === 0 ? chord.seventh : chord.third
+
+    const fD = findFretOnStringNear(
+      displayOpenMidis[3],
+      dChroma,
+      targetCenter,
+      frets,
+      1,
+    )
+    if (fD === null) continue
+    const fG = findFretOnStringNear(displayOpenMidis[2], gChroma, fD, frets, 0)
+    const fB = findFretOnStringNear(displayOpenMidis[1], bChroma, fD, frets, 0)
+    const fE1 = findFretOnStringNear(displayOpenMidis[0], eChroma, fD, frets, 0)
+    if (fG === null || fB === null || fE1 === null) continue
+
+    let fE2: number | null = null
+    for (let f = fE1 + 1; f <= frets; f++) {
+      const ch = (displayOpenMidis[0] + f) % 12
+      if (ch === chord.root || ch === chord.fifth) {
+        fE2 = f
+        break
+      }
+    }
+
+    const isLast = c === shapeCount - 1
+    seq.push(
+      {
+        s: 3,
+        f: fD,
+        dur: 0.25,
+        tech: c > 0 ? 'slide_up' : 'pick',
+        stroke: 'sweep_down',
+      },
+      { s: 2, f: fG, dur: 0.25, tech: 'pick', stroke: 'sweep_down' },
+      { s: 1, f: fB, dur: 0.25, tech: 'pick', stroke: 'sweep_down' },
+      { s: 0, f: fE1, dur: 0.25, tech: 'pick', stroke: 'sweep_down' },
+      ...(fE2 !== null
+        ? [
+            { s: 0, f: fE2, dur: 0.5, tech: 'hammer' as GuitarTechnique },
+            { s: 0, f: fE1, dur: 0.25, tech: 'pull' as GuitarTechnique },
+          ]
+        : []),
+      { s: 1, f: fB, dur: 0.25, tech: 'pick', stroke: 'sweep_up' },
+      { s: 2, f: fG, dur: 0.25, tech: 'pick', stroke: 'sweep_up' },
+      {
+        s: 3,
+        f: fD,
+        dur: isLast ? 1 : 0.25,
+        tech: isLast ? 'vibrato' : 'pick',
+        stroke: isLast ? 'up' : 'sweep_up',
+      },
+    )
+  }
 
   return seq.map((item, idx) =>
     buildStep(
@@ -771,7 +926,8 @@ function buildSweep7th4String(
 /**
  * Procedurally generates 20 playable technique exercises across 6 technique categories
  * (Sweep Picking, Arpeggios, Legato, Speed & Picking, String Skipping, Modal & Neck)
- * tailored to ANY Key, Scale/Mode, Position, and Standard or Drop D tuning.
+ * tailored to ANY Key, Scale/Mode, Position, Span (1/2/3/4 Pos or Full Neck),
+ * and Standard or Drop D tuning.
  */
 export function generateProceduralDrills(options: {
   root: string
@@ -779,20 +935,22 @@ export function generateProceduralDrills(options: {
   tuning: TuningId
   frets: number
   offset: number
+  span?: PositionSpan
 }): ResolvedExercise[] {
-  const { root, scale, tuning, frets, offset } = options
+  const { root, scale, tuning, frets, offset, span = '1' } = options
   const scaleData = getScaleData(root, scale)
   const tuningDef = getTuningDef(tuning)
   const displayOpenMidis = tuningDef.midiLowToHigh.slice().reverse()
   const scaleChromaSet = new Set(scaleData.chromas)
   const chord = getModalArpeggioChromas(scaleData.chromas)
 
-  const boxNotes = extractPrimaryBoxNotesAscending(
-    root,
-    scale,
-    tuning,
-    frets,
-    offset,
+  const {
+    notes: boxNotes,
+    minFret: spanMinFret,
+    maxFret: spanMaxFret,
+  } = extractSpanBoxNotesAscending(root, scale, tuning, frets, offset, span)
+  const primaryBoxCenter = Math.round(
+    (spanMinFret + Math.min(spanMaxFret, spanMinFret + 6)) / 2,
   )
 
   const makeSteps = (
@@ -825,6 +983,8 @@ export function generateProceduralDrills(options: {
     chord,
     frets,
     scaleData.byChroma,
+    primaryBoxCenter,
+    span,
   )
   if (sweep3Steps.length >= 6) {
     drills.push({
@@ -849,6 +1009,8 @@ export function generateProceduralDrills(options: {
     chord,
     frets,
     scaleData.byChroma,
+    primaryBoxCenter,
+    span,
   )
   if (sweep5Steps.length >= 8) {
     drills.push({
@@ -873,6 +1035,8 @@ export function generateProceduralDrills(options: {
     chord,
     frets,
     scaleData.byChroma,
+    primaryBoxCenter,
+    span,
   )
   if (sweep7Steps.length >= 6) {
     drills.push({
@@ -896,40 +1060,48 @@ export function generateProceduralDrills(options: {
   // 2a. Fast Ascending 3-Octave Arpeggio Climb
   {
     const triadChromas = new Set([chord.root, chord.third, chord.fifth])
-    const climb: Array<{
-      note: BoxNote
-      duration: number
-      technique: GuitarTechnique
-      pickStroke?: PickStroke
-    }> = []
-
-    let prevMidi = displayOpenMidis[5] - 1
-    let prevStr = 5
-    for (const sIdx of [5, 4, 3, 2, 1, 0]) {
-      const openMidi = displayOpenMidis[sIdx]
-      let addedOnStr = 0
-      for (let f = 0; f <= frets; f++) {
-        const midi = openMidi + f
-        if (midi > prevMidi && triadChromas.has(midi % 12)) {
-          const isSlide =
-            addedOnStr > 0 &&
-            climb.length > 0 &&
-            f - climb[climb.length - 1].note.fret >= 3
-          climb.push({
-            note: { stringIdx: sIdx, fret: f, midi },
-            duration: 0.25,
-            technique:
-              addedOnStr === 0 ? 'pick' : isSlide ? 'slide_up' : 'hammer',
-            pickStroke:
-              addedOnStr === 0 ? (sIdx < prevStr ? 'down' : 'up') : undefined,
-          })
-          prevMidi = midi
-          prevStr = sIdx
-          addedOnStr++
-          if (addedOnStr === 2) break
+    const buildArpClimb = (minF: number, maxF: number) => {
+      const out: Array<{
+        note: BoxNote
+        duration: number
+        technique: GuitarTechnique
+        pickStroke?: PickStroke
+      }> = []
+      let prevMidi = displayOpenMidis[5] - 1
+      let prevStr = 5
+      for (const sIdx of [5, 4, 3, 2, 1, 0]) {
+        const openMidi = displayOpenMidis[sIdx]
+        let addedOnStr = 0
+        for (let f = minF; f <= maxF; f++) {
+          const midi = openMidi + f
+          if (midi > prevMidi && triadChromas.has(midi % 12)) {
+            const isSlide =
+              addedOnStr > 0 &&
+              out.length > 0 &&
+              f - out[out.length - 1].note.fret >= 3
+            out.push({
+              note: { stringIdx: sIdx, fret: f, midi },
+              duration: 0.25,
+              technique:
+                addedOnStr === 0 ? 'pick' : isSlide ? 'slide_up' : 'hammer',
+              pickStroke:
+                addedOnStr === 0 ? (sIdx < prevStr ? 'down' : 'up') : undefined,
+            })
+            prevMidi = midi
+            prevStr = sIdx
+            addedOnStr++
+            if (addedOnStr === 2) break
+          }
         }
       }
+      return out
     }
+
+    const bounded =
+      span === 'full'
+        ? buildArpClimb(0, frets)
+        : buildArpClimb(spanMinFret, spanMaxFret)
+    const climb = bounded.length >= 6 ? bounded : buildArpClimb(0, frets)
     if (climb.length >= 6) {
       climb[climb.length - 1] = {
         ...climb[climb.length - 1],
@@ -1060,14 +1232,20 @@ export function generateProceduralDrills(options: {
   }
 
   // ==================== 3. LEGATO (4) ====================
-  // 3a. Pure Legato 3NPS Ascent & Descent
+  // 3a. Pure Legato 3NPS Ascent & Descent (auto-inserts slides on multi-position shifts!)
   if (boxNotes.length >= 6) {
     const up = boxNotes.map((note, idx) => {
-      const sameStr = idx > 0 && boxNotes[idx - 1].stringIdx === note.stringIdx
+      const prev = idx > 0 ? boxNotes[idx - 1] : null
+      const sameStr = prev !== null && prev.stringIdx === note.stringIdx
+      const isShiftSlide = sameStr && note.fret - prev.fret >= 3
       return {
         note,
         duration: 0.25,
-        technique: (sameStr ? 'hammer' : 'pick') as GuitarTechnique,
+        technique: (sameStr
+          ? isShiftSlide
+            ? 'slide_up'
+            : 'hammer'
+          : 'pick') as GuitarTechnique,
         pickStroke: sameStr ? undefined : ('down' as PickStroke),
       }
     })
@@ -1076,13 +1254,16 @@ export function generateProceduralDrills(options: {
       const prev =
         idx === 0 ? boxNotes[boxNotes.length - 1] : descNotes[idx - 1]
       const sameStr = prev.stringIdx === note.stringIdx
+      const isShiftSlide = sameStr && prev.fret - note.fret >= 3
       return {
         note,
         duration: idx === descNotes.length - 1 ? 1 : 0.25,
         technique: (idx === descNotes.length - 1
           ? 'vibrato'
           : sameStr
-            ? 'pull'
+            ? isShiftSlide
+              ? 'slide_down'
+              : 'pull'
             : 'pick') as GuitarTechnique,
         pickStroke: sameStr ? undefined : ('up' as PickStroke),
       }
@@ -1149,21 +1330,41 @@ export function generateProceduralDrills(options: {
   // 3c. Single-String Legato Climber (Satriani style on G string)
   {
     const gOpen = displayOpenMidis[2]
-    const gScaleNotes: BoxNote[] = []
-    for (let f = 2; f <= frets; f++) {
-      const midi = gOpen + f
-      if (scaleChromaSet.has(midi % 12)) {
-        gScaleNotes.push({ stringIdx: 2, fret: f, midi })
+    const collectG = (minF: number, maxF: number) => {
+      const list: BoxNote[] = []
+      for (let f = minF; f <= maxF; f++) {
+        const midi = gOpen + f
+        if (scaleChromaSet.has(midi % 12)) {
+          list.push({ stringIdx: 2, fret: f, midi })
+        }
       }
+      return list
     }
-    if (gScaleNotes.length >= 7) {
+    const minG = span === 'full' ? 2 : Math.max(0, spanMinFret)
+    const maxG = span === 'full' ? frets : Math.min(frets, spanMaxFret + 2)
+    let gScaleNotes = collectG(minG, maxG)
+    if (gScaleNotes.length < 4) {
+      gScaleNotes = collectG(Math.max(0, spanMinFret), frets)
+    }
+    if (gScaleNotes.length >= 4) {
       const seq: Array<{
         note: BoxNote
         duration: number
         technique: GuitarTechnique
         pickStroke?: PickStroke
       }> = []
-      for (let i = 0; i <= Math.min(4, gScaleNotes.length - 3); i++) {
+      const maxBursts =
+        span === '1'
+          ? 2
+          : span === '2'
+            ? 3
+            : span === '3'
+              ? 4
+              : span === '4'
+                ? 5
+                : 6
+      const lastStart = Math.min(maxBursts - 1, gScaleNotes.length - 3)
+      for (let i = 0; i <= lastStart; i++) {
         seq.push(
           {
             note: gScaleNotes[i],
@@ -1176,7 +1377,7 @@ export function generateProceduralDrills(options: {
         )
       }
       seq.push({
-        note: gScaleNotes[Math.min(gScaleNotes.length - 1, 7)],
+        note: gScaleNotes[Math.min(gScaleNotes.length - 1, lastStart + 3)],
         duration: 1,
         technique: 'vibrato',
       })
