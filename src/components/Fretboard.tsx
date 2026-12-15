@@ -68,17 +68,24 @@ export default function Fretboard({
     [tuningDef],
   )
 
-  const exerciseLookup = useMemo(() => {
+  const exerciseMeta = useMemo(() => {
     if (!activeExercise) return null
     const map = new Map<string, number[]>()
+    const playedFrets = new Set<number>()
+    const playedStrings = new Set<number>()
     activeExercise.steps.forEach((step, idx) => {
       const k = `${step.stringIdx}-${step.fret}`
       const existing = map.get(k)
       if (existing) existing.push(idx)
       else map.set(k, [idx])
+      playedFrets.add(step.fret)
+      playedStrings.add(step.stringIdx)
     })
-    return map
+    return { map, playedFrets, playedStrings }
   }, [activeExercise])
+
+  const exerciseLookup = exerciseMeta?.map ?? null
+  const isExerciseMode = activeExercise !== null
 
   const activeStep = activeExercise
     ? (activeExercise.steps[
@@ -118,16 +125,20 @@ export default function Fretboard({
         >
           {tuningDef.displayLabelsHighToLow.map((stringLabel, idx) => {
             const isDroppedString = isDropD && idx === 5
+            const isUnusedString =
+              isExerciseMode && !exerciseMeta?.playedStrings.has(idx)
             return (
               <div
                 key={`${stringLabel}-${idx}`}
                 className="flex items-center justify-end"
               >
                 <span
-                  className={`text-xs font-mono font-bold px-1.5 py-0.5 rounded-md ${
-                    isDroppedString
-                      ? 'text-[color:var(--accent-character-glow)] bg-[color:var(--accent-character)]/15 border border-[color:var(--accent-character)]/35'
-                      : 'text-white/50'
+                  className={`text-xs font-mono font-bold px-1.5 py-0.5 rounded-md transition-opacity duration-150 ${
+                    isUnusedString
+                      ? 'text-white/20 opacity-45'
+                      : isDroppedString
+                        ? 'text-[color:var(--accent-character-glow)] bg-[color:var(--accent-character)]/15 border border-[color:var(--accent-character)]/35'
+                        : 'text-white/55'
                   }`}
                 >
                   {stringLabel}
@@ -146,6 +157,55 @@ export default function Fretboard({
               left: `${(1 / colCount) * 100}%`,
             }}
           />
+
+          {/* Exercise spotlight veil: darken unplayed fret columns & unused string rows */}
+          {isExerciseMode && exerciseMeta ? (
+            <>
+              <div
+                className="pointer-events-none absolute inset-0 grid rounded-r-xl overflow-hidden"
+                style={{
+                  gridTemplateColumns: `repeat(${colCount}, minmax(0, 1fr))`,
+                }}
+                aria-hidden="true"
+              >
+                {Array.from({ length: colCount }, (_, fret) => {
+                  const isPlayedFret = exerciseMeta.playedFrets.has(fret)
+                  return (
+                    <div
+                      key={`dim-col-${fret}`}
+                      style={{
+                        backgroundColor: isPlayedFret
+                          ? 'transparent'
+                          : fret === 0
+                            ? 'rgba(3, 6, 12, 0.35)'
+                            : 'rgba(2, 5, 11, 0.54)',
+                      }}
+                    />
+                  )
+                })}
+              </div>
+
+              <div
+                className="pointer-events-none absolute inset-0 grid rounded-r-xl overflow-hidden"
+                style={{ gridTemplateRows: 'repeat(6, minmax(0, 1fr))' }}
+                aria-hidden="true"
+              >
+                {Array.from({ length: 6 }, (_, sIdx) => {
+                  const isPlayedStr = exerciseMeta.playedStrings.has(sIdx)
+                  return (
+                    <div
+                      key={`dim-row-${sIdx}`}
+                      style={{
+                        backgroundColor: isPlayedStr
+                          ? 'transparent'
+                          : 'rgba(2, 5, 11, 0.46)',
+                      }}
+                    />
+                  )
+                })}
+              </div>
+            </>
+          ) : null}
 
           {/* Fretboard pearl inlays (single at 3,5,7,9,15,17,19,21; double at 12,24) */}
           <div className="pointer-events-none absolute inset-0">
@@ -199,12 +259,15 @@ export default function Fretboard({
             {Array.from({ length: 6 }).map((_, sIdx) => {
               const thickness = 1 + sIdx * 0.34
               const isDroppedString = isDropD && sIdx === 5
+              const isUnusedString =
+                isExerciseMode && !exerciseMeta?.playedStrings.has(sIdx)
               return (
                 <div key={sIdx} className="relative">
                   <div
-                    className="absolute left-0 right-0 top-1/2 -translate-y-1/2"
+                    className="absolute left-0 right-0 top-1/2 -translate-y-1/2 transition-opacity duration-150"
                     style={{
                       height: `${thickness.toFixed(2)}px`,
+                      opacity: isUnusedString ? 0.32 : 1,
                       background: isDroppedString
                         ? 'linear-gradient(90deg, rgba(242,165,65,0.45), rgba(210,185,155,0.34))'
                         : dark
@@ -342,6 +405,20 @@ export default function Fretboard({
                       ? '0 0 0 2px rgba(40, 211, 217, 0.5), 0 0 12px rgba(40, 211, 217, 0.3)'
                       : 'inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 0 0 1px rgba(127, 227, 231, 0.25), 0 3px 8px rgba(0, 0, 0, 0.42)'
                   }
+                } else if (isExerciseMode) {
+                  // Heavily recessed ghost scale tones so the active drill path pops immediately
+                  dotClasses.push('border opacity-25 hover:opacity-75')
+                  style.borderColor = isRoot
+                    ? 'rgba(40, 211, 217, 0.32)'
+                    : isChar
+                      ? 'rgba(242, 165, 65, 0.28)'
+                      : 'rgba(154, 184, 204, 0.14)'
+                  style.backgroundColor = 'rgba(4, 8, 15, 0.72)'
+                  style.color = isRoot
+                    ? 'rgba(109, 232, 236, 0.65)'
+                    : isChar
+                      ? 'rgba(248, 197, 122, 0.6)'
+                      : 'rgba(200, 218, 232, 0.38)'
                 } else {
                   if (isRoot) {
                     dotClasses.push('border-[1.5px]')
@@ -423,17 +500,25 @@ export default function Fretboard({
           {Array.from({ length: colCount }, (_, fret) => {
             const isOctave = DOUBLE_INLAY_FRETS.has(fret)
             const isMarker = MARKER_FRETS.has(fret)
+            const isUnusedFret =
+              isExerciseMode && !exerciseMeta?.playedFrets.has(fret)
             return (
               <div
                 key={`num-${fret}`}
-                className={`text-center font-mono text-[11px] leading-none ${
-                  fret === 0
-                    ? 'text-white/45'
-                    : isOctave
-                      ? 'text-[color:var(--accent-root-glow)] font-bold'
-                      : isMarker
-                        ? 'text-white/75 font-semibold'
-                        : 'text-white/28'
+                className={`text-center font-mono text-[11px] leading-none transition-colors ${
+                  isUnusedFret
+                    ? 'text-white/15'
+                    : isExerciseMode
+                      ? isOctave
+                        ? 'text-[color:var(--accent-root-glow)] font-bold'
+                        : 'text-white/85 font-semibold'
+                      : fret === 0
+                        ? 'text-white/45'
+                        : isOctave
+                          ? 'text-[color:var(--accent-root-glow)] font-bold'
+                          : isMarker
+                            ? 'text-white/75 font-semibold'
+                            : 'text-white/28'
                 }`}
               >
                 {fret === 0 ? 'O' : fret}
