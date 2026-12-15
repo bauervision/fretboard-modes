@@ -28,6 +28,7 @@ export type ExerciseBarProps = {
   onSelectStep: (idx: number) => void
   onPrevStep: () => void
   onNextStep: () => void
+  onOpenFullscreen: () => void
   onOpenLibrary: () => void
   onCloseExercise: () => void
   clsBtn: string
@@ -103,6 +104,7 @@ export function ExerciseBar({
   onSelectStep,
   onPrevStep,
   onNextStep,
+  onOpenFullscreen,
   onOpenLibrary,
   onCloseExercise,
   clsBtn,
@@ -268,9 +270,18 @@ export function ExerciseBar({
             type="button"
             onClick={handleCopyTab}
             title="Copy ASCII Guitar TAB to clipboard"
-            className="hidden md:inline-flex px-2 py-1 rounded-lg border border-white/12 bg-white/[0.05] hover:bg-white/12 text-[11px] font-medium text-white/80 cursor-pointer transition-colors"
+            className="hidden lg:inline-flex px-2 py-1 rounded-lg border border-white/12 bg-white/[0.05] hover:bg-white/12 text-[11px] font-medium text-white/80 cursor-pointer transition-colors"
           >
             {copied ? 'Copied ✓' : 'Copy TAB'}
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenFullscreen}
+            title="Open Fullscreen Guitar TAB Sheet"
+            className="px-2 py-1 rounded-lg border border-[color:var(--accent-root)]/40 bg-[color:var(--accent-root)]/14 hover:bg-[color:var(--accent-root)]/24 text-[11px] font-semibold text-[#7ef0f4] cursor-pointer transition-colors"
+          >
+            ⤢ Fullscreen
           </button>
 
           <button

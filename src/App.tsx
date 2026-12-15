@@ -7,6 +7,7 @@ import { HeaderBar } from './components/HeaderBar'
 import { BackingTrackDialog } from './components/BackingTrackDialog'
 import { HomeScreen, type HomeLaunchConfig } from './components/HomeScreen'
 import { ExerciseBar, type SpeedOption } from './components/ExerciseBar'
+import { TabSheetOverlay } from './components/TabSheetOverlay'
 
 import {
   getDefaultToneForGenre,
@@ -144,6 +145,7 @@ export default function App() {
   const [clickEnabled, setClickEnabled] = useState<boolean>(false)
   const [speed, setSpeed] = useState<SpeedOption>(1)
   const [tone, setTone] = useState<GuitarToneId>('crunch')
+  const [tabFullscreen, setTabFullscreen] = useState<boolean>(false)
 
   useEffect(() => {
     savePrefs({
@@ -437,6 +439,7 @@ export default function App() {
 
   const handleClearExercise = useCallback(() => {
     setIsPlaying(false)
+    setTabFullscreen(false)
     setExerciseSelection(null)
     setActiveStepIndex(0)
   }, [])
@@ -526,6 +529,7 @@ export default function App() {
           hasActiveExercise={activeExercise !== null}
           onGoHome={() => {
             setIsPlaying(false)
+            setTabFullscreen(false)
             setSettingsOpen(false)
             setBtOpen(false)
             setFocusMode(false)
@@ -584,6 +588,7 @@ export default function App() {
               onNextStep={() =>
                 handleSelectStepAndAudition(activeStepIndex + 1)
               }
+              onOpenFullscreen={() => setTabFullscreen(true)}
               onOpenLibrary={() => {
                 setIsPlaying(false)
                 setSettingsTab('exercises')
@@ -595,6 +600,33 @@ export default function App() {
           ) : null}
         </div>
       </div>
+
+      {activeExercise && tabFullscreen ? (
+        <TabSheetOverlay
+          exercise={activeExercise}
+          activeStepIndex={activeStepIndex}
+          isPlaying={isPlaying}
+          loopEnabled={loopEnabled}
+          clickEnabled={clickEnabled}
+          speed={speed}
+          tone={tone}
+          onTogglePlay={() => setIsPlaying((p) => !p)}
+          onToggleLoop={() => setLoopEnabled((l) => !l)}
+          onToggleClick={() => setClickEnabled((c) => !c)}
+          onSpeedChange={setSpeed}
+          onToneChange={setTone}
+          onSelectStep={handleSelectStepAndAudition}
+          onPrevStep={() => handleSelectStepAndAudition(activeStepIndex - 1)}
+          onNextStep={() => handleSelectStepAndAudition(activeStepIndex + 1)}
+          onOpenLibrary={() => {
+            setIsPlaying(false)
+            setSettingsTab('exercises')
+            setSettingsOpen(true)
+          }}
+          onDock={() => setTabFullscreen(false)}
+          clsBtn={clsBtn}
+        />
+      ) : null}
 
       <SettingsDialog
         open={settingsOpen}

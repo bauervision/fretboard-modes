@@ -7,6 +7,7 @@ import {
   formatExerciseAsAsciiTab,
   formatTabToken,
 } from '../tab'
+import { layoutExerciseMeasures, packMeasuresIntoRows } from '../tabLayout'
 
 describe('guitar TAB formatter and audio utilities', () => {
   it('formats standard guitar TAB technique symbols accurately', () => {
@@ -65,5 +66,27 @@ describe('guitar TAB formatter and audio utilities', () => {
     expect(getDefaultToneForGenre('jazz')).toBe('jazz')
     expect(getDefaultToneForGenre('funk')).toBe('funk')
     expect(getDefaultToneForGenre('classic_rock')).toBe('crunch')
+  })
+
+  it('lays out engraved measures with PM spans, rhythm beams, and multi-row sheet packing', () => {
+    const resolved = resolveCuratedLick(getFeaturedLickForGenre('metalcore'), {
+      root: 'E',
+      tuning: 'drop_d',
+      frets: 20,
+    })
+
+    const measures = layoutExerciseMeasures(resolved)
+    expect(measures.length).toBeGreaterThanOrEqual(2)
+    expect(measures[0].measureNumber).toBe(1)
+    expect(measures[0].pmSpans.length).toBeGreaterThan(0)
+    expect(measures.some((m) => m.beamGroups.length > 0)).toBe(true)
+
+    const totalNodes = measures.reduce((sum, m) => sum + m.nodes.length, 0)
+    expect(totalNodes).toBe(resolved.steps.length)
+
+    const rows = packMeasuresIntoRows(measures, 600, 62)
+    expect(rows.length).toBeGreaterThanOrEqual(2)
+    const packedMeasureCount = rows.reduce((sum, r) => sum + r.length, 0)
+    expect(packedMeasureCount).toBe(measures.length)
   })
 })
