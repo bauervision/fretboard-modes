@@ -1,6 +1,6 @@
 // src/components/TabSheetOverlay.tsx
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { GUITAR_TONES, type GuitarToneId } from '../utils/audio'
 import type { CuratedLickDef, ResolvedExercise } from '../utils/exercises'
 import { GENRE_PRESETS, type GenreId } from '../utils/genres'
@@ -67,6 +67,24 @@ export function TabSheetOverlay({
   clsBtn,
 }: TabSheetOverlayProps) {
   const [copied, setCopied] = useState(false)
+  const sheetRowsRef = useRef<HTMLDivElement | null>(null)
+  const [sheetWidth, setSheetWidth] = useState<number>(960)
+
+  useEffect(() => {
+    const el = sheetRowsRef.current
+    if (!el) return
+
+    const update = () => {
+      const next = Math.max(320, Math.floor(el.clientWidth))
+      if (next > 0) setSheetWidth(next)
+    }
+    update()
+
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -80,10 +98,9 @@ export function TabSheetOverlay({
   }, [onDock])
 
   const measures = useMemo(() => layoutExerciseMeasures(exercise), [exercise])
-  const SHEET_WIDTH = 1040
   const rows = useMemo(
-    () => packMeasuresIntoRows(measures, SHEET_WIDTH, 62),
-    [measures],
+    () => packMeasuresIntoRows(measures, sheetWidth, 62),
+    [measures, sheetWidth],
   )
 
   const tuningDef = getTuningDef(exercise.tuning)
@@ -112,13 +129,13 @@ export function TabSheetOverlay({
       aria-label={`${exercise.title} Fullscreen Guitar TAB`}
     >
       {/* Top transport, 1-click genre/lick switchers & navigation header */}
-      <header className="shrink-0 px-5 pt-3 pb-2.5">
-        <div className="max-w-[1160px] mx-auto fm-glass-panel rounded-2xl px-4 py-2.5 flex items-center justify-between gap-2.5 flex-wrap">
+      <header className="shrink-0 px-4 pt-3 pb-2">
+        <div className="max-w-[1160px] mx-auto fm-glass-panel rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={onDock}
-              className={`${clsBtn} text-xs py-1.5 px-3 cursor-pointer shrink-0`}
+              className={`${clsBtn} text-xs py-1 px-2.5 cursor-pointer shrink-0`}
               title="Return to docked fretboard view (Esc)"
             >
               ← Dock
@@ -130,7 +147,7 @@ export function TabSheetOverlay({
               onChange={(e) =>
                 onSwitchGenre(e.target.value as GenreId | 'drills')
               }
-              className="bg-[color:var(--accent-character)]/16 text-[color:var(--accent-character-glow)] border border-[color:var(--accent-character)]/45 rounded-xl px-2.5 py-1.5 text-xs font-bold uppercase tracking-wide cursor-pointer shrink-0"
+              className="bg-[color:var(--accent-character)]/16 text-[color:var(--accent-character-glow)] border border-[color:var(--accent-character)]/45 rounded-xl px-2 py-1 text-xs font-bold uppercase tracking-wide cursor-pointer shrink-0"
             >
               {GENRE_PRESETS.map((g) => (
                 <option
@@ -162,7 +179,7 @@ export function TabSheetOverlay({
                   if (found) onSelectDrill(found)
                 }
               }}
-              className="min-w-0 max-w-[260px] bg-[#070d16] text-white border border-white/14 rounded-xl px-2.5 py-1.5 text-xs font-semibold cursor-pointer truncate"
+              className="min-w-0 max-w-[230px] lg:max-w-[280px] bg-[#070d16] text-white border border-white/14 rounded-xl px-2 py-1 text-xs font-semibold cursor-pointer truncate"
             >
               {exercise.genre
                 ? genreLicks.map((lick, idx) => (
@@ -190,7 +207,7 @@ export function TabSheetOverlay({
             <button
               type="button"
               onClick={onTogglePlay}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer border border-[#3ce2e8]/35 bg-gradient-to-b from-[#2cd4da] to-[#1aa3a8] hover:from-[#3be1e7] hover:to-[#1fb3b8] text-[#041418] shadow-[0_0_16px_rgba(31,164,169,0.28)]"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold cursor-pointer border border-[#3ce2e8]/35 bg-gradient-to-b from-[#2cd4da] to-[#1aa3a8] hover:from-[#3be1e7] hover:to-[#1fb3b8] text-[#041418] shadow-[0_0_16px_rgba(31,164,169,0.28)]"
             >
               {isPlaying ? '❚❚ Pause' : '▶ Play'}
             </button>
@@ -199,7 +216,7 @@ export function TabSheetOverlay({
               type="button"
               onClick={onToggleLoop}
               aria-pressed={loopEnabled}
-              className={`px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+              className={`px-2 py-1 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
                 loopEnabled
                   ? 'border-[color:var(--accent-root)]/55 bg-[color:var(--accent-root)]/20 text-[#7ef0f4]'
                   : 'border-white/12 bg-white/[0.04] text-white/60 hover:text-white'
@@ -214,7 +231,7 @@ export function TabSheetOverlay({
               onChange={(e) =>
                 onSpeedChange(Number(e.target.value) as SpeedOption)
               }
-              className="bg-[#070d16] text-white text-xs font-mono font-semibold border border-white/14 rounded-xl px-2 py-1.5 cursor-pointer"
+              className="bg-[#070d16] text-white text-xs font-mono font-semibold border border-white/14 rounded-xl px-2 py-1 cursor-pointer"
             >
               {SPEED_OPTIONS.map((opt) => (
                 <option key={opt} value={opt} className="bg-[#0b1320]">
@@ -228,7 +245,7 @@ export function TabSheetOverlay({
               aria-label="Guitar tone"
               value={tone}
               onChange={(e) => onToneChange(e.target.value as GuitarToneId)}
-              className="bg-[#070d16] text-white text-xs font-medium border border-white/14 rounded-xl px-2 py-1.5 cursor-pointer"
+              className="bg-[#070d16] text-white text-xs font-medium border border-white/14 rounded-xl px-2 py-1 cursor-pointer"
             >
               {GUITAR_TONES.map((t) => (
                 <option key={t.id} value={t.id} className="bg-[#0b1320]">
@@ -241,7 +258,7 @@ export function TabSheetOverlay({
               type="button"
               onClick={onToggleClick}
               aria-pressed={clickEnabled}
-              className={`px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+              className={`px-2 py-1 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
                 clickEnabled
                   ? 'border-[color:var(--accent-character)]/50 bg-[color:var(--accent-character)]/18 text-[color:var(--accent-character-glow)]'
                   : 'border-white/12 bg-white/[0.04] text-white/60 hover:text-white'
@@ -255,18 +272,18 @@ export function TabSheetOverlay({
                 type="button"
                 onClick={onPrevStep}
                 aria-label="Previous note"
-                className="px-2 py-1 text-xs font-bold text-white/80 hover:text-white hover:bg-white/10 rounded-lg cursor-pointer"
+                className="px-1.5 py-0.5 text-xs font-bold text-white/80 hover:text-white hover:bg-white/10 rounded-lg cursor-pointer"
               >
                 ‹
               </button>
-              <span className="px-1.5 text-xs font-mono font-semibold text-white/90 min-w-[50px] text-center select-none">
+              <span className="px-1.5 text-xs font-mono font-semibold text-white/90 min-w-[48px] text-center select-none">
                 {safeIdx + 1}/{totalSteps}
               </span>
               <button
                 type="button"
                 onClick={onNextStep}
                 aria-label="Next note"
-                className="px-2 py-1 text-xs font-bold text-white/80 hover:text-white hover:bg-white/10 rounded-lg cursor-pointer"
+                className="px-1.5 py-0.5 text-xs font-bold text-white/80 hover:text-white hover:bg-white/10 rounded-lg cursor-pointer"
               >
                 ›
               </button>
@@ -275,7 +292,7 @@ export function TabSheetOverlay({
             <button
               type="button"
               onClick={handleCopyTab}
-              className={`${clsBtn} text-xs py-1.5 px-2.5 cursor-pointer`}
+              className={`${clsBtn} text-xs py-1 px-2 cursor-pointer`}
             >
               {copied ? 'Copied ✓' : 'Copy TAB'}
             </button>
@@ -283,7 +300,7 @@ export function TabSheetOverlay({
             <button
               type="button"
               onClick={onOpenLibrary}
-              className={`${clsBtn} text-xs py-1.5 px-2.5 cursor-pointer`}
+              className={`${clsBtn} text-xs py-1 px-2 cursor-pointer`}
             >
               Browse
             </button>
@@ -292,13 +309,13 @@ export function TabSheetOverlay({
       </header>
 
       {/* Main scrollable engraved Guitar Pro sheet */}
-      <main className="flex-1 min-h-0 overflow-y-auto px-5 pb-5">
-        <div className="max-w-[1160px] mx-auto rounded-2xl border border-white/12 bg-[#070d16]/95 shadow-[0_24px_64px_rgba(0,0,0,0.55)] px-6 py-5">
+      <main className="flex-1 min-h-0 overflow-y-auto px-4 pb-4">
+        <div className="max-w-[1160px] mx-auto rounded-2xl border border-white/12 bg-[#070d16]/95 shadow-[0_24px_64px_rgba(0,0,0,0.55)] px-5 py-4">
           {/* Sheet title & tempo markings */}
-          <div className="flex items-end justify-between gap-4 pb-4 mb-5 border-b border-white/10 flex-wrap">
+          <div className="flex items-end justify-between gap-4 pb-3.5 mb-4 border-b border-white/10 flex-wrap">
             <div>
               <div className="flex items-center gap-2.5 flex-wrap">
-                <h2 className="text-xl font-bold tracking-tight text-white">
+                <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white">
                   {exercise.title}
                 </h2>
                 <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded-md bg-[color:var(--accent-root)]/16 text-[#7ef0f4] border border-[color:var(--accent-root)]/35">
@@ -314,12 +331,12 @@ export function TabSheetOverlay({
                   {tuningDef.label}
                 </span>
               </div>
-              <p className="mt-1.5 text-sm text-white/65 max-w-3xl">
+              <p className="mt-1 text-xs sm:text-sm text-white/65 max-w-3xl">
                 {exercise.whyItSounds}
               </p>
             </div>
 
-            <div className="flex items-center gap-3 text-xs font-mono text-white/75 shrink-0">
+            <div className="flex items-center gap-2.5 text-xs font-mono text-white/75 shrink-0">
               <span className="px-2.5 py-1 rounded-lg border border-white/10 bg-white/[0.04]">
                 ♩ = <strong className="text-white">{effectiveBpm}</strong>
               </span>
@@ -329,12 +346,15 @@ export function TabSheetOverlay({
             </div>
           </div>
 
-          {/* Multi-row engraved SVG systems */}
-          <div className="space-y-6 overflow-x-auto">
+          {/* Multi-row engraved SVG systems — auto-fit horizontally to real container width */}
+          <div
+            ref={sheetRowsRef}
+            className="w-full space-y-5 overflow-x-hidden"
+          >
             {rows.map((rowMeasures, rowIdx) => (
               <div
                 key={`row-${rowMeasures[0]?.measureNumber ?? rowIdx}`}
-                className="min-w-fit"
+                className="w-full"
               >
                 <EngravedTabRow
                   measures={rowMeasures}
@@ -343,7 +363,7 @@ export function TabSheetOverlay({
                   isPlaying={isPlaying}
                   isFinalRow={rowIdx === rows.length - 1}
                   variant="sheet"
-                  stretchToWidth={SHEET_WIDTH}
+                  fitToWidth={sheetWidth}
                   onSelectStep={onSelectStep}
                 />
               </div>
@@ -351,7 +371,7 @@ export function TabSheetOverlay({
           </div>
 
           {/* Compact notation key at bottom of sheet */}
-          <div className="mt-6 pt-3.5 border-t border-white/10 flex items-center justify-between gap-4 flex-wrap text-xs text-white/55">
+          <div className="mt-5 pt-3 border-t border-white/10 flex items-center justify-between gap-4 flex-wrap text-xs text-white/55">
             <div className="flex items-center gap-4 flex-wrap font-mono">
               <span>
                 <strong className="text-[#7ef0f4]">H / P</strong> Hammer / Pull
