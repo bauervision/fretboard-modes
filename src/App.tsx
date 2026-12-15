@@ -15,6 +15,7 @@ import { TabSheetOverlay } from './components/TabSheetOverlay'
 
 import {
   getDefaultToneForGenre,
+  getDefaultToneForTechnique,
   guitarAudio,
   type GuitarToneId,
 } from './utils/audio'
@@ -253,6 +254,7 @@ export default function App() {
     }
 
     let cancelled = false
+    let expectedAt = performance.now()
 
     const scheduleStep = (idx: number) => {
       if (cancelled) return
@@ -281,10 +283,13 @@ export default function App() {
 
       playStepAudio(activeExercise, safeIdx, speed)
 
+      expectedAt += stepSec * 1000
+      const delayMs = Math.max(8, expectedAt - performance.now())
       timerRef.current = window.setTimeout(() => {
         if (cancelled) return
         if (safeIdx + 1 >= total) {
           if (loopEnabled) {
+            expectedAt = performance.now()
             scheduleStep(0)
           } else {
             setIsPlaying(false)
@@ -292,7 +297,7 @@ export default function App() {
         } else {
           scheduleStep(safeIdx + 1)
         }
-      }, stepSec * 1000)
+      }, delayMs)
     }
 
     scheduleStep(stepCursorRef.current)
@@ -437,7 +442,7 @@ export default function App() {
           ) ?? drills[0]
         if (firstInCategory) {
           setExerciseSelection({ kind: 'drill', drillId: firstInCategory.id })
-          setTone('crunch')
+          setTone(getDefaultToneForTechnique(firstInCategory.techniqueCategory))
         }
         setActiveStepIndex(0)
       } else {
@@ -462,6 +467,7 @@ export default function App() {
 
   const handleSelectDrill = useCallback((drill: ResolvedExercise) => {
     setIsPlaying(false)
+    setTone(getDefaultToneForTechnique(drill.techniqueCategory))
     setExerciseSelection({ kind: 'drill', drillId: drill.id })
     setActiveStepIndex(0)
     setSettingsOpen(false)
@@ -477,6 +483,7 @@ export default function App() {
           proceduralDrills.find((d) => d.techniqueCategory === techCat) ??
           proceduralDrills[0]
         if (firstInCat) {
+          setTone(getDefaultToneForTechnique(firstInCat.techniqueCategory))
           setExerciseSelection({ kind: 'drill', drillId: firstInCat.id })
         }
         return

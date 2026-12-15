@@ -1,15 +1,24 @@
 // src/utils/audio.ts
 //
-// Physical-modeled Electric Guitar + Tube Amp + Cabinet IR Web Audio Engine.
-// Zero external assets or CDN fetches — synthesizes Karplus-Strong steel-string
-// waveforms, pickup comb filtering, multi-stage asymmetric tube saturation,
-// realistic 4x12 / 2x12 / 1x12 speaker cabinet impulse responses, stereo room
-// ambience, and smart monophonic voice choking for fast legato & sweep runs.
+// Studio Electric Guitar Web Audio Engine (v2):
+// - Hybrid Physical-Harmonic Steel-String DI Synthesizer (true inharmonicity,
+//   dual-polarization string shimmer, frequency-dependent harmonic decay,
+//   tortoiseshell pick transient layer skipped cleanly on H/P legato, and
+//   authentic pre-amp magnetic pickup RLC resonance filtering).
+// - 5 Studio Amp Rigs (Metal, Lead, Crunch, Jazz, Funk) with optical sustain,
+//   3-stage cascaded asymmetric tube preamps (4x oversampling), and true
+//   STEREO dual-mic speaker cabinet impulse responses (SM57 Left + R121 Right).
+// - Smooth stereo lead delay, dark studio room ambience, master limiter, and
+//   smart monophonic voice choking for razor-sharp shred, sweep, & legato runs.
 
-import type { GuitarTechnique, PickStroke } from './exercises'
+import type {
+  GuitarTechnique,
+  PickStroke,
+  TechniqueCategoryId,
+} from './exercises'
 import type { GenreId } from './genres'
 
-export type GuitarToneId = 'metal' | 'crunch' | 'jazz' | 'funk'
+export type GuitarToneId = 'metal' | 'lead' | 'crunch' | 'jazz' | 'funk'
 
 export type GuitarToneDef = {
   id: GuitarToneId
@@ -18,6 +27,7 @@ export type GuitarToneDef = {
 
 export const GUITAR_TONES: readonly GuitarToneDef[] = [
   { id: 'metal', label: 'Metal' },
+  { id: 'lead', label: 'Lead' },
   { id: 'crunch', label: 'Crunch' },
   { id: 'jazz', label: 'Jazz' },
   { id: 'funk', label: 'Funk' },
@@ -28,13 +38,31 @@ export function getDefaultToneForGenre(genre?: GenreId): GuitarToneId {
     case 'metalcore':
     case 'nu_metal':
       return 'metal'
+    case 'rock_80s':
+      return 'lead'
     case 'jazz':
       return 'jazz'
     case 'funk':
       return 'funk'
     case 'classic_rock':
-    case 'rock_80s':
     case 'grunge_alt':
+    default:
+      return 'crunch'
+  }
+}
+
+export function getDefaultToneForTechnique(
+  category?: TechniqueCategoryId,
+): GuitarToneId {
+  switch (category) {
+    case 'sweep_picking':
+    case 'legato':
+    case 'arpeggios':
+      return 'lead'
+    case 'picking_speed':
+    case 'string_skipping':
+      return 'metal'
+    case 'modal_mastery':
     default:
       return 'crunch'
   }
@@ -55,7 +83,7 @@ export type PlayNoteOptions = {
   pickStroke?: PickStroke
 }
 
-// ---------- Pure DSP Primitives (also exported for unit testing) ----------
+// ---------- Pure DSP Primitives (exported for Vitest verification) ----------
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0
@@ -114,7 +142,6 @@ function applyBiquadInPlace(
     a1 = -2 * cosW0
     a2 = 1 - alpha / A
   } else {
-    // lowshelf
     const sqrtA2Alpha = 2 * Math.sqrt(A) * alpha
     b0 = A * (A + 1 - (A - 1) * cosW0 + sqrtA2Alpha)
     b1 = 2 * A * (A - 1 - (A + 1) * cosW0)
@@ -147,134 +174,211 @@ function applyBiquadInPlace(
 }
 
 export type StringVoiceProfile =
-  'bridge' | 'crunch' | 'neck' | 'funk' | 'pm_bridge' | 'pm_crunch'
+  'bridge' | 'lead' | 'crunch' | 'neck' | 'funk' | 'pm_bridge' | 'pm_crunch'
 
 /**
- * Synthesizes a physically modeled plucked steel guitar string waveform using
- * extended Karplus-Strong synthesis with 1st-order allpass fractional-delay
- * tuning, magnetic pickup comb filtering, and frequency-calibrated string damping.
+ * Synthesizes an authentic dry electric-guitar DI note using hybrid
+ * physical-harmonic string modeling + magnetic pickup RLC resonance:
+ *
+ * 1. Exact steel-string partial series with realistic wound/plain inharmonicity
+ *    and pickup/pluck comb geometry (no random noise buzz in the sustain tail).
+ * 2. Frequency-dependent harmonic damping so upper harmonics shimmer on attack
+ *    and melt organically into warm singing fundamental sustain.
+ * 3. Subtle dual-polarization string beating so long bends & notes feel alive.
+ * 4. Short tortoiseshell pick-scrape transient in the first 16ms (cleanly
+ *    skipped when hammer-on / pull-off legato starts at offset 26ms).
+ * 5. True 2nd-order Magnetic Pickup RLC resonant lowpass + body warmth baked
+ *    in BEFORE tube saturation, eliminating harsh digital intermodulation fizz.
  */
-export function synthesizeKarplusStringSamples(
+export function synthesizeGuitarStringSamples(
   midi: number,
   sampleRate: number,
   profile: StringVoiceProfile,
-  durationSec = 1.65,
+  durationSec = 1.95,
 ): Float32Array<ArrayBuffer> {
-  const freq = midiToFrequency(midi)
+  const f0 = midiToFrequency(midi)
   const isPalmMute = profile === 'pm_bridge' || profile === 'pm_crunch'
   const totalSamples = Math.max(
-    Math.floor(sampleRate * (isPalmMute ? 0.45 : durationSec)),
+    Math.floor(sampleRate * (isPalmMute ? 0.38 : durationSec)),
     1024,
   )
   const buf = new ArrayBuffer(totalSamples * Float32Array.BYTES_PER_ELEMENT)
   const out = new Float32Array(buf)
 
-  // Reserve 0.5 samples for the 1-pole loop lowpass phase delay + fractional allpass
-  const exactPeriod = sampleRate / freq
-  const delayLen = Math.max(4, Math.floor(exactPeriod - 0.5))
-  const frac = Math.max(0.02, Math.min(0.98, exactPeriod - 0.5 - delayLen))
-  const apCoeff = (1 - frac) / (1 + frac)
-
-  // Pickup position along string length (comb-filter harmonic signature)
+  // Real steel-string physics parameters
+  const isWoundString = midi < 55
+  const inharmonicityB = isWoundString ? 0.00018 : 0.000075
   const pickupPos =
     profile === 'neck'
-      ? 0.27
+      ? 0.265
       : profile === 'funk'
-        ? 0.19
+        ? 0.195
         : profile === 'crunch' || profile === 'pm_crunch'
-          ? 0.16
-          : 0.125 // Bridge humbucker bite
+          ? 0.155
+          : profile === 'lead'
+            ? 0.145
+            : 0.118 // Bridge humbucker bite
+  const pluckPos = profile === 'neck' ? 0.24 : 0.19
 
-  // Brightness & damping characteristics per voice profile
-  const exciteSmooth =
+  // Spectral tilt & decay calibrated per pickup/playing style
+  const spectralTilt =
     profile === 'neck'
-      ? 0.62
+      ? 1.42
       : isPalmMute
-        ? 0.58
+        ? 1.55
         : profile === 'funk'
-          ? 0.24
-          : 0.32
-  const loopDamp = isPalmMute
-    ? 0.72
-    : profile === 'neck'
-      ? 0.52
-      : profile === 'funk'
-        ? 0.22
+          ? 0.98
+          : profile === 'lead'
+            ? 1.12
+            : 1.06
+
+  // Fundamental decay rate (1/sec); lower values = longer natural sustain
+  const baseDecay = isPalmMute
+    ? 11.5
+    : profile === 'lead'
+      ? 0.62
+      : profile === 'bridge'
+        ? 0.72
         : profile === 'crunch'
-          ? 0.34
-          : 0.28
-
-  // Calibrate per-cycle decay so low D2 and high e20 sustain naturally
-  const targetT60 = isPalmMute
-    ? 0.17
+          ? 0.85
+          : profile === 'neck'
+            ? 1.05
+            : 1.25
+  const harmonicDamp = isPalmMute
+    ? 0.55
     : profile === 'neck'
-      ? 1.85
+      ? 0.24
       : profile === 'funk'
-        ? 1.4
-        : 2.25
-  const cyclesPerT60 = Math.max(8, freq * targetT60)
-  const loopGain = Math.min(0.9985, Math.pow(0.001, 1 / cyclesPerT60))
+        ? 0.09
+        : 0.13
 
-  // Build deterministic pick-pluck excitation burst
-  const rand = mulberry32(midi * 7919 + profile.length * 1013 + 42)
-  const raw = new Float32Array(delayLen)
-  let lpPrev = 0
-  for (let i = 0; i < delayLen; i++) {
+  const maxFreq = Math.min(sampleRate * 0.42, isPalmMute ? 2800 : 7200)
+  const maxHarmonics = Math.min(
+    isPalmMute ? 12 : 22,
+    Math.max(4, Math.floor(maxFreq / f0)),
+  )
+  const rand = mulberry32(midi * 6133 + profile.length * 997 + 17)
+
+  // Accumulate partials using fast 2-multiply recursive oscillators
+  for (let k = 1; k <= maxHarmonics; k++) {
+    const fk = k * f0 * Math.sqrt(1 + inharmonicityB * k * k)
+    if (fk >= maxFreq) break
+
+    const pickupComb = 0.22 + 0.78 * Math.abs(Math.sin(Math.PI * k * pickupPos))
+    const pluckComb = 0.3 + 0.7 * Math.abs(Math.sin(Math.PI * k * pluckPos))
+    // Slight warm boost on fundamental + 2nd harmonic for muscular body
+    const bodyWeight = k === 1 ? 1.15 : k === 2 ? 0.95 : 1.0
+    const amp =
+      (bodyWeight * pickupComb * pluckComb) / Math.pow(k, spectralTilt)
+    if (amp < 0.008) continue
+
+    // Frequency-dependent exponential decay per sample
+    const decayPerSec =
+      baseDecay * (1 + harmonicDamp * Math.pow(k - 1, 1.55)) +
+      (isWoundString ? 0 : 0.12)
+    const decayMul = Math.exp(-decayPerSec / sampleRate)
+
+    // Primary polarization oscillator
+    const w = (2 * Math.PI * fk) / sampleRate
+    const phase0 = (rand() - 0.5) * 0.6
+    let sPrev = amp * Math.sin(phase0 - w)
+    let sCurr = amp * Math.sin(phase0)
+    const c2 = 2 * Math.cos(w) * decayMul
+    const d2 = decayMul * decayMul
+
+    // Subtle secondary polarization detuning on lower harmonics (real string shimmer!)
+    const hasShimmer = !isPalmMute && k <= 6
+    let bPrev = 0
+    let bCurr = 0
+    let bc2 = 0
+    if (hasShimmer) {
+      const detuneHz = (k % 2 === 0 ? 0.55 : -0.45) * (1 + k * 0.15)
+      const wb = (2 * Math.PI * (fk + detuneHz)) / sampleRate
+      const bAmp = amp * 0.24
+      const bPhase = rand() * Math.PI * 2
+      bPrev = bAmp * Math.sin(bPhase - wb)
+      bCurr = bAmp * Math.sin(bPhase)
+      bc2 = 2 * Math.cos(wb) * decayMul
+    }
+
+    // Stop looping once harmonic drops below -80dB for speed
+    const activeLen = Math.min(
+      totalSamples,
+      Math.max(256, Math.ceil((9.2 / Math.max(0.2, decayPerSec)) * sampleRate)),
+    )
+
+    if (hasShimmer) {
+      for (let n = 0; n < activeLen; n++) {
+        out[n] += sCurr + bCurr
+        const sNext = c2 * sCurr - d2 * sPrev
+        sPrev = sCurr
+        sCurr = sNext
+
+        const bNext = bc2 * bCurr - d2 * bPrev
+        bPrev = bCurr
+        bCurr = bNext
+      }
+    } else {
+      for (let n = 0; n < activeLen; n++) {
+        out[n] += sCurr
+        const sNext = c2 * sCurr - d2 * sPrev
+        sPrev = sCurr
+        sCurr = sNext
+      }
+    }
+  }
+
+  // Layer short tortoiseshell pick-on-string attack transient (0..18ms only;
+  // legato notes skip past 26ms so hammer-ons & pull-offs stay silky clean!)
+  const pickLen = Math.min(totalSamples, Math.floor(sampleRate * 0.018))
+  const pickAmp = isPalmMute
+    ? 0.42
+    : profile === 'neck'
+      ? 0.14
+      : profile === 'funk'
+        ? 0.34
+        : 0.28
+  let pickLp = 0
+  for (let i = 0; i < pickLen; i++) {
+    const t = i / pickLen
+    const env = Math.pow(1 - t, 2.4)
     const white = rand() * 2 - 1
-    // Blend smoothed noise with a subtle triangular string displacement
-    const phase = i / delayLen
-    const tri = phase < 0.5 ? phase * 4 - 1 : 3 - phase * 4
-    const mixed = white * 0.84 + tri * 0.28
-    lpPrev = (1 - exciteSmooth) * mixed + exciteSmooth * lpPrev
-    raw[i] = lpPrev
+    // Band-limited scratchy plectrum chirp
+    pickLp = pickLp * 0.45 + white * 0.55
+    out[i] += pickLp * env * pickAmp
   }
 
-  // Apply magnetic pickup comb filter & DC removal
-  const ring = new Float32Array(delayLen)
-  const combOffset = Math.max(1, Math.round(delayLen * pickupPos))
-  let mean = 0
-  for (let i = 0; i < delayLen; i++) {
-    const delayed = raw[(i - combOffset + delayLen) % delayLen]
-    const v = raw[i] - 0.78 * delayed
-    ring[i] = v
-    mean += v
-  }
-  mean /= delayLen
-  for (let i = 0; i < delayLen; i++) {
-    ring[i] -= mean
-  }
-
-  // Run waveguide delay loop with 1-pole damping + allpass fractional tuning
-  let idx = 0
-  let prevLp = ring[delayLen - 1]
-  let apInPrev = 0
-  let apOutPrev = 0
-
-  for (let n = 0; n < totalSamples; n++) {
-    const curr = ring[idx]
-    out[n] = curr
-
-    // 1-pole string stiffness/bridge lowpass damping
-    const damped = ((1 - loopDamp) * curr + loopDamp * prevLp) * loopGain
-    prevLp = damped
-
-    // 1st-order allpass fractional delay for razor-sharp pitch across all frets
-    const apOut = apCoeff * (damped - apOutPrev) + apInPrev
-    apInPrev = damped
-    apOutPrev = apOut
-
-    ring[idx] = apOut
-    idx++
-    if (idx >= delayLen) idx = 0
+  // Magnetic Pickup RLC Resonance + Electric Body EQ (BEFORE tube distortion!)
+  if (profile === 'neck') {
+    applyBiquadInPlace(out, sampleRate, 'peaking', 195, 1.1, 3.5)
+    applyBiquadInPlace(out, sampleRate, 'lowpass', 1850, 1.35)
+  } else if (profile === 'funk') {
+    // Signature Strat Pos-4 glassy quack
+    applyBiquadInPlace(out, sampleRate, 'peaking', 1150, 1.6, -4.0)
+    applyBiquadInPlace(out, sampleRate, 'lowpass', 4300, 2.35)
+  } else if (isPalmMute) {
+    // Chunky low-end bridge palm-mute body + heavy top-end hand damping
+    applyBiquadInPlace(out, sampleRate, 'peaking', 135, 1.4, 5.0)
+    applyBiquadInPlace(out, sampleRate, 'lowpass', 1450, 1.1)
+  } else if (profile === 'lead') {
+    // Singing thick humbucker lead resonance
+    applyBiquadInPlace(out, sampleRate, 'peaking', 240, 1.1, 2.5)
+    applyBiquadInPlace(out, sampleRate, 'lowpass', 2650, 2.05)
+  } else if (profile === 'crunch') {
+    applyBiquadInPlace(out, sampleRate, 'peaking', 230, 1.1, 2.2)
+    applyBiquadInPlace(out, sampleRate, 'lowpass', 3100, 1.85)
+  } else {
+    // Aggressive modern bridge humbucker (EMG-81 / SD JB resonant peak)
+    applyBiquadInPlace(out, sampleRate, 'peaking', 200, 1.1, 2.0)
+    applyBiquadInPlace(out, sampleRate, 'lowpass', 2950, 2.2)
   }
 
-  // Soft 1.8ms onset de-click & tail fade BEFORE peak normalization so the
-  // sustained string body always reaches full calibrated pickup level.
+  // Soft 1.8ms onset de-click & tail fade BEFORE peak normalization
   const attackSamples = Math.min(Math.floor(sampleRate * 0.0018), totalSamples)
   for (let i = 0; i < attackSamples; i++) {
     out[i] *= i / attackSamples
   }
-  const tailFade = Math.min(Math.floor(sampleRate * 0.03), totalSamples)
+  const tailFade = Math.min(Math.floor(sampleRate * 0.035), totalSamples)
   for (let i = 0; i < tailFade; i++) {
     const pos = totalSamples - 1 - i
     out[pos] *= i / tailFade
@@ -293,6 +397,9 @@ export function synthesizeKarplusStringSamples(
 
   return out
 }
+
+/** Backwards-compatible alias for unit tests and DSP callers. */
+export const synthesizeKarplusStringSamples = synthesizeGuitarStringSamples
 
 /**
  * Asymmetric dual-slope vacuum-tube saturation waveshaper curve.
@@ -325,85 +432,125 @@ export function createTubeSaturationCurve(
 }
 
 /**
- * Synthesizes a realistic guitar speaker cabinet impulse response (4x12 V30,
- * 4x12 Greenback, 1x12 Jazz combo, or 2x12 Funk Twin) with cabinet thump,
- * speaker cone midrange bark, mic early reflections, and steep speaker rolloff
- * above ~4.5kHz to eliminate digital synth fizz.
+ * Synthesizes a realistic guitar speaker cabinet impulse response for a given
+ * amp tone and mic position ('sm57' crisp on-axis dynamic or 'r121' warm
+ * off-axis ribbon) so stereo dual-mic ConvolverNodes sound wide and studio-real.
  */
 export function createCabinetIRSamples(
   tone: GuitarToneId,
   sampleRate: number,
+  mic: 'sm57' | 'r121' = 'sm57',
 ): Float32Array<ArrayBuffer> {
-  const len = Math.max(1024, Math.floor(sampleRate * 0.045))
+  const len = Math.max(1024, Math.floor(sampleRate * 0.046))
   const buf = new ArrayBuffer(len * Float32Array.BYTES_PER_ELEMENT)
   const ir = new Float32Array(buf)
 
-  // Direct speaker cone impulse + subtle dual-mic & wooden cabinet reflections
-  ir[0] = 1.0
+  // Slight natural off-axis distance offset on the R121 ribbon mic for stereo width
+  const baseOffset = mic === 'r121' ? Math.floor(sampleRate * 0.00055) : 0
+  ir[baseOffset] = 1.0
+
   const taps: ReadonlyArray<readonly [number, number]> =
-    tone === 'metal'
+    tone === 'metal' || tone === 'lead'
       ? [
-          [0.00075, -0.22],
-          [0.0019, 0.16],
-          [0.0041, -0.09],
-          [0.0074, 0.05],
+          [0.0007, -0.2],
+          [0.00185, 0.15],
+          [0.0041, -0.08],
+          [0.0076, 0.045],
         ]
       : tone === 'crunch'
         ? [
-            [0.0009, -0.18],
-            [0.0024, 0.18],
-            [0.0052, -0.1],
-            [0.009, 0.06],
+            [0.0009, -0.17],
+            [0.0024, 0.17],
+            [0.0052, -0.09],
+            [0.0092, 0.055],
           ]
         : [
-            [0.0011, 0.16],
-            [0.0029, -0.11],
-            [0.0061, 0.07],
+            [0.0011, 0.15],
+            [0.003, -0.1],
+            [0.0063, 0.06],
           ]
 
   for (const [sec, amp] of taps) {
-    const pos = Math.min(len - 1, Math.floor(sec * sampleRate))
-    ir[pos] += amp
+    const pos = Math.min(len - 1, baseOffset + Math.floor(sec * sampleRate))
+    ir[pos] += mic === 'r121' ? amp * 0.9 : amp
   }
 
-  if (tone === 'metal') {
-    // 4x12 Closed-Back Celestion Vintage 30
-    applyBiquadInPlace(ir, sampleRate, 'highpass', 88, 0.85)
-    applyBiquadInPlace(ir, sampleRate, 'highpass', 78, 0.72)
-    applyBiquadInPlace(ir, sampleRate, 'peaking', 112, 2.2, 5.5) // tight cab thump
-    applyBiquadInPlace(ir, sampleRate, 'peaking', 360, 1.8, -5.0) // clear box mud
-    applyBiquadInPlace(ir, sampleRate, 'peaking', 2150, 1.6, 5.5) // V30 bark
-    applyBiquadInPlace(ir, sampleRate, 'peaking', 4150, 2.4, -7.5) // fizz notch
-    applyBiquadInPlace(ir, sampleRate, 'lowpass', 4700, 0.82)
-    applyBiquadInPlace(ir, sampleRate, 'lowpass', 5100, 0.7)
-    applyBiquadInPlace(ir, sampleRate, 'lowpass', 5600, 0.65)
+  if (tone === 'metal' || tone === 'lead') {
+    // 4x12 Closed-Back Celestion Vintage 30 (SM57 punch + R121 warm body)
+    applyBiquadInPlace(ir, sampleRate, 'highpass', 82, 0.85)
+    applyBiquadInPlace(ir, sampleRate, 'highpass', 72, 0.72)
+    applyBiquadInPlace(
+      ir,
+      sampleRate,
+      'peaking',
+      110,
+      2.0,
+      mic === 'r121' ? 6.8 : 5.0,
+    ) // closed-back cab thump
+    applyBiquadInPlace(ir, sampleRate, 'peaking', 350, 1.7, -4.8) // clear box mud
+    applyBiquadInPlace(
+      ir,
+      sampleRate,
+      'peaking',
+      tone === 'lead' ? 1750 : 2150,
+      1.5,
+      mic === 'sm57' ? 5.5 : 3.2,
+    ) // V30 midrange cut
+    applyBiquadInPlace(ir, sampleRate, 'peaking', 4050, 2.3, -8.5) // kill harsh fizz
+    const lpCut = mic === 'r121' ? 3900 : 4550
+    applyBiquadInPlace(ir, sampleRate, 'lowpass', lpCut, 0.82)
+    applyBiquadInPlace(ir, sampleRate, 'lowpass', lpCut + 450, 0.7)
+    applyBiquadInPlace(ir, sampleRate, 'lowpass', lpCut + 950, 0.65)
   } else if (tone === 'crunch') {
     // 4x12 Marshall Greenback
-    applyBiquadInPlace(ir, sampleRate, 'highpass', 82, 0.8)
-    applyBiquadInPlace(ir, sampleRate, 'peaking', 124, 1.9, 4.5)
-    applyBiquadInPlace(ir, sampleRate, 'peaking', 420, 1.6, -3.0)
-    applyBiquadInPlace(ir, sampleRate, 'peaking', 1650, 1.4, 4.5)
-    applyBiquadInPlace(ir, sampleRate, 'peaking', 3900, 2.2, -5.5)
-    applyBiquadInPlace(ir, sampleRate, 'lowpass', 4300, 0.78)
-    applyBiquadInPlace(ir, sampleRate, 'lowpass', 4800, 0.7)
+    applyBiquadInPlace(ir, sampleRate, 'highpass', 78, 0.8)
+    applyBiquadInPlace(
+      ir,
+      sampleRate,
+      'peaking',
+      122,
+      1.8,
+      mic === 'r121' ? 5.5 : 4.2,
+    )
+    applyBiquadInPlace(ir, sampleRate, 'peaking', 410, 1.5, -2.8)
+    applyBiquadInPlace(
+      ir,
+      sampleRate,
+      'peaking',
+      1550,
+      1.35,
+      mic === 'sm57' ? 4.8 : 3.0,
+    )
+    applyBiquadInPlace(ir, sampleRate, 'peaking', 3850, 2.2, -6.5)
+    const lpCut = mic === 'r121' ? 3700 : 4250
+    applyBiquadInPlace(ir, sampleRate, 'lowpass', lpCut, 0.78)
+    applyBiquadInPlace(ir, sampleRate, 'lowpass', lpCut + 550, 0.7)
   } else if (tone === 'jazz') {
     // 1x12 Warm Open-Back Jazz Combo
-    applyBiquadInPlace(ir, sampleRate, 'highpass', 72, 0.7)
-    applyBiquadInPlace(ir, sampleRate, 'peaking', 165, 1.4, 3.8)
-    applyBiquadInPlace(ir, sampleRate, 'peaking', 780, 1.2, 2.0)
-    applyBiquadInPlace(ir, sampleRate, 'lowpass', 2900, 0.72)
-    applyBiquadInPlace(ir, sampleRate, 'lowpass', 3600, 0.65)
+    applyBiquadInPlace(ir, sampleRate, 'highpass', 68, 0.7)
+    applyBiquadInPlace(ir, sampleRate, 'peaking', 165, 1.35, 4.2)
+    applyBiquadInPlace(ir, sampleRate, 'peaking', 760, 1.1, 2.0)
+    const lpCut = mic === 'r121' ? 2500 : 2900
+    applyBiquadInPlace(ir, sampleRate, 'lowpass', lpCut, 0.72)
+    applyBiquadInPlace(ir, sampleRate, 'lowpass', lpCut + 650, 0.65)
   } else {
     // 2x12 Bright Fender Twin Clean
-    applyBiquadInPlace(ir, sampleRate, 'highpass', 95, 0.8)
-    applyBiquadInPlace(ir, sampleRate, 'peaking', 145, 1.5, 2.0)
-    applyBiquadInPlace(ir, sampleRate, 'peaking', 480, 1.5, -3.0)
-    applyBiquadInPlace(ir, sampleRate, 'peaking', 3100, 1.3, 4.5)
-    applyBiquadInPlace(ir, sampleRate, 'lowpass', 5800, 0.75)
-    applyBiquadInPlace(ir, sampleRate, 'lowpass', 6400, 0.65)
+    applyBiquadInPlace(ir, sampleRate, 'highpass', 92, 0.8)
+    applyBiquadInPlace(ir, sampleRate, 'peaking', 140, 1.4, 2.2)
+    applyBiquadInPlace(ir, sampleRate, 'peaking', 470, 1.5, -3.2)
+    applyBiquadInPlace(
+      ir,
+      sampleRate,
+      'peaking',
+      3050,
+      1.3,
+      mic === 'sm57' ? 4.5 : 2.8,
+    )
+    const lpCut = mic === 'r121' ? 5000 : 5700
+    applyBiquadInPlace(ir, sampleRate, 'lowpass', lpCut, 0.75)
+    applyBiquadInPlace(ir, sampleRate, 'lowpass', lpCut + 600, 0.65)
   }
 
-  // Smooth exponential window near end + energy-normalized output
   const fadeStart = Math.floor(len * 0.72)
   for (let i = fadeStart; i < len; i++) {
     const t = (i - fadeStart) / (len - fadeStart)
@@ -416,7 +563,7 @@ export function createCabinetIRSamples(
   }
   const rmsScale = 1 / Math.max(0.001, Math.sqrt(energy))
   for (let i = 0; i < len; i++) {
-    ir[i] *= rmsScale * 0.75
+    ir[i] *= rmsScale * 0.76
   }
 
   return ir
@@ -424,7 +571,7 @@ export function createCabinetIRSamples(
 
 function createStereoRoomIR(
   ctx: AudioContext,
-  durationSec = 0.42,
+  durationSec = 0.46,
 ): AudioBuffer {
   const sr = ctx.sampleRate
   const len = Math.floor(sr * durationSec)
@@ -436,14 +583,12 @@ function createStereoRoomIR(
     let lp = 0
     for (let i = 0; i < len; i++) {
       const t = i / len
-      const env = Math.pow(1 - t, 2.8)
+      const env = Math.pow(1 - t, 2.9)
       const white = rand() * 2 - 1
-      // Dark studio room damping so reverb adds space, never metallic hiss
-      lp = lp * 0.72 + white * 0.28
-      data[i] = lp * env * 0.35
+      lp = lp * 0.76 + white * 0.24
+      data[i] = lp * env * 0.34
     }
-    // Slight stereo pre-delay offset
-    const preDelay = Math.floor(sr * (ch === 0 ? 0.008 : 0.012))
+    const preDelay = Math.floor(sr * (ch === 0 ? 0.009 : 0.014))
     for (let i = 0; i < Math.min(preDelay, len); i++) {
       data[i] = 0
     }
@@ -451,7 +596,7 @@ function createStereoRoomIR(
   return ir
 }
 
-// ---------- Persistent Amp Rig & Voice Manager ----------
+// ---------- Persistent Studio Amp Rig & Voice Manager ----------
 
 type ToneRig = {
   input: GainNode
@@ -491,21 +636,21 @@ class GuitarAudioEngine {
 
   private initMasterBus(ctx: AudioContext): void {
     const masterIn = ctx.createGain()
-    masterIn.gain.value = 0.92
+    masterIn.gain.value = 0.94
 
-    // Subtle stereo studio room ambience
+    // Warm dark stereo studio room ambience
     const roomConvolver = ctx.createConvolver()
-    roomConvolver.buffer = createStereoRoomIR(ctx, 0.44)
+    roomConvolver.buffer = createStereoRoomIR(ctx, 0.48)
     const roomWet = ctx.createGain()
-    roomWet.gain.value = 0.22
+    roomWet.gain.value = 0.24
 
-    // Master studio limiter/compressor for punchy, consistent playback
+    // Master studio bus glue compressor/limiter
     const compressor = ctx.createDynamicsCompressor()
-    compressor.threshold.value = -10
-    compressor.knee.value = 12
-    compressor.ratio.value = 4
-    compressor.attack.value = 0.004
-    compressor.release.value = 0.12
+    compressor.threshold.value = -9
+    compressor.knee.value = 10
+    compressor.ratio.value = 3.8
+    compressor.attack.value = 0.005
+    compressor.release.value = 0.14
 
     masterIn.connect(compressor)
     masterIn.connect(roomConvolver)
@@ -515,7 +660,6 @@ class GuitarAudioEngine {
 
     this.masterBus = masterIn
 
-    // Short reusable noise burst buffer for pick clicks & studio metronome snap
     const noiseLen = Math.floor(ctx.sampleRate * 0.05)
     const nb = ctx.createBuffer(1, noiseLen, ctx.sampleRate)
     const nd = nb.getChannelData(0)
@@ -526,6 +670,20 @@ class GuitarAudioEngine {
     this.noiseBuffer = nb
   }
 
+  private buildStereoCabinet(
+    ctx: AudioContext,
+    tone: GuitarToneId,
+  ): ConvolverNode {
+    const cab = ctx.createConvolver()
+    const leftSamples = createCabinetIRSamples(tone, ctx.sampleRate, 'sm57')
+    const rightSamples = createCabinetIRSamples(tone, ctx.sampleRate, 'r121')
+    const cabBuf = ctx.createBuffer(2, leftSamples.length, ctx.sampleRate)
+    cabBuf.copyToChannel(leftSamples, 0)
+    cabBuf.copyToChannel(rightSamples, 1)
+    cab.buffer = cabBuf
+    return cab
+  }
+
   private getOrBuildRig(ctx: AudioContext, tone: GuitarToneId): ToneRig {
     const cached = this.rigs.get(tone)
     if (cached) return cached
@@ -533,105 +691,125 @@ class GuitarAudioEngine {
     const input = ctx.createGain()
     let node: AudioNode = input
 
-    if (tone === 'metal') {
-      // Tube Screamer tight boost (kills Drop-D mud + pushes tight upper-mids)
+    if (tone === 'metal' || tone === 'lead') {
+      const isLead = tone === 'lead'
+
+      // Optical input sustain compressor (keeps high-gain bends & legato singing!)
+      const sustainComp = ctx.createDynamicsCompressor()
+      sustainComp.threshold.value = isLead ? -24 : -18
+      sustainComp.knee.value = 10
+      sustainComp.ratio.value = isLead ? 4.5 : 3.2
+      sustainComp.attack.value = 0.008
+      sustainComp.release.value = isLead ? 0.22 : 0.11
+
+      // Tube Screamer tight boost (kills Drop-D mud + focuses midrange)
       const tsHp = ctx.createBiquadFilter()
       tsHp.type = 'highpass'
-      tsHp.frequency.value = 110
-      tsHp.Q.value = 0.7
+      tsHp.frequency.value = isLead ? 100 : 120
+      tsHp.Q.value = 0.72
 
       const tsMid = ctx.createBiquadFilter()
       tsMid.type = 'peaking'
-      tsMid.frequency.value = 820
-      tsMid.Q.value = 1.1
-      tsMid.gain.value = 5.5
+      tsMid.frequency.value = isLead ? 1050 : 820
+      tsMid.Q.value = 1.0
+      tsMid.gain.value = isLead ? 5.0 : 5.5
 
+      // 3-Stage Cascaded Asymmetric Tube Preamp (thick & liquid, never buzzy!)
       const preGain1 = ctx.createGain()
-      preGain1.gain.value = 3.8
+      preGain1.gain.value = isLead ? 3.2 : 3.5
 
-      // Preamp Tube Stage 1 (asymmetric triode)
       const stage1 = ctx.createWaveShaper()
-      stage1.curve = createTubeSaturationCurve(3.4, 0.16)
+      stage1.curve = createTubeSaturationCurve(2.2, 0.14)
       stage1.oversample = '4x'
 
-      // Inter-stage coupling & fizz control
-      const interHp = ctx.createBiquadFilter()
-      interHp.type = 'highpass'
-      interHp.frequency.value = 135
-      const interLp = ctx.createBiquadFilter()
-      interLp.type = 'lowpass'
-      interLp.frequency.value = 5200
+      const interHp1 = ctx.createBiquadFilter()
+      interHp1.type = 'highpass'
+      interHp1.frequency.value = 125
+      const interLp1 = ctx.createBiquadFilter()
+      interLp1.type = 'lowpass'
+      interLp1.frequency.value = 4600
 
-      // Preamp Tube Stage 2 (cascaded high-gain lead sustain)
       const preGain2 = ctx.createGain()
-      preGain2.gain.value = 2.1
+      preGain2.gain.value = isLead ? 2.1 : 2.3
+
       const stage2 = ctx.createWaveShaper()
-      stage2.curve = createTubeSaturationCurve(2.9, -0.12)
+      stage2.curve = createTubeSaturationCurve(2.4, -0.11)
       stage2.oversample = '4x'
 
-      // Modern 5150/Mesa Tone Stack
+      const interLp2 = ctx.createBiquadFilter()
+      interLp2.type = 'lowpass'
+      interLp2.frequency.value = 4400
+
+      const stage3 = ctx.createWaveShaper()
+      stage3.curve = createTubeSaturationCurve(isLead ? 2.1 : 1.9, 0.09)
+      stage3.oversample = '4x'
+
+      // Modern 5150 / Mesa Mark Tone Stack
       const low = ctx.createBiquadFilter()
       low.type = 'lowshelf'
-      low.frequency.value = 120
-      low.gain.value = 3.5
+      low.frequency.value = 125
+      low.gain.value = isLead ? 2.2 : 3.8
 
       const mid = ctx.createBiquadFilter()
       mid.type = 'peaking'
-      mid.frequency.value = 460
-      mid.Q.value = 1.1
-      mid.gain.value = -3.0
+      mid.frequency.value = isLead ? 880 : 450
+      mid.Q.value = 1.05
+      mid.gain.value = isLead ? 2.8 : -2.8
 
       const presence = ctx.createBiquadFilter()
       presence.type = 'peaking'
-      presence.frequency.value = 2400
+      presence.frequency.value = isLead ? 2100 : 2350
       presence.Q.value = 1.0
-      presence.gain.value = 3.0
+      presence.gain.value = 2.6
 
       const outGain = ctx.createGain()
-      outGain.gain.value = 0.48
+      outGain.gain.value = isLead ? 0.5 : 0.48
 
-      node.connect(tsHp)
+      node.connect(sustainComp)
+      sustainComp.connect(tsHp)
       tsHp.connect(tsMid)
       tsMid.connect(preGain1)
       preGain1.connect(stage1)
-      stage1.connect(interHp)
-      interHp.connect(interLp)
-      interLp.connect(preGain2)
+      stage1.connect(interHp1)
+      interHp1.connect(interLp1)
+      interLp1.connect(preGain2)
       preGain2.connect(stage2)
-      stage2.connect(low)
+      stage2.connect(interLp2)
+      interLp2.connect(stage3)
+      stage3.connect(low)
       low.connect(mid)
       mid.connect(presence)
       presence.connect(outGain)
       node = outGain
     } else if (tone === 'crunch') {
-      // Classic Marshall JCM800 / Plexi rock crunch
+      // Classic British JCM800 / Plexi Rock Crunch
       const preHp = ctx.createBiquadFilter()
       preHp.type = 'highpass'
-      preHp.frequency.value = 88
+      preHp.frequency.value = 90
 
       const preMid = ctx.createBiquadFilter()
       preMid.type = 'peaking'
-      preMid.frequency.value = 950
+      preMid.frequency.value = 920
       preMid.Q.value = 0.9
-      preMid.gain.value = 3.5
+      preMid.gain.value = 3.8
 
       const preGain = ctx.createGain()
-      preGain.gain.value = 2.4
+      preGain.gain.value = 2.5
 
       const stage1 = ctx.createWaveShaper()
-      stage1.curve = createTubeSaturationCurve(2.5, 0.14)
+      stage1.curve = createTubeSaturationCurve(2.2, 0.13)
       stage1.oversample = '4x'
 
       const interLp = ctx.createBiquadFilter()
       interLp.type = 'lowpass'
-      interLp.frequency.value = 4900
+      interLp.frequency.value = 4500
 
       const stage2 = ctx.createWaveShaper()
-      stage2.curve = createTubeSaturationCurve(1.6, -0.08)
+      stage2.curve = createTubeSaturationCurve(1.65, -0.09)
       stage2.oversample = '4x'
 
       const outGain = ctx.createGain()
-      outGain.gain.value = 0.54
+      outGain.gain.value = 0.56
 
       node.connect(preHp)
       preHp.connect(preMid)
@@ -642,31 +820,31 @@ class GuitarAudioEngine {
       stage2.connect(outGain)
       node = outGain
     } else if (tone === 'funk') {
-      // Spanky Strat clean + snappy optical compressor
+      // Spanky Strat Pos-4 Clean + Snappy Optical Compressor
       const comp = ctx.createDynamicsCompressor()
       comp.threshold.value = -22
       comp.knee.value = 8
       comp.ratio.value = 5.5
-      comp.attack.value = 0.006
+      comp.attack.value = 0.005
       comp.release.value = 0.085
 
       const quack = ctx.createBiquadFilter()
       quack.type = 'peaking'
-      quack.frequency.value = 1750
-      quack.Q.value = 1.4
+      quack.frequency.value = 1800
+      quack.Q.value = 1.35
       quack.gain.value = 3.5
 
       const sparkle = ctx.createBiquadFilter()
       sparkle.type = 'highshelf'
-      sparkle.frequency.value = 3200
-      sparkle.gain.value = 3.5
+      sparkle.frequency.value = 3300
+      sparkle.gain.value = 3.2
 
       const warmth = ctx.createWaveShaper()
       warmth.curve = createTubeSaturationCurve(1.15, 0.05)
       warmth.oversample = '2x'
 
       const outGain = ctx.createGain()
-      outGain.gain.value = 0.72
+      outGain.gain.value = 0.74
 
       node.connect(comp)
       comp.connect(quack)
@@ -675,24 +853,24 @@ class GuitarAudioEngine {
       warmth.connect(outGain)
       node = outGain
     } else {
-      // Warm Jazz hollowbody clean
+      // Warm Jazz Hollowbody Clean
       const warmth = ctx.createWaveShaper()
-      warmth.curve = createTubeSaturationCurve(1.05, 0.06)
+      warmth.curve = createTubeSaturationCurve(1.08, 0.06)
       warmth.oversample = '2x'
 
       const body = ctx.createBiquadFilter()
       body.type = 'peaking'
-      body.frequency.value = 210
+      body.frequency.value = 215
       body.Q.value = 0.9
-      body.gain.value = 3.0
+      body.gain.value = 3.2
 
       const smooth = ctx.createBiquadFilter()
       smooth.type = 'lowpass'
-      smooth.frequency.value = 2600
+      smooth.frequency.value = 2500
       smooth.Q.value = 0.7
 
       const outGain = ctx.createGain()
-      outGain.gain.value = 0.78
+      outGain.gain.value = 0.8
 
       node.connect(warmth)
       warmth.connect(body)
@@ -701,15 +879,45 @@ class GuitarAudioEngine {
       node = outGain
     }
 
-    // Speaker Cabinet IR Convolver (eliminates digital synth fizz!)
-    const cab = ctx.createConvolver()
-    const cabSamples = createCabinetIRSamples(tone, ctx.sampleRate)
-    const cabBuf = ctx.createBuffer(1, cabSamples.length, ctx.sampleRate)
-    cabBuf.copyToChannel(cabSamples, 0)
-    cab.buffer = cabBuf
-
+    // True Stereo Dual-Mic Cabinet IR (SM57 Left + R121 Right)
+    const cab = this.buildStereoCabinet(ctx, tone)
     node.connect(cab)
-    cab.connect(this.masterBus ?? ctx.destination)
+
+    const dest = this.masterBus ?? ctx.destination
+    cab.connect(dest)
+
+    // Lush damped stereo lead delay on Lead & Crunch tones
+    if (tone === 'lead' || tone === 'crunch') {
+      const delayL = ctx.createDelay(0.6)
+      const delayR = ctx.createDelay(0.6)
+      delayL.delayTime.value = tone === 'lead' ? 0.23 : 0.21
+      delayR.delayTime.value = tone === 'lead' ? 0.31 : 0.27
+
+      const delayFilter = ctx.createBiquadFilter()
+      delayFilter.type = 'lowpass'
+      delayFilter.frequency.value = 2200
+
+      const fbL = ctx.createGain()
+      const fbR = ctx.createGain()
+      fbL.gain.value = tone === 'lead' ? 0.26 : 0.14
+      fbR.gain.value = tone === 'lead' ? 0.24 : 0.12
+
+      const merger = ctx.createChannelMerger(2)
+      const delayWet = ctx.createGain()
+      delayWet.gain.value = tone === 'lead' ? 0.2 : 0.09
+
+      cab.connect(delayFilter)
+      delayFilter.connect(delayL)
+      delayFilter.connect(delayR)
+      delayL.connect(fbL)
+      fbL.connect(delayL)
+      delayR.connect(fbR)
+      fbR.connect(delayR)
+      delayL.connect(merger, 0, 0)
+      delayR.connect(merger, 0, 1)
+      merger.connect(delayWet)
+      delayWet.connect(dest)
+    }
 
     const rig: ToneRig = { input }
     this.rigs.set(tone, rig)
@@ -725,17 +933,12 @@ class GuitarAudioEngine {
     const cached = this.stringBufferCache.get(key)
     if (cached) return cached
 
-    // Evict oldest entries if cache grows large
-    if (this.stringBufferCache.size >= 240) {
+    if (this.stringBufferCache.size >= 260) {
       const oldestKey = this.stringBufferCache.keys().next().value
       if (oldestKey) this.stringBufferCache.delete(oldestKey)
     }
 
-    const samples = synthesizeKarplusStringSamples(
-      midi,
-      ctx.sampleRate,
-      profile,
-    )
+    const samples = synthesizeGuitarStringSamples(midi, ctx.sampleRate, profile)
     const audioBuf = ctx.createBuffer(1, samples.length, ctx.sampleRate)
     audioBuf.copyToChannel(samples, 0)
     this.stringBufferCache.set(key, audioBuf)
@@ -748,12 +951,10 @@ class GuitarAudioEngine {
     isLegato: boolean,
     stringIdx?: number,
   ): void {
-    // Prune already-finished voices
     this.activeVoices = this.activeVoices.filter((v) => v.stopAt > now)
 
-    const highGain = tone === 'metal' || tone === 'crunch'
-    // Under high gain (or on the same string), choke cleanly to avoid ugly distorted mud
-    const fadeSec = isLegato ? 0.014 : highGain ? 0.022 : 0.045
+    const highGain = tone === 'metal' || tone === 'lead' || tone === 'crunch'
+    const fadeSec = isLegato ? 0.012 : highGain ? 0.02 : 0.045
 
     for (const v of this.activeVoices) {
       const sameString =
@@ -777,7 +978,7 @@ class GuitarAudioEngine {
     if (!ctx) return
     const now = ctx.currentTime
     for (const v of this.activeVoices) {
-      v.stop(0.03, now)
+      v.stop(0.028, now)
     }
     this.activeVoices = []
   }
@@ -796,7 +997,7 @@ class GuitarAudioEngine {
     if (!ctx) return
 
     const now = ctx.currentTime
-    const clampedDur = Math.max(0.1, Math.min(2.4, durationSec))
+    const clampedDur = Math.max(0.09, Math.min(2.5, durationSec))
     const isPalmMute = technique === 'palm_mute'
     const isLegato = technique === 'hammer' || technique === 'pull'
     const isSlide = technique === 'slide_up' || technique === 'slide_down'
@@ -808,16 +1009,18 @@ class GuitarAudioEngine {
     this.chokePreviousVoices(now, tone, isLegato, stringIdx)
 
     const profile: StringVoiceProfile = isPalmMute
-      ? tone === 'metal'
+      ? tone === 'metal' || tone === 'lead'
         ? 'pm_bridge'
         : 'pm_crunch'
       : tone === 'metal'
         ? 'bridge'
-        : tone === 'jazz'
-          ? 'neck'
-          : tone === 'funk'
-            ? 'funk'
-            : 'crunch'
+        : tone === 'lead'
+          ? 'lead'
+          : tone === 'jazz'
+            ? 'neck'
+            : tone === 'funk'
+              ? 'funk'
+              : 'crunch'
 
     const rig = this.getOrBuildRig(ctx, tone)
     const stringBuf = this.getStringBuffer(ctx, midi, profile)
@@ -825,24 +1028,24 @@ class GuitarAudioEngine {
     const src = ctx.createBufferSource()
     src.buffer = stringBuf
 
-    // Subtle real-string pluck sharpness (picked strings start ~14 cents sharp!)
+    // Authentic string-pluck sharpness (picked strings deflect ~12-18 cents sharp!)
     if (!isLegato && !isSlide && !isRelease) {
-      const pluckCents = isPalmMute ? 22 : isSweep ? 8 : 14
+      const pluckCents = isPalmMute ? 20 : isSweep ? 6 : 12
       src.detune.setValueAtTime(pluckCents, now)
-      src.detune.linearRampToValueAtTime(0, now + 0.024)
+      src.detune.linearRampToValueAtTime(0, now + 0.022)
     }
 
     // Real-time pitch articulations via playbackRate
     if (isSlide && typeof fromMidi === 'number' && fromMidi !== midi) {
       const startRatio = Math.pow(2, (fromMidi - midi) / 12)
-      const slideTime = Math.min(0.095, clampedDur * 0.42)
+      const slideTime = Math.min(0.09, clampedDur * 0.4)
       src.playbackRate.setValueAtTime(startRatio, now)
       src.playbackRate.exponentialRampToValueAtTime(1.0, now + slideTime)
     } else if (isBend) {
       const semis = bendSemitones ?? (technique === 'bend_full' ? 2 : 1)
       const targetRatio = Math.pow(2, semis / 12)
-      const bendStart = now + Math.min(0.04, clampedDur * 0.14)
-      const bendEnd = now + Math.min(0.24, clampedDur * 0.55)
+      const bendStart = now + Math.min(0.035, clampedDur * 0.12)
+      const bendEnd = now + Math.min(0.22, clampedDur * 0.52)
       src.playbackRate.setValueAtTime(1.0, now)
       src.playbackRate.setValueAtTime(1.0, bendStart)
       src.playbackRate.exponentialRampToValueAtTime(targetRatio, bendEnd)
@@ -854,38 +1057,37 @@ class GuitarAudioEngine {
       src.playbackRate.exponentialRampToValueAtTime(1.0, relEnd)
     }
 
-    // Expressive guitarist vibrato LFO (kicks in after bend peak or onset)
+    // Expressive guitarist vibrato LFO
     let lfo: OscillatorNode | null = null
     if (isVibrato || isBend) {
       lfo = ctx.createOscillator()
       const lfoGain = ctx.createGain()
-      lfo.frequency.setValueAtTime(5.4, now)
+      lfo.frequency.setValueAtTime(5.3, now)
       lfoGain.gain.setValueAtTime(0, now)
-      const vibDelay = isBend ? Math.min(0.26, clampedDur * 0.58) : 0.075
+      const vibDelay = isBend ? Math.min(0.24, clampedDur * 0.55) : 0.07
       lfoGain.gain.setValueAtTime(0, now + vibDelay)
       lfoGain.gain.linearRampToValueAtTime(
-        isVibrato ? 26 : 18,
-        now + vibDelay + 0.09,
+        isVibrato ? 25 : 18,
+        now + vibDelay + 0.085,
       )
       lfo.connect(lfoGain)
       lfoGain.connect(src.detune)
       lfo.start(now)
     }
 
-    // Voice envelope: silky legato entry, tight palm-mute chug, or full pick sustain
     const voiceGain = ctx.createGain()
     const baseGain = isPalmMute
-      ? 1.15
+      ? 1.18
       : isLegato
-        ? 0.86
+        ? 0.9
         : pickStroke === 'down'
           ? 1.04
           : isSweep
             ? 0.94
             : 0.98
-    const attackSec = isLegato ? 0.009 : 0.0025
-    const holdDur = isPalmMute ? Math.min(0.13, clampedDur * 0.75) : clampedDur
-    const releaseSec = isPalmMute ? 0.045 : 0.095
+    const attackSec = isLegato ? 0.008 : 0.002
+    const holdDur = isPalmMute ? Math.min(0.125, clampedDur * 0.72) : clampedDur
+    const releaseSec = isPalmMute ? 0.042 : 0.1
     const stopAt = now + holdDur + releaseSec + 0.02
 
     voiceGain.gain.setValueAtTime(0.0001, now)
@@ -899,28 +1101,27 @@ class GuitarAudioEngine {
     src.connect(voiceGain)
     voiceGain.connect(rig.input)
 
-    // Skip initial pick transient for hammer-ons & pull-offs so legato flows smoothly!
-    const bufferOffset = isLegato ? 0.024 : 0
+    // Skip the 18ms pick-scrape transient cleanly on hammer-ons & pull-offs!
+    const bufferOffset = isLegato ? 0.026 : 0
     src.start(now, bufferOffset)
     src.stop(stopAt)
     if (lfo) lfo.stop(stopAt)
 
-    // Realistic pick-attack click or palm-mute bridge thump transient
+    // Palm-mute low-end bridge chug thump & subtle pick-click transient
     if (this.noiseBuffer) {
       if (isPalmMute) {
-        // Low-end bridge palm chug thump into the preamp!
         const thumpOsc = ctx.createOscillator()
         const thumpGain = ctx.createGain()
         thumpOsc.type = 'sine'
-        thumpOsc.frequency.setValueAtTime(145, now)
-        thumpOsc.frequency.exponentialRampToValueAtTime(68, now + 0.055)
+        thumpOsc.frequency.setValueAtTime(140, now)
+        thumpOsc.frequency.exponentialRampToValueAtTime(64, now + 0.05)
         thumpGain.gain.setValueAtTime(0.0001, now)
-        thumpGain.gain.linearRampToValueAtTime(0.55, now + 0.003)
-        thumpGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06)
+        thumpGain.gain.linearRampToValueAtTime(0.58, now + 0.0025)
+        thumpGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.055)
         thumpOsc.connect(thumpGain)
         thumpGain.connect(rig.input)
         thumpOsc.start(now)
-        thumpOsc.stop(now + 0.065)
+        thumpOsc.stop(now + 0.06)
       }
 
       if (!isLegato || technique === 'hammer') {
@@ -930,25 +1131,25 @@ class GuitarAudioEngine {
         const pickFilter = ctx.createBiquadFilter()
         pickFilter.type = 'bandpass'
         pickFilter.frequency.value = isLegato
-          ? 950 // subtle fretboard fingertip tap on hammer-on
+          ? 880
           : tone === 'jazz'
-            ? 1500
+            ? 1400
             : isPalmMute
-              ? 1900
-              : 3100
-        pickFilter.Q.value = isLegato ? 2.5 : 1.6
+              ? 1750
+              : 2850
+        pickFilter.Q.value = isLegato ? 2.4 : 1.5
 
         const pickGain = ctx.createGain()
         const pickAmp = isLegato
-          ? 0.08
+          ? 0.06
           : isSweep
-            ? 0.12
+            ? 0.09
             : isPalmMute
-              ? 0.28
+              ? 0.24
               : tone === 'jazz'
-                ? 0.1
-                : 0.22
-        const pickDur = isLegato ? 0.006 : isPalmMute ? 0.012 : 0.009
+                ? 0.08
+                : 0.16
+        const pickDur = isLegato ? 0.005 : isPalmMute ? 0.011 : 0.008
 
         pickGain.gain.setValueAtTime(pickAmp, now)
         pickGain.gain.exponentialRampToValueAtTime(0.0001, now + pickDur)
@@ -961,7 +1162,6 @@ class GuitarAudioEngine {
       }
     }
 
-    // Register voice for clean choking on next note or pause
     let stopped = false
     const voice: ActiveVoice = {
       gain: voiceGain,
@@ -988,9 +1188,7 @@ class GuitarAudioEngine {
     this.activeVoices.push(voice)
   }
 
-  /**
-   * Studio wooden drumstick / rimshot metronome click (no synth beep!).
-   */
+  /** Studio wooden drumstick / rimshot metronome click. */
   playClick(accent = false): void {
     const ctx = this.ensureContext()
     if (!ctx) return

@@ -3,15 +3,16 @@ import {
   createCabinetIRSamples,
   createTubeSaturationCurve,
   getDefaultToneForGenre,
+  getDefaultToneForTechnique,
   GUITAR_TONES,
   midiToFrequency,
-  synthesizeKarplusStringSamples,
+  synthesizeGuitarStringSamples,
   type StringVoiceProfile,
 } from '../audio'
 
 const SAMPLE_RATE = 48000
 
-describe('physical-modeled guitar audio DSP', () => {
+describe('studio electric guitar audio DSP', () => {
   it('converts standard guitar MIDI notes to accurate frequencies', () => {
     expect(midiToFrequency(69)).toBeCloseTo(440, 5) // A4
     expect(midiToFrequency(40)).toBeCloseTo(82.4069, 3) // Low E2
@@ -19,17 +20,24 @@ describe('physical-modeled guitar audio DSP', () => {
     expect(midiToFrequency(64)).toBeCloseTo(329.6276, 3) // High e4
   })
 
-  it('maps genres to matching default amp tones', () => {
+  it('maps genres and techniques to matching default studio amp tones', () => {
     expect(getDefaultToneForGenre('metalcore')).toBe('metal')
     expect(getDefaultToneForGenre('nu_metal')).toBe('metal')
+    expect(getDefaultToneForGenre('rock_80s')).toBe('lead')
     expect(getDefaultToneForGenre('jazz')).toBe('jazz')
     expect(getDefaultToneForGenre('funk')).toBe('funk')
     expect(getDefaultToneForGenre('classic_rock')).toBe('crunch')
+
+    expect(getDefaultToneForTechnique('sweep_picking')).toBe('lead')
+    expect(getDefaultToneForTechnique('legato')).toBe('lead')
+    expect(getDefaultToneForTechnique('arpeggios')).toBe('lead')
+    expect(getDefaultToneForTechnique('picking_speed')).toBe('metal')
   })
 
-  it('synthesizes finite, normalized, decaying Karplus-Strong strings across Drop D2 to high e24', () => {
+  it('synthesizes finite, normalized, decaying hybrid guitar DI strings across Drop D2 to high e24', () => {
     const profiles: StringVoiceProfile[] = [
       'bridge',
+      'lead',
       'crunch',
       'neck',
       'funk',
@@ -40,7 +48,7 @@ describe('physical-modeled guitar audio DSP', () => {
 
     for (const profile of profiles) {
       for (const midi of testMidis) {
-        const samples = synthesizeKarplusStringSamples(
+        const samples = synthesizeGuitarStringSamples(
           midi,
           SAMPLE_RATE,
           profile,
@@ -63,7 +71,6 @@ describe('physical-modeled guitar audio DSP', () => {
           if (i >= lateStart) lateEnergy += v * v
         }
 
-        // Normalized peak without clipping, and clear string decay over time
         expect(allFinite).toBe(true)
         expect(maxAbs).toBeGreaterThan(0.8)
         expect(maxAbs).toBeLessThanOrEqual(0.95)
@@ -73,10 +80,9 @@ describe('physical-modeled guitar audio DSP', () => {
   })
 
   it('produces asymmetric zero-centered tube saturation curves bounded in [-1, 1]', () => {
-    const curve = createTubeSaturationCurve(3.4, 0.16)
+    const curve = createTubeSaturationCurve(2.4, 0.14)
     expect(curve.length).toBe(2048)
 
-    // Center sample should be near 0 (DC bias removed)
     const mid = curve[Math.floor(curve.length / 2)]
     expect(Math.abs(mid)).toBeLessThan(0.02)
 
@@ -86,24 +92,36 @@ describe('physical-modeled guitar audio DSP', () => {
       expect(curve[i]).toBeLessThanOrEqual(1.001)
     }
 
-    // Monotonically non-decreasing transfer function
-    expect(curve[curve.length - 1]).toBeGreaterThan(0.8)
-    expect(curve[0]).toBeLessThan(-0.7)
+    expect(curve[curve.length - 1]).toBeGreaterThan(0.85)
+    expect(curve[0]).toBeLessThan(-0.75)
   })
 
-  it('generates stable, energy-normalized speaker cabinet IRs for every guitar tone', () => {
+  it('generates distinct, normalized stereo dual-mic cabinet IRs (SM57 & R121) for all 5 tones', () => {
+    expect(GUITAR_TONES).toHaveLength(5)
     for (const tone of GUITAR_TONES) {
-      const ir = createCabinetIRSamples(tone.id, SAMPLE_RATE)
-      expect(ir.length).toBeGreaterThan(1000)
+      const sm57 = createCabinetIRSamples(tone.id, SAMPLE_RATE, 'sm57')
+      const r121 = createCabinetIRSamples(tone.id, SAMPLE_RATE, 'r121')
+      expect(sm57.length).toBe(r121.length)
+      expect(sm57.length).toBeGreaterThan(1000)
 
-      let energy = 0
-      for (let i = 0; i < ir.length; i++) {
-        expect(Number.isFinite(ir[i])).toBe(true)
-        energy += ir[i] * ir[i]
+      let energyL = 0
+      let energyR = 0
+      let diffSum = 0
+      let allFinite = true
+      for (let i = 0; i < sm57.length; i++) {
+        if (!Number.isFinite(sm57[i]) || !Number.isFinite(r121[i])) {
+          allFinite = false
+        }
+        energyL += sm57[i] * sm57[i]
+        energyR += r121[i] * r121[i]
+        diffSum += Math.abs(sm57[i] - r121[i])
       }
-      // Normalized RMS energy (~0.75^2 = 0.5625)
-      expect(energy).toBeGreaterThan(0.25)
-      expect(energy).toBeLessThan(1.0)
+      expect(allFinite).toBe(true)
+      expect(energyL).toBeGreaterThan(0.25)
+      expect(energyL).toBeLessThan(1.0)
+      expect(energyR).toBeGreaterThan(0.25)
+      expect(energyR).toBeLessThan(1.0)
+      expect(diffSum).toBeGreaterThan(0.5)
     }
   })
 })
