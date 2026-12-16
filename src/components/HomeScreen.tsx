@@ -32,6 +32,8 @@ export type HomeScreenProps = {
   pwaInstall: PwaInstallController
   onResumeStudio: () => void
   onLaunchPreset: (config: HomeLaunchConfig) => void
+  onStartBeginner: () => void
+  onOpenGuide: () => void
   clsBtnPrimary: string
 }
 
@@ -63,6 +65,8 @@ export function HomeScreen({
   pwaInstall,
   onResumeStudio,
   onLaunchPreset,
+  onStartBeginner,
+  onOpenGuide,
   clsBtnPrimary,
 }: HomeScreenProps) {
   const [quickKey, setQuickKey] = useState<KeyName | 'auto'>('auto')
@@ -115,8 +119,8 @@ export function HomeScreen({
                   </span>
                 </div>
                 <p className="mt-0.5 text-xs text-white/60 truncate">
-                  Learn guitar modes by genre, master 3NPS &amp; box positions,
-                  and jam in Standard or Drop D.
+                  See where to put your fingers on the neck, tap notes to hear
+                  them, and play along with TAB &amp; drums.
                 </p>
               </div>
             </div>
@@ -194,6 +198,21 @@ export function HomeScreen({
 
               <button
                 type="button"
+                onClick={onOpenGuide}
+                title="Open Quick-Start Guide: how to read the fretboard & TAB"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/14 bg-white/[0.06] hover:bg-white/[0.13] hover:border-white/25 px-3 py-2 text-xs font-semibold text-white/85 hover:text-white transition-all cursor-pointer shrink-0 whitespace-nowrap"
+              >
+                <span
+                  className="w-4 h-4 rounded-full border border-[color:var(--accent-root)]/55 bg-[color:var(--accent-root)]/15 text-[#7ef0f4] text-[10px] font-bold inline-flex items-center justify-center leading-none"
+                  aria-hidden="true"
+                >
+                  ?
+                </span>
+                <span>Guide</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={onResumeStudio}
                 className={`${clsBtnPrimary} inline-flex items-center gap-2 px-4 py-2 cursor-pointer group`}
               >
@@ -230,28 +249,44 @@ export function HomeScreen({
               </p>
             </div>
 
-            <label className="inline-flex items-center gap-2 rounded-xl border border-white/12 bg-[#070d16]/85 px-3 py-1.5 text-xs shrink-0">
-              <span className="text-white/50 font-medium uppercase tracking-wider text-[10px] whitespace-nowrap">
-                Jam Key
-              </span>
-              <select
-                value={quickKey}
-                onChange={(e) =>
-                  setQuickKey(e.target.value as KeyName | 'auto')
-                }
-                aria-label="Jam Key"
-                className="bg-transparent text-white font-semibold focus:outline-none cursor-pointer"
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={onStartBeginner}
+                title="Start easy in Standard tuning: A Minor Pentatonic, 1 hand box (frets 5-8), slowed to 75%"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[color:var(--accent-root)]/45 bg-[color:var(--accent-root)]/14 hover:bg-[color:var(--accent-root)]/24 hover:border-[color:var(--accent-root)]/70 px-3 py-1.5 text-xs font-semibold text-[#7ef0f4] transition-all cursor-pointer whitespace-nowrap"
               >
-                <option value="auto" className="bg-[#0b1320] text-white">
-                  Genre Default
-                </option>
-                {KEYS.map((k) => (
-                  <option key={k} value={k} className="bg-[#0b1320] text-white">
-                    {k}
+                <span aria-hidden="true">★</span>
+                <span>Beginner Start</span>
+              </button>
+
+              <label className="inline-flex items-center gap-2 rounded-xl border border-white/12 bg-[#070d16]/85 px-3 py-1.5 text-xs shrink-0">
+                <span className="text-white/50 font-medium uppercase tracking-wider text-[10px] whitespace-nowrap">
+                  Jam Key
+                </span>
+                <select
+                  value={quickKey}
+                  onChange={(e) =>
+                    setQuickKey(e.target.value as KeyName | 'auto')
+                  }
+                  aria-label="Jam Key"
+                  className="bg-transparent text-white font-semibold focus:outline-none cursor-pointer"
+                >
+                  <option value="auto" className="bg-[#0b1320] text-white">
+                    Genre Default
                   </option>
-                ))}
-              </select>
-            </label>
+                  {KEYS.map((k) => (
+                    <option
+                      key={k}
+                      value={k}
+                      className="bg-[#0b1320] text-white"
+                    >
+                      {k}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
           </div>
 
           <div className="mt-2.5 grid grid-cols-2 lg:grid-cols-4 gap-3">

@@ -130,10 +130,21 @@ export default function Fretboard({
             const isDroppedString = isDropD && idx === 5
             const isUnusedString =
               isExerciseMode && !exerciseMeta?.playedStrings.has(idx)
+            const stringOrderNames = [
+              '1st string (thinnest, top of diagram)',
+              '2nd string',
+              '3rd string',
+              '4th string',
+              '5th string',
+              isDropD
+                ? '6th string (thickest, tuned down to Drop D)'
+                : '6th string (thickest, bottom of diagram)',
+            ]
             return (
               <div
                 key={`${stringLabel}-${idx}`}
                 className="flex items-center justify-end"
+                title={`${stringLabel} — ${stringOrderNames[idx]}`}
               >
                 <span
                   className={`text-xs font-mono font-bold px-1.5 py-0.5 rounded-md transition-opacity duration-150 ${
@@ -508,7 +519,14 @@ export default function Fretboard({
             return (
               <div
                 key={`num-${fret}`}
-                className={`text-center font-mono text-[11px] leading-none transition-colors ${
+                title={
+                  fret === 0
+                    ? 'Open strings (play without pressing a fret)'
+                    : `Fret ${fret}`
+                }
+                className={`text-center font-mono leading-none transition-colors ${
+                  fret === 0 ? 'text-[10px]' : 'text-[11px]'
+                } ${
                   isUnusedFret
                     ? 'text-white/15'
                     : isExerciseMode
@@ -516,7 +534,7 @@ export default function Fretboard({
                         ? 'text-[color:var(--accent-root-glow)] font-bold'
                         : 'text-white/85 font-semibold'
                       : fret === 0
-                        ? 'text-white/45'
+                        ? 'text-white/55'
                         : isOctave
                           ? 'text-[color:var(--accent-root-glow)] font-bold'
                           : isMarker
@@ -524,7 +542,7 @@ export default function Fretboard({
                             : 'text-white/28'
                 }`}
               >
-                {fret === 0 ? 'O' : fret}
+                {fret === 0 ? 'Open' : fret}
               </div>
             )
           })}
@@ -574,8 +592,11 @@ export default function Fretboard({
             })}
           </div>
 
-          <div className="flex items-center gap-3.5 shrink-0 text-white/65">
-            <span className="inline-flex items-center gap-1.5">
+          <div className="flex items-center gap-3 shrink-0 text-white/65">
+            <span
+              className="inline-flex items-center gap-1.5"
+              title="Home note (Root) — start and end your melodies here"
+            >
               <span
                 className="w-2.5 h-2.5 rounded-full inline-block"
                 style={{
@@ -583,11 +604,14 @@ export default function Fretboard({
                   boxShadow: '0 0 8px rgba(40, 211, 217, 0.45)',
                 }}
               />
-              Root
+              Home (Root)
             </span>
 
             {hasCharacteristic ? (
-              <span className="inline-flex items-center gap-1.5">
+              <span
+                className="inline-flex items-center gap-1.5"
+                title="Signature flavor note that gives this mode its mood"
+              >
                 <span
                   className="w-2.5 h-2.5 rounded-full inline-block"
                   style={{
@@ -595,24 +619,34 @@ export default function Fretboard({
                     boxShadow: '0 0 8px rgba(242, 165, 65, 0.45)',
                   }}
                 />
-                Mode tone ({scaleData.characteristicIntervals.join(', ')})
+                Flavor ({scaleData.characteristicIntervals.join(', ')})
               </span>
             ) : null}
 
-            <span className="inline-flex items-center gap-1.5">
+            <span
+              className="inline-flex items-center gap-1.5"
+              title="Safe notes in your current hand position"
+            >
               <span
                 className="w-2.5 h-2.5 rounded-full inline-block"
                 style={{ backgroundColor: 'var(--brand-primary)' }}
               />
-              {patternEnabled ? 'In Position' : 'Scale Tone'}
+              {patternEnabled ? 'Hand Box' : 'Scale Note'}
             </span>
 
             {patternEnabled ? (
-              <span className="inline-flex items-center gap-1.5">
+              <span
+                className="inline-flex items-center gap-1.5"
+                title="Same scale notes on other parts of the neck"
+              >
                 <span className="w-2.5 h-2.5 rounded-full inline-block border border-white/35" />
-                Outside Box
+                Rest of Neck
               </span>
             ) : null}
+
+            <span className="hidden lg:inline-flex items-center gap-1 pl-2 border-l border-white/12 text-[11px] text-[#7ef0f4]/80">
+              Tap any dot to hear
+            </span>
           </div>
         </div>
       ) : null}

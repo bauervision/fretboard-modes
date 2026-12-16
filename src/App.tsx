@@ -12,7 +12,13 @@ import {
   type SpeedOption,
 } from './components/ExerciseBar'
 import { TabSheetOverlay } from './components/TabSheetOverlay'
+import { OnboardingModal } from './components/OnboardingModal'
 import { usePwaInstall } from './hooks/usePwaInstall'
+import {
+  BEGINNER_START_PRESET,
+  hasSeenOnboarding,
+  markOnboardingSeen,
+} from './utils/onboarding'
 
 import {
   getDefaultToneForGenre,
@@ -107,6 +113,9 @@ function computeStepDurationSec(
 export default function App() {
   const [view, setView] = useState<AppView>('home')
   const [isLandscape, setIsLandscape] = useState<boolean>(true)
+  const [guideOpen, setGuideOpen] = useState<boolean>(
+    () => !hasSeenOnboarding(),
+  )
   const pwaInstall = usePwaInstall()
 
   useEffect(() => {
@@ -725,6 +734,43 @@ export default function App() {
     setActiveStepIndex(0)
   }, [])
 
+  const handleCloseGuide = useCallback(() => {
+    markOnboardingSeen()
+    setGuideOpen(false)
+  }, [])
+
+  const handleOpenGuide = useCallback(() => {
+    setIsPlaying(false)
+    guitarAudio.stopAll()
+    setGuideOpen(true)
+  }, [])
+
+  const handleStartBeginner = useCallback(() => {
+    markOnboardingSeen()
+    setGuideOpen(false)
+    setIsPlaying(false)
+    setDrumJamPlaying(false)
+    drumEngine.stop()
+    guitarAudio.stopAll()
+    setRoot(BEGINNER_START_PRESET.root)
+    setScale(BEGINNER_START_PRESET.scale)
+    setTuning(BEGINNER_START_PRESET.tuning)
+    setPatternEnabled(true)
+    setPatternOffset(0)
+    setPositionSpan('1')
+    setSpeed(BEGINNER_START_PRESET.speed)
+    setTone(BEGINNER_START_PRESET.tone)
+    setDrumGroove(BEGINNER_START_PRESET.drumGroove)
+    setExerciseSelection({
+      kind: 'drill',
+      drillId: BEGINNER_START_PRESET.drillId,
+    })
+    setActiveStepIndex(0)
+    setFocusMode(false)
+    setSettingsOpen(false)
+    setView('studio')
+  }, [])
+
   function onOpenBackingTrack() {
     setIsPlaying(false)
     setBtOpen(true)
@@ -734,18 +780,34 @@ export default function App() {
     window.open(url, '_blank', 'noopener,noreferrer')
   }
 
+  const onboardingModal = (
+    <OnboardingModal
+      open={guideOpen}
+      onClose={handleCloseGuide}
+      onStartBeginner={handleStartBeginner}
+      onExploreHome={handleCloseGuide}
+      clsBtn={clsBtn}
+      clsBtnPrimary={clsBtnPrimary}
+    />
+  )
+
   if (view === 'home') {
     return (
-      <HomeScreen
-        savedRoot={root}
-        savedScale={scale}
-        savedTuning={tuning}
-        dailyRiff={todayRiff}
-        pwaInstall={pwaInstall}
-        onResumeStudio={() => setView('studio')}
-        onLaunchPreset={handleLaunchPreset}
-        clsBtnPrimary={clsBtnPrimary}
-      />
+      <>
+        <HomeScreen
+          savedRoot={root}
+          savedScale={scale}
+          savedTuning={tuning}
+          dailyRiff={todayRiff}
+          pwaInstall={pwaInstall}
+          onResumeStudio={() => setView('studio')}
+          onLaunchPreset={handleLaunchPreset}
+          onStartBeginner={handleStartBeginner}
+          onOpenGuide={handleOpenGuide}
+          clsBtnPrimary={clsBtnPrimary}
+        />
+        {onboardingModal}
+      </>
     )
   }
 
@@ -824,6 +886,7 @@ export default function App() {
             setSettingsTab('exercises')
             setSettingsOpen(true)
           }}
+          onOpenGuide={handleOpenGuide}
           hasActiveExercise={activeExercise !== null}
           onGoHome={() => {
             setIsPlaying(false)
@@ -1046,6 +1109,8 @@ export default function App() {
         onOpenTrack={onOpenTrackUrl}
         clsBtn={clsBtn}
       />
+
+      {onboardingModal}
     </div>
   )
 }

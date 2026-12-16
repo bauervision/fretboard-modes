@@ -75,7 +75,7 @@ export const ScaleControls: React.FC<ScaleControlsProps> = ({
         <select
           value={scale}
           onChange={(e) => onScaleChange(e.target.value as ScaleKey)}
-          className={`${selectClass} ${compact ? 'max-w-[144px] lg:max-w-none truncate' : ''}`}
+          className={`${selectClass} ${compact ? 'max-w-[112px] lg:max-w-none truncate' : ''}`}
         >
           {scaleDefs.map((def) => (
             <option

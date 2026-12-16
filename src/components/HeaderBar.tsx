@@ -29,6 +29,7 @@ export type HeaderBarProps = {
 
   onOpenSettings: () => void
   onOpenExercises: () => void
+  onOpenGuide: () => void
   hasActiveExercise: boolean
   onGoHome: () => void
 
@@ -48,7 +49,7 @@ export type HeaderBarProps = {
 }
 
 function iconBtnClass(base: string) {
-  return `${base} inline-flex items-center justify-center px-2.5 py-2 cursor-pointer disabled:cursor-not-allowed`
+  return `${base} inline-flex items-center justify-center px-1.5 lg:px-2.5 py-2 cursor-pointer disabled:cursor-not-allowed`
 }
 
 function MusicNoteIcon() {
@@ -103,6 +104,26 @@ function ChevronRightIcon() {
       aria-hidden="true"
     >
       <path d="m9 18 6-6-6-6" />
+    </svg>
+  )
+}
+
+function HelpGuideIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="10" />
+      <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+      <path d="M12 17h.01" />
     </svg>
   )
 }
@@ -188,6 +209,7 @@ export function HeaderBar({
   onRaise,
   onOpenSettings,
   onOpenExercises,
+  onOpenGuide,
   hasActiveExercise,
   onGoHome,
   onEnterFocus,
@@ -283,7 +305,7 @@ export function HeaderBar({
               onClick={onGoHome}
               title="Back to Home"
               aria-label="Back to Home"
-              className="group flex items-center gap-2 self-center pr-2.5 border-r border-white/10 rounded-xl hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent-root)] cursor-pointer transition-opacity shrink-0"
+              className="group flex items-center gap-2 self-center pr-1.5 lg:pr-2.5 border-r border-white/10 rounded-xl hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent-root)] cursor-pointer transition-opacity shrink-0"
             >
               <div className="w-8 h-8 rounded-xl overflow-hidden border border-white/15 group-hover:border-[color:var(--accent-root)]/50 bg-[#070d16] shadow-[0_0_18px_rgba(31,164,169,0.2)] shrink-0 transition-colors">
                 <img
@@ -334,8 +356,8 @@ export function HeaderBar({
             {positionStepper}
           </div>
 
-          {/* RIGHT: licks/drills + settings + focus */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          {/* RIGHT: licks/drills + guide + settings + focus */}
+          <div className="flex items-center gap-1 lg:gap-1.5 shrink-0">
             <button
               type="button"
               onClick={onOpenExercises}
@@ -351,6 +373,16 @@ export function HeaderBar({
 
             <button
               type="button"
+              onClick={onOpenGuide}
+              className={clsIconBtn}
+              title="Quick-Start Guide & Fretboard Legend"
+              aria-label="Open Quick-Start Guide"
+            >
+              <HelpGuideIcon />
+            </button>
+
+            <button
+              type="button"
               onClick={onOpenSettings}
               className={clsIconBtn}
               title="Settings"
@@ -362,6 +394,7 @@ export function HeaderBar({
             <button
               type="button"
               onClick={onEnterFocus}
+              title="Focus Mode: hide menus for a bigger fretboard"
               className={`${clsBtnPrimary} !px-2.5 text-xs cursor-pointer`}
             >
               Focus

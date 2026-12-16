@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 
-export type ModalSize = 'md' | 'lg' | 'xl'
+export type ModalSize = 'md' | 'lg' | 'wide' | 'xl'
 
 export type ModalProps = {
   open: boolean
@@ -21,6 +21,7 @@ export type ModalProps = {
 const SIZE_CLASSES: Record<ModalSize, string> = {
   md: 'w-[min(620px,94vw)]',
   lg: 'w-[min(700px,95vw)]',
+  wide: 'w-[min(860px,95vw)]',
   xl: 'w-[min(1060px,96vw)]',
 }
 
