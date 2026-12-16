@@ -1,7 +1,9 @@
 // src/components/HomeScreen.tsx
 
 import { useState } from 'react'
+import type { PwaInstallController } from '../hooks/usePwaInstall'
 import type { DailyRiffBundle } from '../utils/dailyRiff'
+import { PwaInstallBanner } from './PwaInstallBanner'
 import {
   CORE_MODE_CARDS,
   GENRE_PRESETS,
@@ -27,6 +29,7 @@ export type HomeScreenProps = {
   savedScale: ScaleKey
   savedTuning: TuningId
   dailyRiff: DailyRiffBundle
+  pwaInstall: PwaInstallController
   onResumeStudio: () => void
   onLaunchPreset: (config: HomeLaunchConfig) => void
   clsBtnPrimary: string
@@ -57,6 +60,7 @@ export function HomeScreen({
   savedScale,
   savedTuning,
   dailyRiff,
+  pwaInstall,
   onResumeStudio,
   onLaunchPreset,
   clsBtnPrimary,
@@ -88,82 +92,128 @@ export function HomeScreen({
   return (
     <div className="h-screen overflow-y-auto fm-studio-bg text-white">
       <div className="min-h-full w-full max-w-[1380px] mx-auto px-5 py-4 flex flex-col justify-between gap-4">
-        {/* TOP HERO HEADER */}
-        <header className="shrink-0 fm-glass-panel rounded-2xl px-4 py-3 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-12 h-12 rounded-2xl overflow-hidden border border-white/15 bg-[#070d16] shadow-[0_0_24px_rgba(31,164,169,0.28)] shrink-0">
-              <img
-                src="/Icon.png"
-                alt="Fretboard Modes"
-                className="w-full h-full object-cover"
-                draggable={false}
-              />
-            </div>
-
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg font-bold tracking-tight text-white truncate">
-                  Fretboard Modes
-                </h1>
-                <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-full border border-white/12 bg-white/[0.05] text-white/55 shrink-0">
-                  v{__APP_VERSION__}
-                </span>
+        {/* TOP HERO HEADER + OPTIONAL PWA INSTALL PROMPT */}
+        <div className="shrink-0 flex flex-col gap-2.5">
+          <header className="shrink-0 fm-glass-panel rounded-2xl px-4 py-3 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-12 h-12 rounded-2xl overflow-hidden border border-white/15 bg-[#070d16] shadow-[0_0_24px_rgba(31,164,169,0.28)] shrink-0">
+                <img
+                  src="/Icon.png"
+                  alt="Fretboard Modes"
+                  className="w-full h-full object-cover"
+                  draggable={false}
+                />
               </div>
-              <p className="mt-0.5 text-xs text-white/60 truncate">
-                Learn guitar modes by genre, master 3NPS &amp; box positions,
-                and jam in Standard or Drop D.
-              </p>
-            </div>
-          </div>
 
-          {/* Center: Zero-height-cost Riff of the Day quick-launch pill */}
-          <button
-            type="button"
-            onClick={() =>
-              onLaunchPreset({
-                root:
-                  quickKey === 'auto' ? dailyRiff.recommendedRoot : quickKey,
-                scale: dailyRiff.lick.scale,
-                tuning: dailyRiff.lick.recommendedTuning,
-                dailyRiff,
-              })
-            }
-            title={`Play today's generated riff (${dailyRiff.dateKey})`}
-            className="hidden md:flex items-center gap-2.5 px-3 py-1.5 rounded-xl border border-[color:var(--accent-character)]/40 bg-[color:var(--accent-character)]/10 hover:bg-[color:var(--accent-character)]/18 hover:border-[color:var(--accent-character)]/65 transition-all cursor-pointer group min-w-0 max-w-[420px]"
-          >
-            <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-[color:var(--accent-character)]/25 text-[color:var(--accent-character-glow)] shrink-0">
-              Daily Riff
-            </span>
-            <span className="text-xs font-semibold text-white truncate">
-              {dailyRiff.lick.title}
-            </span>
-            <span className="text-[11px] font-mono text-[#7ef0f4] shrink-0">
-              {quickKey === 'auto' ? dailyRiff.recommendedRoot : quickKey}{' '}
-              {getScaleLabel(dailyRiff.lick.scale)}
-            </span>
-            <ArrowRightIcon />
-          </button>
-
-          <div className="flex items-center gap-3 shrink-0">
-            <div className="hidden lg:flex flex-col items-end leading-tight">
-              <span className="text-[10px] font-semibold uppercase tracking-widest text-white/40">
-                Last Session
-              </span>
-              <span className="text-xs font-medium text-white/80">
-                {savedSummary}
-              </span>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h1 className="text-lg font-bold tracking-tight text-white truncate">
+                    Fretboard Modes
+                  </h1>
+                  <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-full border border-white/12 bg-white/[0.05] text-white/55 shrink-0">
+                    v{__APP_VERSION__}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-xs text-white/60 truncate">
+                  Learn guitar modes by genre, master 3NPS &amp; box positions,
+                  and jam in Standard or Drop D.
+                </p>
+              </div>
             </div>
 
+            {/* Center: Zero-height-cost Riff of the Day quick-launch pill */}
             <button
               type="button"
-              onClick={onResumeStudio}
-              className={`${clsBtnPrimary} inline-flex items-center gap-2 px-4 py-2 cursor-pointer group`}
+              onClick={() =>
+                onLaunchPreset({
+                  root:
+                    quickKey === 'auto' ? dailyRiff.recommendedRoot : quickKey,
+                  scale: dailyRiff.lick.scale,
+                  tuning: dailyRiff.lick.recommendedTuning,
+                  dailyRiff,
+                })
+              }
+              title={`Play today's generated riff (${dailyRiff.dateKey})`}
+              className="hidden md:flex items-center gap-2.5 px-3 py-1.5 rounded-xl border border-[color:var(--accent-character)]/40 bg-[color:var(--accent-character)]/10 hover:bg-[color:var(--accent-character)]/18 hover:border-[color:var(--accent-character)]/65 transition-all cursor-pointer group min-w-0 max-w-[420px]"
             >
-              <span>Open Studio</span>
+              <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-[color:var(--accent-character)]/25 text-[color:var(--accent-character-glow)] shrink-0">
+                Daily Riff
+              </span>
+              <span className="text-xs font-semibold text-white truncate">
+                {dailyRiff.lick.title}
+              </span>
+              <span className="text-[11px] font-mono text-[#7ef0f4] shrink-0">
+                {quickKey === 'auto' ? dailyRiff.recommendedRoot : quickKey}{' '}
+                {getScaleLabel(dailyRiff.lick.scale)}
+              </span>
               <ArrowRightIcon />
             </button>
-          </div>
-        </header>
+
+            <div className="flex items-center gap-2.5 shrink-0">
+              <div className="hidden xl:flex flex-col items-end leading-tight">
+                <span className="text-[10px] font-semibold uppercase tracking-widest text-white/40">
+                  Last Session
+                </span>
+                <span className="text-xs font-medium text-white/80">
+                  {savedSummary}
+                </span>
+              </div>
+
+              {pwaInstall.mode !== 'none' && pwaInstall.isDismissed ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (pwaInstall.mode === 'native') {
+                      void pwaInstall.promptInstall()
+                    } else {
+                      pwaInstall.reopenPrompt()
+                    }
+                  }}
+                  disabled={pwaInstall.isInstalling}
+                  title="Install Fretboard Modes for offline fullscreen practice"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[color:var(--accent-root)]/40 bg-[color:var(--accent-root)]/12 hover:bg-[color:var(--accent-root)]/22 hover:border-[color:var(--accent-root)]/65 px-3 py-2 text-xs font-semibold text-[#7ef0f4] transition-all cursor-pointer shrink-0 whitespace-nowrap"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M12 3v12" />
+                    <path d="m7 10 5 5 5-5" />
+                    <path d="M5 21h14" />
+                  </svg>
+                  <span>Install</span>
+                </button>
+              ) : null}
+
+              <button
+                type="button"
+                onClick={onResumeStudio}
+                className={`${clsBtnPrimary} inline-flex items-center gap-2 px-4 py-2 cursor-pointer group`}
+              >
+                <span>Open Studio</span>
+                <ArrowRightIcon />
+              </button>
+            </div>
+          </header>
+
+          {!pwaInstall.isDismissed ? (
+            <PwaInstallBanner
+              mode={pwaInstall.mode}
+              isInstalling={pwaInstall.isInstalling}
+              onInstall={() => {
+                void pwaInstall.promptInstall()
+              }}
+              onDismiss={pwaInstall.dismiss}
+            />
+          ) : null}
+        </div>
 
         {/* MIDDLE: PICK A GENRE & JAM */}
         <section className="shrink-0" aria-labelledby="home-genres-heading">

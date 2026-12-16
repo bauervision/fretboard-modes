@@ -12,6 +12,7 @@ import {
   type SpeedOption,
 } from './components/ExerciseBar'
 import { TabSheetOverlay } from './components/TabSheetOverlay'
+import { usePwaInstall } from './hooks/usePwaInstall'
 
 import {
   getDefaultToneForGenre,
@@ -106,6 +107,7 @@ function computeStepDurationSec(
 export default function App() {
   const [view, setView] = useState<AppView>('home')
   const [isLandscape, setIsLandscape] = useState<boolean>(true)
+  const pwaInstall = usePwaInstall()
 
   useEffect(() => {
     const mq = window.matchMedia('(orientation: landscape)')
@@ -739,6 +741,7 @@ export default function App() {
         savedScale={scale}
         savedTuning={tuning}
         dailyRiff={todayRiff}
+        pwaInstall={pwaInstall}
         onResumeStudio={() => setView('studio')}
         onLaunchPreset={handleLaunchPreset}
         clsBtnPrimary={clsBtnPrimary}
