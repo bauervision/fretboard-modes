@@ -12,6 +12,7 @@ import {
   type SpeedOption,
 } from './components/ExerciseBar'
 import { TabSheetOverlay } from './components/TabSheetOverlay'
+import { ChordsView } from './components/ChordsView'
 import { OnboardingModal } from './components/OnboardingModal'
 import { StudioTourOverlay } from './components/StudioTourOverlay'
 import { usePwaInstall } from './hooks/usePwaInstall'
@@ -76,7 +77,7 @@ import {
   type LabelType,
 } from './utils/storage'
 
-type AppView = 'home' | 'studio'
+type AppView = 'home' | 'studio' | 'chords'
 
 type ActiveExerciseSelection =
   | { kind: 'lick'; lick: CuratedLickDef }
@@ -816,6 +817,18 @@ export default function App() {
     }
   }, [])
 
+  const handleOpenChordsFromHome = useCallback(() => {
+    setIsPlaying(false)
+    setDrumJamPlaying(false)
+    drumEngine.stop()
+    guitarAudio.stopAll()
+    setFocusMode(false)
+    setSettingsOpen(false)
+    setBtOpen(false)
+    setStudioTourOpen(false)
+    setView('chords')
+  }, [])
+
   const handleOpenLessonsFromHome = useCallback(() => {
     setIsPlaying(false)
     guitarAudio.stopAll()
@@ -891,10 +904,37 @@ export default function App() {
           }}
           onLaunchPreset={handleLaunchPreset}
           onStartBeginner={handleStartBeginner}
+          onOpenChords={handleOpenChordsFromHome}
           onOpenLessons={handleOpenLessonsFromHome}
           onStartJamOut={handleStartJamOutFromHome}
           onOpenSavedRiffs={handleOpenSavedRiffsFromHome}
           onOpenGuide={handleOpenGuide}
+        />
+        {onboardingModal}
+      </>
+    )
+  }
+
+  if (view === 'chords') {
+    return (
+      <>
+        {!isLandscape && (
+          <div className="fixed inset-0 z-50 fm-studio-bg text-white flex items-center justify-center p-6">
+            <div className="max-w-sm text-center">
+              <div className="text-2xl font-semibold mb-2">
+                Rotate your device
+              </div>
+              <div className="text-white/70">
+                Fretboard Modes runs in landscape only.
+              </div>
+            </div>
+          </div>
+        )}
+        <ChordsView
+          onGoHome={() => setView('home')}
+          onOpenGuide={handleOpenGuide}
+          clsPanel={clsPanel}
+          clsBtn={clsBtn}
           clsBtnPrimary={clsBtnPrimary}
         />
         {onboardingModal}

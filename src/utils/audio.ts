@@ -81,6 +81,8 @@ export type PlayNoteOptions = {
   fromMidi?: number
   stringIdx?: number
   pickStroke?: PickStroke
+  /** When true, allows up to 6 distinct strings to ring out simultaneously (for chord strums). */
+  polyphonic?: boolean
 }
 
 // ---------- Pure DSP Primitives (exported for Vitest verification) ----------
@@ -950,8 +952,23 @@ class GuitarAudioEngine {
     tone: GuitarToneId,
     isLegato: boolean,
     stringIdx?: number,
+    polyphonic = false,
   ): void {
     this.activeVoices = this.activeVoices.filter((v) => v.stopAt > now)
+
+    if (polyphonic) {
+      if (typeof stringIdx === 'number') {
+        for (const v of this.activeVoices) {
+          if (v.stringIdx === stringIdx) {
+            v.stop(0.03, now)
+          }
+        }
+        this.activeVoices = this.activeVoices.filter(
+          (v) => v.stringIdx !== stringIdx,
+        )
+      }
+      return
+    }
 
     const highGain = tone === 'metal' || tone === 'lead' || tone === 'crunch'
     const fadeSec = isLegato ? 0.012 : highGain ? 0.02 : 0.045
@@ -992,6 +1009,7 @@ class GuitarAudioEngine {
     fromMidi,
     stringIdx,
     pickStroke,
+    polyphonic = false,
   }: PlayNoteOptions): void {
     const ctx = this.ensureContext()
     if (!ctx) return
@@ -1006,7 +1024,7 @@ class GuitarAudioEngine {
     const isVibrato = technique === 'vibrato'
     const isSweep = pickStroke === 'sweep_down' || pickStroke === 'sweep_up'
 
-    this.chokePreviousVoices(now, tone, isLegato, stringIdx)
+    this.chokePreviousVoices(now, tone, isLegato, stringIdx, polyphonic)
 
     const profile: StringVoiceProfile = isPalmMute
       ? tone === 'metal' || tone === 'lead'
