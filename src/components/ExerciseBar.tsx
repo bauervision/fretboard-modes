@@ -189,36 +189,41 @@ export function ExerciseBar({
         <div
           className={`flex items-center gap-1 ${isDailyRiff ? 'shrink-0' : 'min-w-0'}`}
         >
-          <button
-            type="button"
-            onClick={onTogglePlay}
-            aria-label={isPlaying ? 'Pause playback' : 'Play run'}
-            title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition-all shrink-0 border border-[#3ce2e8]/35 bg-gradient-to-b from-[#2cd4da] to-[#1aa3a8] hover:from-[#3be1e7] hover:to-[#1fb3b8] text-[#041418] shadow-[0_0_14px_rgba(31,164,169,0.28)]"
+          <div
+            data-tour="play-controls"
+            className="flex items-center gap-1 shrink-0"
           >
-            {isPlaying ? <PauseIcon /> : <PlayIcon />}
-            <span>
-              {countInBeats !== null
-                ? `In ${countInBeats}`
-                : isPlaying
-                  ? 'Pause'
-                  : 'Play'}
-            </span>
-          </button>
+            <button
+              type="button"
+              onClick={onTogglePlay}
+              aria-label={isPlaying ? 'Pause playback' : 'Play run'}
+              title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition-all shrink-0 border border-[#3ce2e8]/35 bg-gradient-to-b from-[#2cd4da] to-[#1aa3a8] hover:from-[#3be1e7] hover:to-[#1fb3b8] text-[#041418] shadow-[0_0_14px_rgba(31,164,169,0.28)]"
+            >
+              {isPlaying ? <PauseIcon /> : <PlayIcon />}
+              <span>
+                {countInBeats !== null
+                  ? `In ${countInBeats}`
+                  : isPlaying
+                    ? 'Pause'
+                    : 'Play'}
+              </span>
+            </button>
 
-          <button
-            type="button"
-            onClick={onToggleLoop}
-            aria-pressed={loopEnabled}
-            title={loopEnabled ? 'Loop on' : 'Loop off'}
-            className={`inline-flex items-center justify-center w-7 h-7 rounded-lg border transition-colors cursor-pointer shrink-0 ${
-              loopEnabled
-                ? 'border-[color:var(--accent-root)]/55 bg-[color:var(--accent-root)]/20 text-[#7ef0f4]'
-                : 'border-white/12 bg-white/[0.04] text-white/50 hover:text-white/85'
-            }`}
-          >
-            <LoopIcon />
-          </button>
+            <button
+              type="button"
+              onClick={onToggleLoop}
+              aria-pressed={loopEnabled}
+              title={loopEnabled ? 'Loop on' : 'Loop off'}
+              className={`inline-flex items-center justify-center w-7 h-7 rounded-lg border transition-colors cursor-pointer shrink-0 ${
+                loopEnabled
+                  ? 'border-[color:var(--accent-root)]/55 bg-[color:var(--accent-root)]/20 text-[#7ef0f4]'
+                  : 'border-white/12 bg-white/[0.04] text-white/50 hover:text-white/85'
+              }`}
+            >
+              <LoopIcon />
+            </button>
+          </div>
 
           {/* 1-click Daily / Genre / Technique Category Switcher */}
           <select
@@ -384,7 +389,10 @@ export function ExerciseBar({
         </div>
 
         {/* Right: Speed, Tone, Drums, Play-Along Mute, Stepper, Fullscreen, TAB, Close */}
-        <div className="flex items-center gap-1 shrink-0">
+        <div
+          data-tour="practice-controls"
+          className="flex items-center gap-1 shrink-0"
+        >
           <select
             aria-label="Playback speed"
             title={`Speed (${effectiveBpm} BPM)`}
@@ -565,12 +573,14 @@ export function ExerciseBar({
 
       {/* Row 2: Auto-fit Engraved 6-string Interactive Guitar TAB */}
       {!tabCollapsed ? (
-        <TabViewer
-          exercise={exercise}
-          activeStepIndex={safeIdx}
-          isPlaying={isPlaying}
-          onSelectStep={onSelectStep}
-        />
+        <div data-tour="tab-strip">
+          <TabViewer
+            exercise={exercise}
+            activeStepIndex={safeIdx}
+            isPlaying={isPlaying}
+            onSelectStep={onSelectStep}
+          />
+        </div>
       ) : null}
     </div>
   )

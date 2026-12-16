@@ -13,11 +13,14 @@ import {
 } from './components/ExerciseBar'
 import { TabSheetOverlay } from './components/TabSheetOverlay'
 import { OnboardingModal } from './components/OnboardingModal'
+import { StudioTourOverlay } from './components/StudioTourOverlay'
 import { usePwaInstall } from './hooks/usePwaInstall'
 import {
   BEGINNER_START_PRESET,
   hasSeenOnboarding,
+  hasSeenStudioTour,
   markOnboardingSeen,
+  markStudioTourSeen,
 } from './utils/onboarding'
 
 import {
@@ -116,6 +119,7 @@ export default function App() {
   const [guideOpen, setGuideOpen] = useState<boolean>(
     () => !hasSeenOnboarding(),
   )
+  const [studioTourOpen, setStudioTourOpen] = useState<boolean>(false)
   const pwaInstall = usePwaInstall()
 
   useEffect(() => {
@@ -582,6 +586,9 @@ export default function App() {
         setActiveStepIndex(0)
       }
       setView('studio')
+      if (!hasSeenStudioTour()) {
+        setStudioTourOpen(true)
+      }
     },
     [fretsCount],
   )
@@ -742,8 +749,43 @@ export default function App() {
   const handleOpenGuide = useCallback(() => {
     setIsPlaying(false)
     guitarAudio.stopAll()
+    setStudioTourOpen(false)
     setGuideOpen(true)
   }, [])
+
+  const handleCloseStudioTour = useCallback(() => {
+    markStudioTourSeen()
+    setStudioTourOpen(false)
+  }, [])
+
+  const handleStartStudioTour = useCallback(() => {
+    markOnboardingSeen()
+    setGuideOpen(false)
+    setIsPlaying(false)
+    guitarAudio.stopAll()
+    setFocusMode(false)
+    setSettingsOpen(false)
+    setBtOpen(false)
+    setTabFullscreen(false)
+    if (view === 'home' && !exerciseSelection) {
+      setRoot(BEGINNER_START_PRESET.root)
+      setScale(BEGINNER_START_PRESET.scale)
+      setTuning(BEGINNER_START_PRESET.tuning)
+      setPatternEnabled(true)
+      setPatternOffset(0)
+      setPositionSpan('1')
+      setSpeed(BEGINNER_START_PRESET.speed)
+      setTone(BEGINNER_START_PRESET.tone)
+      setDrumGroove(BEGINNER_START_PRESET.drumGroove)
+      setExerciseSelection({
+        kind: 'drill',
+        drillId: BEGINNER_START_PRESET.drillId,
+      })
+      setActiveStepIndex(0)
+    }
+    setView('studio')
+    setStudioTourOpen(true)
+  }, [view, exerciseSelection])
 
   const handleStartBeginner = useCallback(() => {
     markOnboardingSeen()
@@ -769,6 +811,9 @@ export default function App() {
     setFocusMode(false)
     setSettingsOpen(false)
     setView('studio')
+    if (!hasSeenStudioTour()) {
+      setStudioTourOpen(true)
+    }
   }, [])
 
   function onOpenBackingTrack() {
@@ -785,6 +830,7 @@ export default function App() {
       open={guideOpen}
       onClose={handleCloseGuide}
       onStartBeginner={handleStartBeginner}
+      onStartStudioTour={handleStartStudioTour}
       onExploreHome={handleCloseGuide}
       clsBtn={clsBtn}
       clsBtnPrimary={clsBtnPrimary}
@@ -800,7 +846,12 @@ export default function App() {
           savedTuning={tuning}
           dailyRiff={todayRiff}
           pwaInstall={pwaInstall}
-          onResumeStudio={() => setView('studio')}
+          onResumeStudio={() => {
+            setView('studio')
+            if (!hasSeenStudioTour()) {
+              setStudioTourOpen(true)
+            }
+          }}
           onLaunchPreset={handleLaunchPreset}
           onStartBeginner={handleStartBeginner}
           onOpenGuide={handleOpenGuide}
@@ -897,6 +948,7 @@ export default function App() {
             setSettingsOpen(false)
             setBtOpen(false)
             setFocusMode(false)
+            setStudioTourOpen(false)
             setView('home')
           }}
           onEnterFocus={() => setFocusMode(true)}
@@ -1108,6 +1160,15 @@ export default function App() {
         onClose={() => setBtOpen(false)}
         onOpenTrack={onOpenTrackUrl}
         clsBtn={clsBtn}
+      />
+
+      <StudioTourOverlay
+        open={studioTourOpen && !guideOpen && !focusMode && isLandscape}
+        hasActiveExercise={activeExercise !== null}
+        onFinish={handleCloseStudioTour}
+        onSkip={handleCloseStudioTour}
+        clsBtn={clsBtn}
+        clsBtnPrimary={clsBtnPrimary}
       />
 
       {onboardingModal}

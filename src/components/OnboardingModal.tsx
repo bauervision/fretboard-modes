@@ -8,6 +8,7 @@ export type OnboardingModalProps = {
   open: boolean
   onClose: () => void
   onStartBeginner: () => void
+  onStartStudioTour: () => void
   onExploreHome: () => void
   clsBtn: string
   clsBtnPrimary: string
@@ -233,6 +234,7 @@ export function OnboardingModal({
   open,
   onClose,
   onStartBeginner,
+  onStartStudioTour,
   onExploreHome,
   clsBtn,
   clsBtnPrimary,
@@ -283,13 +285,23 @@ export function OnboardingModal({
 
   const footer = (
     <div className="flex items-center justify-between gap-3 w-full">
-      <button
-        type="button"
-        onClick={onClose}
-        className="text-xs font-medium text-white/50 hover:text-white/85 transition-colors cursor-pointer"
-      >
-        Skip guide
-      </button>
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={onClose}
+          className="text-xs font-medium text-white/50 hover:text-white/85 transition-colors cursor-pointer"
+        >
+          Skip guide
+        </button>
+
+        <button
+          type="button"
+          onClick={onStartStudioTour}
+          className="inline-flex items-center gap-1 text-xs font-semibold text-[#7ef0f4] hover:text-white transition-colors cursor-pointer"
+        >
+          <span>▶ Take Live Studio Tour</span>
+        </button>
+      </div>
 
       <div className="flex items-center gap-2">
         <span className="text-[11px] font-mono text-white/45 mr-1">

@@ -52,6 +52,26 @@ function iconBtnClass(base: string) {
   return `${base} inline-flex items-center justify-center px-1.5 lg:px-2.5 py-2 cursor-pointer disabled:cursor-not-allowed`
 }
 
+function HomeIcon() {
+  return (
+    <svg
+      width="17"
+      height="17"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.1"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <path d="M3 10.5 12 3l9 7.5" />
+      <path d="M5 9.5V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1V9.5" />
+    </svg>
+  )
+}
+
 function MusicNoteIcon() {
   return (
     <svg
@@ -302,62 +322,61 @@ export function HeaderBar({
           <div className="flex items-end gap-1.5 shrink-0">
             <button
               type="button"
+              data-tour="home-btn"
               onClick={onGoHome}
               title="Back to Home"
               aria-label="Back to Home"
-              className="group flex items-center gap-2 self-center pr-1.5 lg:pr-2.5 border-r border-white/10 rounded-xl hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent-root)] cursor-pointer transition-opacity shrink-0"
+              className="group self-center inline-flex items-center gap-1.5 rounded-xl border border-white/14 bg-white/[0.06] hover:bg-[color:var(--accent-root)]/16 hover:border-[color:var(--accent-root)]/55 text-white/85 hover:text-[#7ef0f4] px-2 py-2 mr-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent-root)] cursor-pointer transition-all shrink-0"
             >
-              <div className="w-8 h-8 rounded-xl overflow-hidden border border-white/15 group-hover:border-[color:var(--accent-root)]/50 bg-[#070d16] shadow-[0_0_18px_rgba(31,164,169,0.2)] shrink-0 transition-colors">
-                <img
-                  src="/Icon.png"
-                  alt=""
-                  className="w-full h-full object-cover"
-                  draggable={false}
-                />
-              </div>
-              <div className="hidden xl:flex flex-col items-start leading-tight">
-                <span className="text-sm font-bold tracking-tight text-white group-hover:text-[#7ef0f4] transition-colors">
-                  Fretboard Modes
-                </span>
-                <span className="text-[10px] font-medium uppercase tracking-widest text-white/45 group-hover:text-white/70 transition-colors">
-                  ← Home
-                </span>
-              </div>
+              <HomeIcon />
+              <span className="hidden xl:inline text-xs font-semibold tracking-tight">
+                Home
+              </span>
             </button>
 
-            <ScaleControls
-              root={root}
-              scale={scale}
-              onRootChange={onRootChange}
-              onScaleChange={onScaleChange}
-              compact
-              hasBtForKey={hasBtForKey}
-            />
-
-            <TuningToggle tuning={tuning} onChange={onTuningChange} />
-
-            <button
-              type="button"
-              onClick={onOpenBackingTrack}
-              className={`${clsIconBtn} ${
-                drumJamPlaying
-                  ? '!border-[color:var(--accent-root)]/70 !bg-[color:var(--accent-root)]/20 !text-[#7ef0f4] shadow-[0_0_12px_rgba(40,211,217,0.3)]'
-                  : ''
-              }`}
-              title={btTitle}
-              aria-label="Open drum kit and backing tracks"
+            <div
+              data-tour="key-scale-tuning"
+              className="flex items-end gap-1.5 shrink-0"
             >
-              <MusicNoteIcon />
-            </button>
+              <ScaleControls
+                root={root}
+                scale={scale}
+                onRootChange={onRootChange}
+                onScaleChange={onScaleChange}
+                compact
+                hasBtForKey={hasBtForKey}
+              />
+
+              <TuningToggle tuning={tuning} onChange={onTuningChange} />
+
+              <button
+                type="button"
+                onClick={onOpenBackingTrack}
+                className={`${clsIconBtn} ${
+                  drumJamPlaying
+                    ? '!border-[color:var(--accent-root)]/70 !bg-[color:var(--accent-root)]/20 !text-[#7ef0f4] shadow-[0_0_12px_rgba(40,211,217,0.3)]'
+                    : ''
+                }`}
+                title={btTitle}
+                aria-label="Open drum kit and backing tracks"
+              >
+                <MusicNoteIcon />
+              </button>
+            </div>
           </div>
 
           {/* CENTER: unified position stepper & span selector */}
           <div className="flex-1 flex items-center justify-center shrink-0">
-            {positionStepper}
+            <div data-tour="position-span" className="inline-flex">
+              {positionStepper}
+            </div>
           </div>
 
           {/* RIGHT: licks/drills + guide + settings + focus */}
-          <div className="flex items-center gap-1 lg:gap-1.5 shrink-0">
+          <div
+            data-tour="licks-and-tools"
+            className="flex items-center gap-1 lg:gap-1.5 shrink-0"
+          >
             <button
               type="button"
               onClick={onOpenExercises}

@@ -119,7 +119,7 @@ export default function Fretboard({
       style={{ height: typeof height === 'number' ? `${height}px` : height }}
     >
       {/* Main fretboard surface */}
-      <div className="flex-1 min-h-0 flex items-stretch">
+      <div data-tour="fretboard" className="flex-1 min-h-0 flex items-stretch">
         {/* Left string-name gutter (separate from open-string scale notes) */}
         <div
           className="w-8 shrink-0 grid pr-2 select-none"
