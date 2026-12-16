@@ -426,16 +426,16 @@ export function HomeScreen({
                       <ChordsGridIcon />
                     </span>
                     <span className="text-sm font-bold tracking-tight text-white truncate">
-                      Basic Chords
+                      Chords
                     </span>
                   </div>
                   <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md border border-[color:var(--accent-root)]/40 bg-[color:var(--accent-root)]/15 text-[#7ef0f4] whitespace-nowrap shrink-0">
-                    C – B
+                    C–B + Jazz
                   </span>
                 </div>
                 <p className="mt-1 text-xs leading-snug text-white/70">
-                  Learn C, D, E, F, G, A &amp; B chords with fingers or notes
-                  &amp; strum audio.
+                  Basic C–B up the neck plus 7ths, m7add9 &amp; jazz chords in
+                  all 12 keys.
                 </p>
               </div>
 

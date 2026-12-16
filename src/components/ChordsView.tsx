@@ -4,12 +4,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { guitarAudio } from '../utils/audio'
 import {
   BASIC_CHORDS,
+  CHORD_QUALITIES,
+  CHORD_ROOTS,
+  computeChordFretWindow,
   FINGER_NAMES,
-  getBasicChord,
+  formatChordDisplayName,
+  getChordFormulaChips,
+  getChordVoicings,
   getStrumNotesLowToHigh,
+  NECK_ZONES,
+  pickVoicingForNeckZone,
   type BasicChordId,
   type ChordDisplayMode,
+  type ChordQualityId,
+  type ChordRootId,
   type ChordStringSlot,
+  type NeckZoneId,
 } from '../utils/chords'
 import { TUNINGS } from '../utils/music'
 
@@ -21,8 +31,18 @@ export type ChordsViewProps = {
   clsBtnPrimary: string
 }
 
-const CHORD_FRET_COUNT = 7
-const INLAY_FRETS = new Set([3, 5, 7])
+type ChordBrowserMode = 'basic' | 'advanced'
+
+const SINGLE_INLAY_FRETS = new Set([3, 5, 7, 9, 15, 17])
+const DOUBLE_INLAY_FRETS = new Set([12])
+
+const TRIAD_QUALITIES = CHORD_QUALITIES.filter((q) => q.category === 'triads')
+const SEVENTH_QUALITIES = CHORD_QUALITIES.filter(
+  (q) => q.category === 'sevenths',
+)
+const EXTENDED_QUALITIES = CHORD_QUALITIES.filter(
+  (q) => q.category === 'extended',
+)
 
 function HomeIcon() {
   return (
@@ -84,6 +104,8 @@ function getDotStyle(
   displayMode: ChordDisplayMode,
   isPulsing: boolean,
 ): React.CSSProperties {
+  const isColorTone = slot.role === 'third' || slot.role === 'extension'
+
   if (slot.kind === 'open') {
     if (displayMode === 'notes') {
       if (slot.role === 'root') {
@@ -95,7 +117,7 @@ function getDotStyle(
             : '0 0 14px rgba(40,211,217,0.45)',
         }
       }
-      if (slot.role === 'third') {
+      if (isColorTone) {
         return {
           background: 'linear-gradient(135deg, #fcc558 0%, #e58e26 100%)',
           color: '#190d03',
@@ -136,7 +158,7 @@ function getDotStyle(
           : '0 0 16px rgba(40,211,217,0.52)',
       }
     }
-    if (slot.role === 'third') {
+    if (isColorTone) {
       return {
         background: 'linear-gradient(135deg, #fcc558 0%, #e58e26 100%)',
         color: '#190d03',
@@ -154,7 +176,7 @@ function getDotStyle(
     }
   }
 
-  // Fingers mode fretted dot — bright luminous teal (with subtle amber highlight for root vs non-root? Keep clear high-contrast teal for fingers!)
+  // Fingers mode fretted dot
   return {
     background:
       slot.role === 'root'
@@ -180,17 +202,36 @@ export function ChordsView({
   clsBtn,
   clsBtnPrimary,
 }: ChordsViewProps) {
-  const [chordId, setChordId] = useState<BasicChordId>('C')
+  const [browserMode, setBrowserMode] = useState<ChordBrowserMode>('basic')
+  const [rootId, setRootId] = useState<ChordRootId>('C')
+  const [qualityId, setQualityId] = useState<ChordQualityId>('major')
+  const [neckZone, setNeckZone] = useState<NeckZoneId>('open')
   const [voicingIndex, setVoicingIndex] = useState<number>(0)
   const [displayMode, setDisplayMode] = useState<ChordDisplayMode>('fingers')
+  const [fullNeck, setFullNeck] = useState<boolean>(false)
   const [pulsingStrings, setPulsingStrings] = useState<Set<number>>(
     () => new Set(),
   )
   const timersRef = useRef<number[]>([])
 
-  const chord = useMemo(() => getBasicChord(chordId), [chordId])
-  const safeVoicingIdx = Math.min(voicingIndex, chord.voicings.length - 1)
-  const voicing = chord.voicings[safeVoicingIdx] ?? chord.voicings[0]
+  const voicings = useMemo(
+    () => getChordVoicings(rootId, qualityId),
+    [rootId, qualityId],
+  )
+  const safeVoicingIdx = Math.max(
+    0,
+    Math.min(Math.max(0, voicings.length - 1), voicingIndex),
+  )
+  const voicing = voicings[safeVoicingIdx] ?? voicings[0]
+
+  const chordDisplayName = useMemo(
+    () => formatChordDisplayName(rootId, qualityId),
+    [rootId, qualityId],
+  )
+  const formulaChips = useMemo(
+    () => getChordFormulaChips(rootId, qualityId),
+    [rootId, qualityId],
+  )
 
   const clearScheduledTimers = useCallback(() => {
     for (const id of timersRef.current) {
@@ -224,14 +265,66 @@ export function ChordsView({
     timersRef.current.push(t)
   }, [])
 
-  const handleSelectChord = useCallback(
-    (nextId: BasicChordId) => {
+  const applySelection = useCallback(
+    (nextRoot: ChordRootId, nextQuality: ChordQualityId, zone: NeckZoneId) => {
       clearScheduledTimers()
       guitarAudio.stopAll()
-      setChordId(nextId)
-      setVoicingIndex(0)
+      const nextVoicings = getChordVoicings(nextRoot, nextQuality)
+      const nextIdx = pickVoicingForNeckZone(nextVoicings, zone)
+      setRootId(nextRoot)
+      setQualityId(nextQuality)
+      setVoicingIndex(nextIdx)
     },
     [clearScheduledTimers],
+  )
+
+  const handleSwitchBrowserMode = useCallback(
+    (nextMode: ChordBrowserMode) => {
+      setBrowserMode(nextMode)
+      if (nextMode === 'basic') {
+        const isBasicRoot = BASIC_CHORDS.some((c) => c.id === rootId)
+        const resolvedRoot: ChordRootId = isBasicRoot ? rootId : 'C'
+        applySelection(resolvedRoot, 'major', neckZone)
+      }
+    },
+    [rootId, neckZone, applySelection],
+  )
+
+  const handleSelectRoot = useCallback(
+    (nextRoot: ChordRootId) => {
+      applySelection(nextRoot, qualityId, neckZone)
+    },
+    [qualityId, neckZone, applySelection],
+  )
+
+  const handleSelectQuality = useCallback(
+    (nextQuality: ChordQualityId) => {
+      applySelection(rootId, nextQuality, neckZone)
+    },
+    [rootId, neckZone, applySelection],
+  )
+
+  const handleSelectNeckZone = useCallback(
+    (nextZone: NeckZoneId) => {
+      clearScheduledTimers()
+      guitarAudio.stopAll()
+      setNeckZone(nextZone)
+      setVoicingIndex(pickVoicingForNeckZone(voicings, nextZone))
+    },
+    [voicings, clearScheduledTimers],
+  )
+
+  const handleStepVoicing = useCallback(
+    (delta: number) => {
+      if (voicings.length <= 1) return
+      clearScheduledTimers()
+      guitarAudio.stopAll()
+      const nextIdx =
+        (safeVoicingIdx + delta + voicings.length) % voicings.length
+      setVoicingIndex(nextIdx)
+      setNeckZone('all')
+    },
+    [voicings.length, safeVoicingIdx, clearScheduledTimers],
   )
 
   const handlePlaySingleSlot = useCallback(
@@ -251,6 +344,7 @@ export function ChordsView({
 
   const handleStrum = useCallback(
     (staggerMs: number) => {
+      if (!voicing) return
       clearScheduledTimers()
       guitarAudio.stopAll()
 
@@ -274,7 +368,7 @@ export function ChordsView({
     [voicing, clearScheduledTimers, triggerPulse],
   )
 
-  // Keyboard shortcuts: Left/Right arrows step through C-D-E-F-G-A-B, Space strums
+  // Keyboard shortcuts: Left/Right step chords, Up/Down step neck positions, Space strums
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName
@@ -282,15 +376,34 @@ export function ChordsView({
 
       if (e.key === 'ArrowRight') {
         e.preventDefault()
-        const idx = BASIC_CHORDS.findIndex((c) => c.id === chordId)
-        const next = BASIC_CHORDS[(idx + 1) % BASIC_CHORDS.length]
-        if (next) handleSelectChord(next.id)
+        if (browserMode === 'basic') {
+          const idx = BASIC_CHORDS.findIndex((c) => c.id === rootId)
+          const next = BASIC_CHORDS[(idx + 1) % BASIC_CHORDS.length]
+          if (next) handleSelectRoot(next.id)
+        } else {
+          const idx = CHORD_ROOTS.findIndex((r) => r.id === rootId)
+          const next = CHORD_ROOTS[(idx + 1) % CHORD_ROOTS.length]
+          if (next) handleSelectRoot(next.id)
+        }
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault()
-        const idx = BASIC_CHORDS.findIndex((c) => c.id === chordId)
-        const prev =
-          BASIC_CHORDS[(idx - 1 + BASIC_CHORDS.length) % BASIC_CHORDS.length]
-        if (prev) handleSelectChord(prev.id)
+        if (browserMode === 'basic') {
+          const idx = BASIC_CHORDS.findIndex((c) => c.id === rootId)
+          const prev =
+            BASIC_CHORDS[(idx - 1 + BASIC_CHORDS.length) % BASIC_CHORDS.length]
+          if (prev) handleSelectRoot(prev.id)
+        } else {
+          const idx = CHORD_ROOTS.findIndex((r) => r.id === rootId)
+          const prev =
+            CHORD_ROOTS[(idx - 1 + CHORD_ROOTS.length) % CHORD_ROOTS.length]
+          if (prev) handleSelectRoot(prev.id)
+        }
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault()
+        handleStepVoicing(1)
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault()
+        handleStepVoicing(-1)
       } else if (e.key === ' ') {
         e.preventDefault()
         handleStrum(32)
@@ -299,26 +412,46 @@ export function ChordsView({
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [chordId, handleSelectChord, handleStrum])
+  }, [browserMode, rootId, handleSelectRoot, handleStepVoicing, handleStrum])
+
+  const fretWindow = useMemo(
+    () =>
+      voicing
+        ? computeChordFretWindow(voicing, fullNeck)
+        : { startFret: 0, endFret: 7 },
+    [voicing, fullNeck],
+  )
+
+  const frets = useMemo(() => {
+    const arr: number[] = []
+    for (let f = fretWindow.startFret; f <= fretWindow.endFret; f++) {
+      arr.push(f)
+    }
+    return arr
+  }, [fretWindow])
 
   const activeFrets = useMemo(() => {
     const set = new Set<number>()
+    if (!voicing) return set
     for (const s of voicing.strings) {
       if (s.kind !== 'muted') set.add(s.fret)
     }
     return set
   }, [voicing])
 
-  const colCount = CHORD_FRET_COUNT + 1 // Open (0) + frets 1..7
+  if (!voicing) return null
+
+  const colCount = frets.length
+  const hasNutColumn = fretWindow.startFret === 0
   const stringLabels = TUNINGS.standard.displayLabelsHighToLow
 
   return (
-    <div className="h-screen overflow-hidden fm-studio-bg text-white flex flex-col px-3.5 py-2.5 gap-2">
-      {/* TOP HEADER: Home + Chord Selector (C-D-E-F-G-A-B) + Fingers/Notes Toggle */}
-      <header className={`${clsPanel} shrink-0 px-3 py-2`}>
+    <div className="h-screen overflow-hidden fm-studio-bg text-white flex flex-col px-3.5 py-2 gap-1.5">
+      {/* ROW 1 HEADER: Home + Basic/All Chords + Chord Selector + Fingers/Notes + Guide */}
+      <header className={`${clsPanel} shrink-0 px-2.5 py-1.5`}>
         <div className="flex items-center justify-between gap-2 flex-nowrap overflow-x-auto">
-          {/* Left: Home icon + title */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Left: Home icon + Basic / All Chords mode toggle */}
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -336,74 +469,154 @@ export function ChordsView({
               </span>
             </button>
 
-            <div className="hidden lg:flex flex-col leading-tight">
-              <span className="text-xs font-bold tracking-tight text-white">
-                Basic Chords
-              </span>
-              <span className="text-[10px] text-white/45">Standard Tuning</span>
+            <div
+              className="inline-flex rounded-xl border border-white/12 bg-[#070d16]/85 p-0.5 shrink-0"
+              role="group"
+              aria-label="Chord library complexity"
+            >
+              <button
+                type="button"
+                aria-pressed={browserMode === 'basic'}
+                onClick={() => handleSwitchBrowserMode('basic')}
+                title="Simple C, D, E, F, G, A, B major chords"
+                className={`px-2 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                  browserMode === 'basic'
+                    ? 'bg-[color:var(--accent-root)]/25 text-[#7ef0f4] border border-[color:var(--accent-root)]/45'
+                    : 'text-white/60 hover:text-white border border-transparent'
+                }`}
+              >
+                Basic
+              </button>
+              <button
+                type="button"
+                aria-pressed={browserMode === 'advanced'}
+                onClick={() => handleSwitchBrowserMode('advanced')}
+                title="All 12 keys and 23 chord types (7ths, add9, m7add9, maj9, 7#9, m11, 13...)"
+                className={`px-2 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                  browserMode === 'advanced'
+                    ? 'bg-[color:var(--accent-character)]/25 text-[color:var(--accent-character-glow)] border border-[color:var(--accent-character)]/45'
+                    : 'text-white/60 hover:text-white border border-transparent'
+                }`}
+              >
+                All Chords
+              </button>
             </div>
           </div>
 
-          {/* Center: 7 Basic Chord Buttons (C, D, E, F, G, A, B) */}
-          <div
-            className="flex items-center gap-1 rounded-xl border border-white/12 bg-[#070d16]/85 p-1 shrink-0"
-            role="tablist"
-            aria-label="Select basic chord"
-          >
-            {BASIC_CHORDS.map((c) => {
-              const active = c.id === chordId
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => handleSelectChord(c.id)}
-                  className={`min-w-[36px] sm:min-w-[42px] px-2.5 py-1 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
-                    active
-                      ? 'bg-gradient-to-b from-[#3ad6dc] to-[#1fa4a9] text-[#041115] shadow-[0_0_14px_rgba(40,211,217,0.45)]'
-                      : 'text-white/75 hover:text-white hover:bg-white/10'
-                  }`}
+          {/* Center: Basic C–B tabs OR All-12-Keys + 23-Quality selector */}
+          {browserMode === 'basic' ? (
+            <div
+              className="flex items-center gap-1 rounded-xl border border-white/12 bg-[#070d16]/85 p-0.5 shrink-0"
+              role="tablist"
+              aria-label="Select basic chord"
+            >
+              {BASIC_CHORDS.map((c) => {
+                const active = c.id === (rootId as BasicChordId)
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => handleSelectRoot(c.id)}
+                    className={`min-w-[34px] sm:min-w-[40px] px-2 py-1 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                      active
+                        ? 'bg-gradient-to-b from-[#3ad6dc] to-[#1fa4a9] text-[#041115] shadow-[0_0_14px_rgba(40,211,217,0.45)]'
+                        : 'text-white/75 hover:text-white hover:bg-white/10'
+                    }`}
+                  >
+                    {c.id}
+                  </button>
+                )
+              })}
+            </div>
+          ) : (
+            <div className="flex items-center gap-1.5 shrink-0">
+              <div className="inline-flex items-center rounded-xl border border-white/14 bg-[#070d16]/90 px-1.5 py-0.5 gap-1">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-white/45 pl-1">
+                  Key
+                </span>
+                <select
+                  aria-label="Chord root key"
+                  value={rootId}
+                  onChange={(e) =>
+                    handleSelectRoot(e.target.value as ChordRootId)
+                  }
+                  className="bg-transparent text-white text-xs sm:text-sm font-bold px-1 py-0.5 focus:outline-none cursor-pointer"
                 >
-                  {c.id}
-                </button>
-              )
-            })}
-          </div>
-
-          {/* Right: Voicing variant (Easy/Barre when available) + Fingers/Notes toggle + Guide */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            {chord.voicings.length > 1 ? (
-              <div
-                className="inline-flex rounded-xl border border-white/12 bg-[#070d16]/85 p-0.5 shrink-0"
-                role="group"
-                aria-label="Chord voicing difficulty"
-              >
-                {chord.voicings.map((v, idx) => {
-                  const active = idx === safeVoicingIdx
-                  return (
-                    <button
-                      key={v.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => {
-                        clearScheduledTimers()
-                        setVoicingIndex(idx)
-                      }}
-                      className={`px-2 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                        active
-                          ? 'bg-[color:var(--accent-character)]/25 text-[color:var(--accent-character-glow)] border border-[color:var(--accent-character)]/45'
-                          : 'text-white/55 hover:text-white border border-transparent'
-                      }`}
+                  {CHORD_ROOTS.map((r) => (
+                    <option
+                      key={r.id}
+                      value={r.id}
+                      className="bg-[#0b1320] text-white"
                     >
-                      {v.label}
-                    </button>
-                  )
-                })}
+                      {r.label}
+                    </option>
+                  ))}
+                </select>
               </div>
-            ) : null}
 
-            {/* Primary Fingers vs Notes Toggle */}
+              <div className="inline-flex items-center rounded-xl border border-[color:var(--accent-character)]/40 bg-[#070d16]/90 px-1.5 py-0.5 gap-1">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[color:var(--accent-character-glow)]/80 pl-1">
+                  Type
+                </span>
+                <select
+                  aria-label="Chord quality"
+                  value={qualityId}
+                  onChange={(e) =>
+                    handleSelectQuality(e.target.value as ChordQualityId)
+                  }
+                  className="bg-transparent text-white text-xs sm:text-sm font-semibold px-1 py-0.5 focus:outline-none cursor-pointer"
+                >
+                  <optgroup
+                    label="Triads & Suspended"
+                    className="bg-[#0b1320] text-white/60"
+                  >
+                    {TRIAD_QUALITIES.map((q) => (
+                      <option
+                        key={q.id}
+                        value={q.id}
+                        className="bg-[#0b1320] text-white"
+                      >
+                        {q.name} {q.symbol ? `(${q.symbol})` : ''}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup
+                    label="Sevenths & Sixths"
+                    className="bg-[#0b1320] text-white/60"
+                  >
+                    {SEVENTH_QUALITIES.map((q) => (
+                      <option
+                        key={q.id}
+                        value={q.id}
+                        className="bg-[#0b1320] text-white"
+                      >
+                        {q.name} ({q.symbol})
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup
+                    label="Extended & Jazz Color"
+                    className="bg-[#0b1320] text-white/60"
+                  >
+                    {EXTENDED_QUALITIES.map((q) => (
+                      <option
+                        key={q.id}
+                        value={q.id}
+                        className="bg-[#0b1320] text-white"
+                      >
+                        {q.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
+              </div>
+            </div>
+          )}
+
+          {/* Right: Fingers | Notes toggle + Guide */}
+          <div className="flex items-center gap-1.5 shrink-0">
             <div
               className="inline-flex rounded-xl border border-[color:var(--accent-root)]/35 bg-[#070d16]/90 p-0.5 shrink-0"
               role="group"
@@ -426,7 +639,7 @@ export function ChordsView({
                 type="button"
                 aria-pressed={displayMode === 'notes'}
                 onClick={() => setDisplayMode('notes')}
-                title="Show the musical note names (C, E, G...) that make up the chord"
+                title="Show the musical note names that make up the chord"
                 className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
                   displayMode === 'notes'
                     ? 'bg-[color:var(--accent-root)]/28 text-[#7ef0f4] border border-[color:var(--accent-root)]/50'
@@ -450,10 +663,117 @@ export function ChordsView({
         </div>
       </header>
 
+      {/* ROW 2 SUB-BAR: Neck Zone Lock + Up-the-Neck Position Stepper + Zoom/Full Neck */}
+      <div
+        className={`${clsPanel} shrink-0 px-2.5 py-1 flex items-center justify-between gap-2 flex-nowrap overflow-x-auto text-xs`}
+      >
+        {/* Neck Zone Anchor Pills: keep C -> D -> E -> F -> G -> A -> B in the same neck region! */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span className="hidden lg:inline text-[10px] font-semibold uppercase tracking-widest text-white/45 whitespace-nowrap">
+            Neck Zone
+          </span>
+          <div
+            className="inline-flex rounded-lg border border-white/10 bg-[#070d16]/85 p-0.5"
+            role="group"
+            aria-label="Neck position zone"
+          >
+            {NECK_ZONES.map((z) => {
+              const active = neckZone === z.id
+              return (
+                <button
+                  key={z.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => handleSelectNeckZone(z.id)}
+                  title={`Show every chord in ${z.label} so you can compare C, D, E... up the neck`}
+                  className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                    active
+                      ? 'bg-[color:var(--accent-root)]/24 text-[#7ef0f4] border border-[color:var(--accent-root)]/45'
+                      : 'text-white/55 hover:text-white border border-transparent'
+                  }`}
+                >
+                  <span className="hidden sm:inline">{z.label}</span>
+                  <span className="sm:hidden">{z.shortLabel}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* Up-the-Neck Voicing Stepper (< Pos 2 / 6 · Fret 3 · A-Shape Barre >) */}
+        <div className="inline-flex items-center gap-1 rounded-lg border border-white/12 bg-[#070d16]/90 px-1 py-0.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => handleStepVoicing(-1)}
+            disabled={voicings.length <= 1}
+            aria-label="Previous neck position"
+            title="Lower position down the neck (↓)"
+            className="px-1.5 py-0.5 rounded text-xs font-bold text-white/75 hover:text-white hover:bg-white/10 disabled:opacity-30 cursor-pointer transition-colors"
+          >
+            ‹
+          </button>
+          <span className="px-1.5 text-[11px] font-medium text-white/90 whitespace-nowrap select-none">
+            <span className="font-mono font-bold text-[#7ef0f4]">
+              Pos {safeVoicingIdx + 1}/{voicings.length}
+            </span>
+            <span className="text-white/40 mx-1.5">·</span>
+            <span className="text-white/85">
+              {voicing.minFret === 0
+                ? voicing.shapeName
+                : `Fret ${voicing.minFret} (${voicing.shapeName})`}
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={() => handleStepVoicing(1)}
+            disabled={voicings.length <= 1}
+            aria-label="Next neck position"
+            title="Higher position up the neck (↑)"
+            className="px-1.5 py-0.5 rounded text-xs font-bold text-white/75 hover:text-white hover:bg-white/10 disabled:opacity-30 cursor-pointer transition-colors"
+          >
+            ›
+          </button>
+        </div>
+
+        {/* Zoomed (8 frets) vs Full Neck (17 frets) Toggle */}
+        <div
+          className="inline-flex rounded-lg border border-white/10 bg-[#070d16]/85 p-0.5 shrink-0"
+          role="group"
+          aria-label="Fretboard view range"
+        >
+          <button
+            type="button"
+            aria-pressed={!fullNeck}
+            onClick={() => setFullNeck(false)}
+            title="Zoomed 8-fret window centered on the active chord"
+            className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
+              !fullNeck
+                ? 'bg-white/14 text-white'
+                : 'text-white/55 hover:text-white'
+            }`}
+          >
+            Zoom
+          </button>
+          <button
+            type="button"
+            aria-pressed={fullNeck}
+            onClick={() => setFullNeck(true)}
+            title="Full 17-fret neck view to see where this chord sits relative to Open"
+            className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
+              fullNeck
+                ? 'bg-white/14 text-white'
+                : 'text-white/55 hover:text-white'
+            }`}
+          >
+            Full Neck
+          </button>
+        </div>
+      </div>
+
       {/* HERO CENTER: HORIZONTAL CHORD FRETBOARD (Same top-to-bottom orientation: e on top, E on bottom) */}
       <div className="flex-1 min-h-0 flex flex-col">
         <div className="flex-1 min-h-0 flex items-stretch">
-          {/* Left string gutter: string letter + Mute (×) or Open (○) indicator */}
+          {/* Left string gutter: string letter + Mute (×) or active indicator */}
           <div
             className="w-12 sm:w-14 shrink-0 grid pr-2 select-none"
             style={{ gridTemplateRows: 'repeat(6, minmax(0, 1fr))' }}
@@ -470,8 +790,8 @@ export function ChordsView({
                     isMuted
                       ? `${label} string — muted (do not strum)`
                       : slot.kind === 'open'
-                        ? `${label} string — play open (${slot.note})`
-                        : `${label} string — fret ${slot.fret}, finger ${slot.finger} (${FINGER_NAMES[slot.finger]}), note ${slot.note}`
+                        ? `${label} string — play open (${slot.note}, ${slot.interval})`
+                        : `${label} string — fret ${slot.fret}, finger ${slot.finger} (${FINGER_NAMES[slot.finger]}), note ${slot.note} (${slot.interval})`
                   }
                 >
                   {isMuted ? (
@@ -507,15 +827,46 @@ export function ChordsView({
             })}
           </div>
 
-          {/* Horizontal Ebony Neck (Open + Frets 1..7) */}
+          {/* Horizontal Ebony Neck (Dynamic Zoom Window or Full 17-Fret Neck) */}
           <div className="relative flex-1 min-w-0 h-full">
-            {/* Ebony fingerboard backing for frets 1..7 */}
+            {/* Ebony fingerboard backing */}
             <div
-              className="pointer-events-none absolute top-0 bottom-0 right-0 rounded-r-2xl fm-neck-surface"
-              style={{ left: `${(1 / colCount) * 100}%` }}
+              className={`pointer-events-none absolute top-0 bottom-0 right-0 fm-neck-surface ${
+                hasNutColumn ? 'rounded-r-2xl' : 'rounded-2xl'
+              }`}
+              style={{
+                left: hasNutColumn ? `${(1 / colCount) * 100}%` : '0%',
+              }}
             />
 
-            {/* Pearl fret inlays (3, 5, 7) */}
+            {/* Full-neck spotlight veil so the active chord frets pop immediately */}
+            {fullNeck ? (
+              <div
+                className="pointer-events-none absolute inset-0 grid rounded-r-2xl overflow-hidden"
+                style={{
+                  gridTemplateColumns: `repeat(${colCount}, minmax(0, 1fr))`,
+                }}
+                aria-hidden="true"
+              >
+                {frets.map((fret) => {
+                  const inChordBand =
+                    activeFrets.has(fret) ||
+                    (fret >= voicing.minFret && fret <= voicing.maxFret)
+                  return (
+                    <div
+                      key={`veil-${fret}`}
+                      style={{
+                        backgroundColor: inChordBand
+                          ? 'transparent'
+                          : 'rgba(2, 5, 11, 0.45)',
+                      }}
+                    />
+                  )
+                })}
+              </div>
+            ) : null}
+
+            {/* Pearl fret inlays (3, 5, 7, 9, 12 double, 15, 17) */}
             <div
               className="pointer-events-none absolute inset-0 grid"
               style={{
@@ -523,13 +874,18 @@ export function ChordsView({
               }}
               aria-hidden="true"
             >
-              {Array.from({ length: colCount }, (_, fret) => (
+              {frets.map((fret) => (
                 <div
                   key={`inlay-${fret}`}
-                  className="relative flex items-center justify-center"
+                  className="relative flex flex-col items-center justify-center gap-8"
                 >
-                  {INLAY_FRETS.has(fret) ? (
+                  {SINGLE_INLAY_FRETS.has(fret) ? (
                     <span className="w-3.5 h-3.5 rounded-full bg-white/[0.11] border border-white/[0.08]" />
+                  ) : DOUBLE_INLAY_FRETS.has(fret) ? (
+                    <>
+                      <span className="w-3.5 h-3.5 rounded-full bg-white/[0.14] border border-white/[0.1]" />
+                      <span className="w-3.5 h-3.5 rounded-full bg-white/[0.14] border border-white/[0.1]" />
+                    </>
                   ) : null}
                 </div>
               ))}
@@ -574,10 +930,11 @@ export function ChordsView({
               className="pointer-events-none absolute inset-0"
               aria-hidden="true"
             >
-              {Array.from({ length: colCount }, (_, fret) => {
-                if (fret === 0) return null
-                const isNut = fret === 1
-                const leftPct = (fret / colCount) * 100
+              {frets.map((fret, colIdx) => {
+                if (colIdx === 0) return null
+                const isNut = hasNutColumn && fret === 1
+                const isOctaveLine = fret === 12
+                const leftPct = (colIdx / colCount) * 100
                 return (
                   <div
                     key={`wire-${fret}`}
@@ -588,7 +945,9 @@ export function ChordsView({
                       transform: 'translateX(-50%)',
                       background: isNut
                         ? 'linear-gradient(180deg, #f3f7fa 0%, #c8d6e0 100%)'
-                        : 'linear-gradient(180deg, rgba(185,205,220,0.38) 0%, rgba(125,148,165,0.22) 100%)',
+                        : isOctaveLine
+                          ? 'linear-gradient(180deg, rgba(40,211,217,0.45) 0%, rgba(40,211,217,0.22) 100%)'
+                          : 'linear-gradient(180deg, rgba(185,205,220,0.38) 0%, rgba(125,148,165,0.22) 100%)',
                       boxShadow: isNut
                         ? '2px 0 10px rgba(0, 0, 0, 0.55)'
                         : undefined,
@@ -599,13 +958,15 @@ export function ChordsView({
             </div>
 
             {/* Barre visual pill connecting barred strings behind dots */}
-            {voicing.barre ? (
+            {voicing.barre &&
+            voicing.barre.fret >= fretWindow.startFret &&
+            voicing.barre.fret <= fretWindow.endFret ? (
               <div
                 className="pointer-events-none absolute rounded-full border border-[#7ef0f4]/55 bg-[#28d3d9]/22 shadow-[0_0_18px_rgba(40,211,217,0.3)]"
                 style={{
-                  left: `${((voicing.barre.fret + 0.5) / colCount) * 100}%`,
+                  left: `${((voicing.barre.fret - fretWindow.startFret + 0.5) / colCount) * 100}%`,
                   transform: 'translateX(-50%)',
-                  width: '34px',
+                  width: fullNeck ? '24px' : '34px',
                   top: `${((voicing.barre.fromStringIdx + 0.16) / 6) * 100}%`,
                   height: `${((voicing.barre.toStringIdx - voicing.barre.fromStringIdx + 0.68) / 6) * 100}%`,
                 }}
@@ -622,7 +983,7 @@ export function ChordsView({
               }}
             >
               {voicing.strings.map((slot, sIdx) =>
-                Array.from({ length: colCount }, (_, fret) => {
+                frets.map((fret) => {
                   const isActiveCell =
                     slot.kind !== 'muted' && slot.fret === fret
 
@@ -638,17 +999,10 @@ export function ChordsView({
                         : String(slot.finger)
                       : slot.note
 
-                  const roleLabel =
-                    slot.role === 'root'
-                      ? 'Root'
-                      : slot.role === 'third'
-                        ? '3rd'
-                        : '5th'
-
                   const ariaText =
                     slot.kind === 'open'
-                      ? `Open ${stringLabels[sIdx]} string, note ${slot.note} (${roleLabel}) — tap to hear`
-                      : `${stringLabels[sIdx]} string, fret ${slot.fret}, finger ${slot.finger} (${FINGER_NAMES[slot.finger]}), note ${slot.note} (${roleLabel}) — tap to hear`
+                      ? `Open ${stringLabels[sIdx]} string, note ${slot.note} (${slot.interval}) — tap to hear`
+                      : `${stringLabels[sIdx]} string, fret ${slot.fret}, finger ${slot.finger} (${FINGER_NAMES[slot.finger]}), note ${slot.note} (${slot.interval}) — tap to hear`
 
                   return (
                     <div
@@ -660,7 +1014,11 @@ export function ChordsView({
                         onClick={() => handlePlaySingleSlot(slot)}
                         aria-label={ariaText}
                         title={ariaText}
-                        className={`h-[min(42px,84%)] aspect-square rounded-full flex items-center justify-center font-bold text-sm sm:text-base leading-none cursor-pointer transition-transform duration-150 hover:scale-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
+                        className={`${
+                          fullNeck
+                            ? 'h-[min(32px,82%)] text-xs'
+                            : 'h-[min(42px,84%)] text-sm sm:text-base'
+                        } aspect-square rounded-full flex items-center justify-center font-bold leading-none cursor-pointer transition-transform duration-150 hover:scale-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
                           isPulsing ? 'scale-115' : ''
                         }`}
                         style={getDotStyle(slot, displayMode, isPulsing)}
@@ -676,10 +1034,7 @@ export function ChordsView({
         </div>
 
         {/* Fret Number Row */}
-        <div
-          className="flex items-center mt-1.5 select-none"
-          aria-hidden="true"
-        >
+        <div className="flex items-center mt-1 select-none" aria-hidden="true">
           <div className="w-12 sm:w-14 shrink-0" />
           <div
             className="flex-1 grid"
@@ -687,15 +1042,20 @@ export function ChordsView({
               gridTemplateColumns: `repeat(${colCount}, minmax(0, 1fr))`,
             }}
           >
-            {Array.from({ length: colCount }, (_, fret) => {
+            {frets.map((fret) => {
               const used = activeFrets.has(fret)
+              const isOctave = fret === 12
               return (
                 <div
                   key={`c-fret-${fret}`}
-                  className={`text-center font-mono text-xs leading-none ${
+                  className={`text-center font-mono leading-none ${
+                    fullNeck ? 'text-[10px]' : 'text-xs'
+                  } ${
                     used
                       ? 'text-[#7ef0f4] font-bold'
-                      : 'text-white/30 font-medium'
+                      : isOctave
+                        ? 'text-[color:var(--accent-root-glow)]/75 font-semibold'
+                        : 'text-white/30 font-medium'
                   }`}
                 >
                   {fret === 0 ? 'Open' : fret}
@@ -706,11 +1066,11 @@ export function ChordsView({
         </div>
       </div>
 
-      {/* COMPACT BOTTOM PRACTICE BAR: Strum + Arpeggiate + Chord Formula / Finger Key + Tip */}
+      {/* COMPACT BOTTOM PRACTICE BAR: Strum + Pick 1-by-1 + Chord Formula / Finger Key + Tip */}
       <footer
-        className={`${clsPanel} shrink-0 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs`}
+        className={`${clsPanel} shrink-0 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs`}
       >
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={() => handleStrum(32)}
@@ -718,7 +1078,7 @@ export function ChordsView({
             className={`${clsBtnPrimary} inline-flex items-center gap-1.5 !py-1.5 !px-3 text-xs cursor-pointer whitespace-nowrap`}
           >
             <StrumIcon />
-            <span>Strum {chord.id}</span>
+            <span>Strum {chordDisplayName}</span>
           </button>
 
           <button
@@ -733,25 +1093,22 @@ export function ChordsView({
 
         {/* Chord Formula & Legend */}
         <div className="flex items-center gap-2 flex-wrap min-w-0">
-          <span className="font-bold text-white whitespace-nowrap">
-            {chord.name}
-          </span>
-
           <div className="flex items-center gap-1">
-            {chord.formulaNotes.map((note, i) => {
-              const role = i === 0 ? 'R' : i === 1 ? '3' : '5'
+            {formulaChips.map((chip, i) => {
+              const isRoot = chip.role === 'root'
+              const isColor = chip.role === 'third' || chip.role === 'extension'
               return (
                 <span
-                  key={`${note}-${role}`}
+                  key={`${chip.note}-${chip.interval}-${i}`}
                   className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[11px] border"
                   style={
-                    i === 0
+                    isRoot
                       ? {
                           backgroundColor: 'rgba(31, 164, 169, 0.2)',
                           borderColor: 'rgba(40, 211, 217, 0.4)',
                           color: '#7ef0f4',
                         }
-                      : i === 1
+                      : isColor
                         ? {
                             backgroundColor: 'rgba(242, 165, 65, 0.18)',
                             borderColor: 'rgba(242, 165, 65, 0.38)',
@@ -764,8 +1121,10 @@ export function ChordsView({
                           }
                   }
                 >
-                  <span className="font-bold">{note}</span>
-                  <span className="opacity-65 text-[10px]">{role}</span>
+                  <span className="font-bold">{chip.note}</span>
+                  <span className="opacity-65 text-[10px]">
+                    {chip.interval}
+                  </span>
                 </span>
               )
             })}
@@ -800,14 +1159,14 @@ export function ChordsView({
               </span>
               <span className="inline-flex items-center gap-1">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#f2a541] inline-block" />
-                3rd
+                3rd / Color
               </span>
               <span className="inline-flex items-center gap-1">
                 <span
                   className="w-2.5 h-2.5 rounded-full inline-block"
                   style={{ backgroundColor: 'var(--brand-primary)' }}
                 />
-                5th
+                5th / 7th
               </span>
             </span>
           )}
@@ -816,7 +1175,7 @@ export function ChordsView({
         {/* Plain-English Tip */}
         <p
           title={voicing.tip}
-          className="hidden xl:block text-[11px] text-white/60 truncate max-w-[340px]"
+          className="hidden xl:block text-[11px] text-white/60 truncate max-w-[330px]"
         >
           {voicing.tip}
         </p>

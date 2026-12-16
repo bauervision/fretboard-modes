@@ -1,9 +1,19 @@
 import Note from '@tonaljs/note'
 import { describe, expect, it } from 'vitest'
-import { BASIC_CHORDS, getBasicChord, getStrumNotesLowToHigh } from '../chords'
+import {
+  BASIC_CHORDS,
+  CHORD_QUALITIES,
+  CHORD_ROOTS,
+  computeChordFretWindow,
+  getBasicChord,
+  getChordFormulaChips,
+  getChordVoicings,
+  getStrumNotesLowToHigh,
+  pickVoicingForNeckZone,
+} from '../chords'
 
-describe('basic chords data model (C, D, E, F, G, A, B)', () => {
-  it('defines the 7 foundational major chords in exact order C through B', () => {
+describe('full guitar chord voicing engine (12 keys x 23 qualities x neck positions)', () => {
+  it('defines the 7 foundational major chords C through B with multiple climbing positions up the neck', () => {
     expect(BASIC_CHORDS.map((c) => c.id)).toEqual([
       'C',
       'D',
@@ -14,50 +24,126 @@ describe('basic chords data model (C, D, E, F, G, A, B)', () => {
       'B',
     ])
     expect(getBasicChord('G').name).toBe('G Major')
+
+    // C Major must walk all the way up the neck (Open -> Fret 3 A-shape -> Fret 5 G-shape -> Fret 8 E-shape -> Fret 10 D-shape -> Fret 12+)
+    const cVoicings = getChordVoicings('C', 'major')
+    expect(cVoicings.length).toBeGreaterThanOrEqual(5)
+    expect(cVoicings[0].minFret).toBe(0)
+    expect(cVoicings[cVoicings.length - 1].minFret).toBeGreaterThanOrEqual(10)
   })
 
-  it('guarantees every fretted and open string MIDI pitch matches its declared note and major triad formula', () => {
-    for (const chord of BASIC_CHORDS) {
-      const triadChromas = new Set(
-        chord.formulaNotes.map((n) => Note.chroma(n)),
-      )
-      expect(triadChromas.size).toBe(3)
+  it('guarantees every single voicing across all 12 keys x 23 qualities is mathematically valid and ergonomically playable', () => {
+    let totalVoicingsChecked = 0
 
-      for (const voicing of chord.voicings) {
-        expect(voicing.strings.length).toBe(6)
+    for (const root of CHORD_ROOTS) {
+      for (const quality of CHORD_QUALITIES) {
+        const voicings = getChordVoicings(root.id, quality.id)
+        expect(
+          voicings.length,
+          `${root.id} ${quality.id} should have at least 2 voicings up the neck`,
+        ).toBeGreaterThanOrEqual(2)
 
-        const rolesPresent = new Set<string>()
+        const allowed = new Set(quality.allowedSemitones)
 
-        for (let sIdx = 0; sIdx < voicing.strings.length; sIdx++) {
-          const slot = voicing.strings[sIdx]
-          expect(slot.displayStringIdx).toBe(sIdx)
+        for (const voicing of voicings) {
+          totalVoicingsChecked++
+          expect(voicing.strings.length).toBe(6)
 
-          if (slot.kind === 'muted') continue
+          const semitonesPresent = new Set<number>()
+          const frettedFrets: number[] = []
 
-          const declaredChroma = Note.chroma(slot.note)
-          expect(declaredChroma).toBe(slot.midi % 12)
-          expect(triadChromas.has(declaredChroma)).toBe(true)
-          rolesPresent.add(slot.role)
+          for (let sIdx = 0; sIdx < 6; sIdx++) {
+            const slot = voicing.strings[sIdx]
+            expect(slot.displayStringIdx).toBe(sIdx)
+            if (slot.kind === 'muted') continue
 
-          if (slot.kind === 'fretted') {
-            expect(slot.fret).toBeGreaterThanOrEqual(1)
-            expect(slot.fret).toBeLessThanOrEqual(7)
-            expect([1, 2, 3, 4]).toContain(slot.finger)
+            // Note name must match exact MIDI pitch class
+            const declaredChroma = Note.chroma(slot.note)
+            expect(
+              declaredChroma,
+              `${voicing.id} s${sIdx} note ${slot.note} vs midi ${slot.midi}`,
+            ).toBe(slot.midi % 12)
+
+            // Semitone relative to chord root must be permitted by this chord quality
+            const semi = (slot.midi - root.chroma + 120) % 12
+            expect(
+              allowed.has(semi),
+              `${voicing.id} s${sIdx} produced unexpected semitone ${semi} (${slot.note})`,
+            ).toBe(true)
+            semitonesPresent.add(semi)
+
+            if (slot.kind === 'fretted') {
+              expect(slot.fret).toBeGreaterThanOrEqual(1)
+              expect(slot.fret).toBeLessThanOrEqual(16)
+              expect([1, 2, 3, 4]).toContain(slot.finger)
+              frettedFrets.push(slot.fret)
+            }
+          }
+
+          // Every required chord tone must be present in the voicing
+          for (const req of quality.requiredSemitones) {
+            expect(
+              semitonesPresent.has(req),
+              `${voicing.id} missing required semitone ${req}`,
+            ).toBe(true)
+          }
+
+          // Playable hand span (<= 4 frets across fretted notes)
+          if (frettedFrets.length > 0) {
+            const span = Math.max(...frettedFrets) - Math.min(...frettedFrets)
+            expect(
+              span,
+              `${voicing.id} span ${span} exceeds 4 frets`,
+            ).toBeLessThanOrEqual(4)
           }
         }
-
-        // Every voicing must sound all 3 tones of the major triad (root, 3rd, 5th)
-        expect(rolesPresent.has('root')).toBe(true)
-        expect(rolesPresent.has('third')).toBe(true)
-        expect(rolesPresent.has('fifth')).toBe(true)
       }
     }
+
+    expect(totalVoicingsChecked).toBeGreaterThan(800)
+  })
+
+  it('produces authentic Cm7add9 (C, Eb, G, Bb, D) voicings across multiple neck positions', () => {
+    const chips = getChordFormulaChips('C', 'm7add9')
+    expect(chips.map((c) => `${c.note}:${c.interval}`)).toEqual([
+      'C:R',
+      'Eb:b3',
+      'G:5',
+      'Bb:b7',
+      'D:9',
+    ])
+
+    const voicings = getChordVoicings('C', 'm7add9')
+    expect(voicings.length).toBeGreaterThanOrEqual(3)
+    expect(voicings[0].minFret).toBeLessThanOrEqual(3)
+    expect(voicings[voicings.length - 1].minFret).toBeGreaterThanOrEqual(8)
+  })
+
+  it('tracks neck zones cleanly when moving from C to D to E in upper positions', () => {
+    const cVoicings = getChordVoicings('C', 'major')
+    const dVoicings = getChordVoicings('D', 'major')
+    const eVoicings = getChordVoicings('E', 'major')
+
+    const cLow = cVoicings[pickVoicingForNeckZone(cVoicings, 'low')]
+    const dLow = dVoicings[pickVoicingForNeckZone(dVoicings, 'low')]
+    const eLow = eVoicings[pickVoicingForNeckZone(eVoicings, 'low')]
+
+    expect(cLow.minFret).toBeGreaterThanOrEqual(3)
+    expect(dLow.minFret).toBeGreaterThanOrEqual(2)
+    expect(eLow.minFret).toBeGreaterThanOrEqual(2)
+
+    const cHigh = cVoicings[pickVoicingForNeckZone(cVoicings, 'high')]
+    expect(cHigh.minFret).toBeGreaterThanOrEqual(10)
+
+    // Zoomed window slides up cleanly for upper-neck chords
+    const win = computeChordFretWindow(cHigh, false)
+    expect(win.startFret).toBeGreaterThanOrEqual(7)
+    expect(win.endFret).toBeGreaterThanOrEqual(cHigh.maxFret)
   })
 
   it('orders strum notes strictly from lowest (thickest) string to highest (thinnest) string and excludes muted strings', () => {
     const cVoicing = getBasicChord('C').voicings[0]
     const strum = getStrumNotesLowToHigh(cVoicing)
-    // C major open has 5 played strings (A, D, G, B, e — skipping low E)
     expect(strum.length).toBe(5)
     expect(strum.map((n) => n.displayStringIdx)).toEqual([4, 3, 2, 1, 0])
     expect(strum.map((n) => n.note)).toEqual(['C', 'E', 'G', 'C', 'E'])
