@@ -816,6 +816,42 @@ export default function App() {
     }
   }, [])
 
+  const handleOpenLessonsFromHome = useCallback(() => {
+    setIsPlaying(false)
+    guitarAudio.stopAll()
+    setFocusMode(false)
+    setBtOpen(false)
+    setSettingsTab('exercises')
+    setSettingsOpen(true)
+    setView('studio')
+  }, [])
+
+  const handleOpenSavedRiffsFromHome = useCallback(() => {
+    setIsPlaying(false)
+    guitarAudio.stopAll()
+    setFocusMode(false)
+    setBtOpen(false)
+    if (savedRiffs.length > 0) {
+      handleSelectSavedRiff(savedRiffs[0])
+      setView('studio')
+      return
+    }
+    setSettingsTab('exercises')
+    setSettingsOpen(true)
+    setView('studio')
+  }, [savedRiffs, handleSelectSavedRiff])
+
+  const handleStartJamOutFromHome = useCallback(() => {
+    setIsPlaying(false)
+    guitarAudio.stopAll()
+    setFocusMode(false)
+    setSettingsOpen(false)
+    setExerciseSelection(null)
+    setPatternEnabled(true)
+    setBtOpen(true)
+    setView('studio')
+  }, [])
+
   function onOpenBackingTrack() {
     setIsPlaying(false)
     setBtOpen(true)
@@ -845,6 +881,7 @@ export default function App() {
           savedScale={scale}
           savedTuning={tuning}
           dailyRiff={todayRiff}
+          savedRiffsCount={savedRiffs.length}
           pwaInstall={pwaInstall}
           onResumeStudio={() => {
             setView('studio')
@@ -854,6 +891,9 @@ export default function App() {
           }}
           onLaunchPreset={handleLaunchPreset}
           onStartBeginner={handleStartBeginner}
+          onOpenLessons={handleOpenLessonsFromHome}
+          onStartJamOut={handleStartJamOutFromHome}
+          onOpenSavedRiffs={handleOpenSavedRiffsFromHome}
           onOpenGuide={handleOpenGuide}
           clsBtnPrimary={clsBtnPrimary}
         />

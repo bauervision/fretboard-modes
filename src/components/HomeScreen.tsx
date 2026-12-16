@@ -3,7 +3,6 @@
 import { useState } from 'react'
 import type { PwaInstallController } from '../hooks/usePwaInstall'
 import type { DailyRiffBundle } from '../utils/dailyRiff'
-import { PwaInstallBanner } from './PwaInstallBanner'
 import {
   CORE_MODE_CARDS,
   GENRE_PRESETS,
@@ -14,6 +13,7 @@ import type { TechniqueCategoryId } from '../utils/exercises'
 import { KEYS, type KeyName } from '../utils/keys'
 import { getTuningDef, type TuningId } from '../utils/music'
 import { getScaleLabel, type ScaleKey } from '../utils/scales'
+import { PwaInstallBanner } from './PwaInstallBanner'
 
 export type HomeLaunchConfig = {
   root: KeyName
@@ -29,10 +29,14 @@ export type HomeScreenProps = {
   savedScale: ScaleKey
   savedTuning: TuningId
   dailyRiff: DailyRiffBundle
+  savedRiffsCount: number
   pwaInstall: PwaInstallController
   onResumeStudio: () => void
   onLaunchPreset: (config: HomeLaunchConfig) => void
   onStartBeginner: () => void
+  onOpenLessons: () => void
+  onStartJamOut: () => void
+  onOpenSavedRiffs: () => void
   onOpenGuide: () => void
   clsBtnPrimary: string
 }
@@ -57,15 +61,95 @@ function ArrowRightIcon() {
   )
 }
 
+function CompassIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="10" />
+      <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+    </svg>
+  )
+}
+
+function SparklesIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z" />
+    </svg>
+  )
+}
+
+function BookOpenIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+      <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+    </svg>
+  )
+}
+
+function DrumJamIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M9 18V5l12-2v13" />
+      <circle cx="6" cy="18" r="3" />
+      <circle cx="18" cy="16" r="3" />
+    </svg>
+  )
+}
+
 export function HomeScreen({
   savedRoot,
   savedScale,
   savedTuning,
   dailyRiff,
+  savedRiffsCount,
   pwaInstall,
   onResumeStudio,
   onLaunchPreset,
   onStartBeginner,
+  onOpenLessons,
+  onStartJamOut,
+  onOpenSavedRiffs,
   onOpenGuide,
   clsBtnPrimary,
 }: HomeScreenProps) {
@@ -73,6 +157,7 @@ export function HomeScreen({
 
   const savedTuningDef = getTuningDef(savedTuning)
   const savedSummary = `${savedRoot} ${getScaleLabel(savedScale)} · ${savedTuningDef.shortLabel}`
+  const dailyRoot = quickKey === 'auto' ? dailyRiff.recommendedRoot : quickKey
 
   function handleGenreClick(preset: GenrePreset) {
     const resolvedKey = quickKey === 'auto' ? preset.defaultKey : quickKey
@@ -95,12 +180,12 @@ export function HomeScreen({
 
   return (
     <div className="h-screen overflow-y-auto fm-studio-bg text-white">
-      <div className="min-h-full w-full max-w-[1380px] mx-auto px-5 py-4 flex flex-col justify-between gap-4">
-        {/* TOP HERO HEADER + OPTIONAL PWA INSTALL PROMPT */}
-        <div className="shrink-0 flex flex-col gap-2.5">
-          <header className="shrink-0 fm-glass-panel rounded-2xl px-4 py-3 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-12 h-12 rounded-2xl overflow-hidden border border-white/15 bg-[#070d16] shadow-[0_0_24px_rgba(31,164,169,0.28)] shrink-0">
+      <div className="min-h-full w-full max-w-[1380px] mx-auto px-4 sm:px-5 py-3 flex flex-col justify-between gap-3">
+        {/* TOP HERO HEADER + OPTIONAL PWA INSTALL BANNER */}
+        <div className="shrink-0 flex flex-col gap-2">
+          <header className="shrink-0 fm-glass-panel rounded-2xl px-3.5 py-2 sm:py-2.5 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl overflow-hidden border border-white/15 bg-[#070d16] shadow-[0_0_24px_rgba(31,164,169,0.28)] shrink-0">
                 <img
                   src="/Icon.png"
                   alt="Fretboard Modes"
@@ -111,7 +196,7 @@ export function HomeScreen({
 
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <h1 className="text-lg font-bold tracking-tight text-white truncate">
+                  <h1 className="text-base sm:text-lg font-bold tracking-tight text-white truncate">
                     Fretboard Modes
                   </h1>
                   <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-full border border-white/12 bg-white/[0.05] text-white/55 shrink-0">
@@ -119,42 +204,14 @@ export function HomeScreen({
                   </span>
                 </div>
                 <p className="mt-0.5 text-xs text-white/60 truncate">
-                  See where to put your fingers on the neck, tap notes to hear
-                  them, and play along with TAB &amp; drums.
+                  Interactive guitar neck, step-by-step TAB lessons, daily riffs
+                  &amp; built-in studio drums.
                 </p>
               </div>
             </div>
 
-            {/* Center: Zero-height-cost Riff of the Day quick-launch pill */}
-            <button
-              type="button"
-              onClick={() =>
-                onLaunchPreset({
-                  root:
-                    quickKey === 'auto' ? dailyRiff.recommendedRoot : quickKey,
-                  scale: dailyRiff.lick.scale,
-                  tuning: dailyRiff.lick.recommendedTuning,
-                  dailyRiff,
-                })
-              }
-              title={`Play today's generated riff (${dailyRiff.dateKey})`}
-              className="hidden md:flex items-center gap-2.5 px-3 py-1.5 rounded-xl border border-[color:var(--accent-character)]/40 bg-[color:var(--accent-character)]/10 hover:bg-[color:var(--accent-character)]/18 hover:border-[color:var(--accent-character)]/65 transition-all cursor-pointer group min-w-0 max-w-[420px]"
-            >
-              <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-[color:var(--accent-character)]/25 text-[color:var(--accent-character-glow)] shrink-0">
-                Daily Riff
-              </span>
-              <span className="text-xs font-semibold text-white truncate">
-                {dailyRiff.lick.title}
-              </span>
-              <span className="text-[11px] font-mono text-[#7ef0f4] shrink-0">
-                {quickKey === 'auto' ? dailyRiff.recommendedRoot : quickKey}{' '}
-                {getScaleLabel(dailyRiff.lick.scale)}
-              </span>
-              <ArrowRightIcon />
-            </button>
-
-            <div className="flex items-center gap-2.5 shrink-0">
-              <div className="hidden xl:flex flex-col items-end leading-tight">
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="hidden xl:flex flex-col items-end leading-tight mr-1">
                 <span className="text-[10px] font-semibold uppercase tracking-widest text-white/40">
                   Last Session
                 </span>
@@ -199,7 +256,7 @@ export function HomeScreen({
               <button
                 type="button"
                 onClick={onOpenGuide}
-                title="Open Quick-Start Guide: how to read the fretboard & TAB"
+                title="Open Quick-Start Guide & Interactive Tour"
                 className="inline-flex items-center gap-1.5 rounded-xl border border-white/14 bg-white/[0.06] hover:bg-white/[0.13] hover:border-white/25 px-3 py-2 text-xs font-semibold text-white/85 hover:text-white transition-all cursor-pointer shrink-0 whitespace-nowrap"
               >
                 <span
@@ -214,7 +271,7 @@ export function HomeScreen({
               <button
                 type="button"
                 onClick={onResumeStudio}
-                className={`${clsBtnPrimary} inline-flex items-center gap-2 px-4 py-2 cursor-pointer group`}
+                className={`${clsBtnPrimary} inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 text-xs sm:text-sm cursor-pointer group whitespace-nowrap`}
               >
                 <span>Open Studio</span>
                 <ArrowRightIcon />
@@ -234,62 +291,231 @@ export function HomeScreen({
           ) : null}
         </div>
 
-        {/* MIDDLE: PICK A GENRE & JAM */}
-        <section className="shrink-0" aria-labelledby="home-genres-heading">
-          <div className="flex items-center justify-between gap-4">
+        {/* PRIMARY HUB: 4 CLEAR WAYS TO USE THE APP */}
+        <section className="shrink-0" aria-labelledby="home-start-heading">
+          <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <h2
-                id="home-genres-heading"
+                id="home-start-heading"
                 className="text-xs font-semibold uppercase tracking-widest text-[color:var(--accent-root-glow)]"
               >
-                Pick a Genre &amp; Jam
+                Where Would You Like to Start?
               </h2>
               <p className="text-xs text-white/55 mt-0.5 truncate">
-                Jump straight into the fretboard tuned and scaled for each style
+                Jump straight into a guided lesson, today&apos;s fresh riff, the
+                practice library, or a live drum jam
               </p>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            {savedRiffsCount > 0 ? (
               <button
                 type="button"
-                onClick={onStartBeginner}
-                title="Start easy in Standard tuning: A Minor Pentatonic, 1 hand box (frets 5-8), slowed to 75%"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[color:var(--accent-root)]/45 bg-[color:var(--accent-root)]/14 hover:bg-[color:var(--accent-root)]/24 hover:border-[color:var(--accent-root)]/70 px-3 py-1.5 text-xs font-semibold text-[#7ef0f4] transition-all cursor-pointer whitespace-nowrap"
+                onClick={onOpenSavedRiffs}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[color:var(--accent-character)]/45 bg-[color:var(--accent-character)]/14 hover:bg-[color:var(--accent-character)]/24 px-3 py-1.5 text-xs font-semibold text-[color:var(--accent-character-glow)] transition-all cursor-pointer shrink-0 whitespace-nowrap"
               >
                 <span aria-hidden="true">★</span>
-                <span>Beginner Start</span>
+                <span>Saved Riffs ({savedRiffsCount})</span>
               </button>
-
-              <label className="inline-flex items-center gap-2 rounded-xl border border-white/12 bg-[#070d16]/85 px-3 py-1.5 text-xs shrink-0">
-                <span className="text-white/50 font-medium uppercase tracking-wider text-[10px] whitespace-nowrap">
-                  Jam Key
-                </span>
-                <select
-                  value={quickKey}
-                  onChange={(e) =>
-                    setQuickKey(e.target.value as KeyName | 'auto')
-                  }
-                  aria-label="Jam Key"
-                  className="bg-transparent text-white font-semibold focus:outline-none cursor-pointer"
-                >
-                  <option value="auto" className="bg-[#0b1320] text-white">
-                    Genre Default
-                  </option>
-                  {KEYS.map((k) => (
-                    <option
-                      key={k}
-                      value={k}
-                      className="bg-[#0b1320] text-white"
-                    >
-                      {k}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+            ) : null}
           </div>
 
-          <div className="mt-2.5 grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="mt-2 grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {/* 1. Beginner Start */}
+            <button
+              type="button"
+              onClick={onStartBeginner}
+              className="group text-left rounded-2xl border border-[color:var(--accent-root)]/45 bg-gradient-to-b from-[color:var(--accent-root)]/15 via-[#0e1a2b]/95 to-[#0b1320]/95 hover:border-[color:var(--accent-root)]/75 hover:-translate-y-0.5 p-2.5 sm:p-3 flex flex-col justify-between transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent-root)] cursor-pointer shadow-[0_10px_28px_rgba(0,0,0,0.28)]"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-2 min-w-0">
+                    <span className="w-6 h-6 rounded-lg border border-[color:var(--accent-root)]/45 bg-[color:var(--accent-root)]/20 text-[#7ef0f4] inline-flex items-center justify-center shrink-0">
+                      <CompassIcon />
+                    </span>
+                    <span className="text-sm font-bold tracking-tight text-white truncate">
+                      Beginner Start
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border border-[color:var(--accent-root)]/45 bg-[color:var(--accent-root)]/18 text-[#7ef0f4] whitespace-nowrap shrink-0">
+                    Start Here
+                  </span>
+                </div>
+                <p className="mt-1.5 text-xs leading-snug text-white/70">
+                  Easy 1-box A Minor Pentatonic scale slowed to 75% with a
+                  guided tour.
+                </p>
+              </div>
+
+              <div className="mt-2 pt-1.5 border-t border-white/10 flex items-center justify-between gap-2 text-xs">
+                <span className="font-mono font-semibold text-[#7ef0f4] truncate">
+                  A Pentatonic · 75%
+                </span>
+                <span className="inline-flex items-center gap-1 font-semibold text-white/80 group-hover:text-white transition-colors shrink-0">
+                  Start <ArrowRightIcon />
+                </span>
+              </div>
+            </button>
+
+            {/* 2. Daily Riff */}
+            <button
+              type="button"
+              onClick={() =>
+                onLaunchPreset({
+                  root: dailyRoot,
+                  scale: dailyRiff.lick.scale,
+                  tuning: dailyRiff.lick.recommendedTuning,
+                  dailyRiff,
+                })
+              }
+              title={`Play today's generated riff (${dailyRiff.dateKey})`}
+              className="group text-left rounded-2xl border border-[color:var(--accent-character)]/40 bg-gradient-to-b from-[color:var(--accent-character)]/14 via-[#0f1929]/95 to-[#0b1320]/95 hover:border-[color:var(--accent-character)]/70 hover:-translate-y-0.5 p-2.5 sm:p-3 flex flex-col justify-between transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent-character)] cursor-pointer shadow-[0_10px_28px_rgba(0,0,0,0.28)]"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-2 min-w-0">
+                    <span className="w-6 h-6 rounded-lg border border-[color:var(--accent-character)]/45 bg-[color:var(--accent-character)]/20 text-[color:var(--accent-character-glow)] inline-flex items-center justify-center shrink-0">
+                      <SparklesIcon />
+                    </span>
+                    <span className="text-sm font-bold tracking-tight text-white truncate">
+                      Daily Riff
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border border-[color:var(--accent-character)]/45 bg-[color:var(--accent-character)]/16 text-[color:var(--accent-character-glow)] whitespace-nowrap shrink-0">
+                    New Today
+                  </span>
+                </div>
+                <p className="mt-1.5 text-xs leading-snug text-white/70">
+                  <strong className="text-white/95 font-semibold">
+                    {dailyRiff.lick.title}
+                  </strong>{' '}
+                  — fresh riff with TAB, roll new ideas &amp; save favorites.
+                </p>
+              </div>
+
+              <div className="mt-2 pt-1.5 border-t border-white/10 flex items-center justify-between gap-2 text-xs">
+                <span className="font-mono font-semibold text-[color:var(--accent-character-glow)] truncate">
+                  {dailyRoot} {getScaleLabel(dailyRiff.lick.scale)}
+                </span>
+                <span className="inline-flex items-center gap-1 font-semibold text-white/80 group-hover:text-white transition-colors shrink-0">
+                  Play <ArrowRightIcon />
+                </span>
+              </div>
+            </button>
+
+            {/* 3. Lessons & Technique Drills */}
+            <button
+              type="button"
+              onClick={onOpenLessons}
+              className="group text-left rounded-2xl fm-glass-panel hover:border-white/30 hover:-translate-y-0.5 p-2.5 sm:p-3 flex flex-col justify-between transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent-root)] cursor-pointer"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-2 min-w-0">
+                    <span className="w-6 h-6 rounded-lg border border-white/16 bg-white/[0.07] text-[#7ef0f4] inline-flex items-center justify-center shrink-0">
+                      <BookOpenIcon />
+                    </span>
+                    <span className="text-sm font-bold tracking-tight text-white truncate">
+                      Lessons &amp; Drills
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border border-white/14 bg-white/[0.06] text-white/75 whitespace-nowrap shrink-0">
+                    55+ Runs
+                  </span>
+                </div>
+                <p className="mt-1.5 text-xs leading-snug text-white/65">
+                  35 genre riffs &amp; 20 technique drills — sweeps, arpeggios,
+                  legato &amp; speed.
+                </p>
+              </div>
+
+              <div className="mt-2 pt-1.5 border-t border-white/8 flex items-center justify-between gap-2 text-xs">
+                <span className="font-mono font-semibold text-[#7ef0f4] truncate">
+                  Licks &amp; Technique Lab
+                </span>
+                <span className="inline-flex items-center gap-1 font-semibold text-white/70 group-hover:text-white transition-colors shrink-0">
+                  Browse <ArrowRightIcon />
+                </span>
+              </div>
+            </button>
+
+            {/* 4. Jam Out (Drums & Free Fretboard) */}
+            <button
+              type="button"
+              onClick={onStartJamOut}
+              className="group text-left rounded-2xl fm-glass-panel hover:border-white/30 hover:-translate-y-0.5 p-2.5 sm:p-3 flex flex-col justify-between transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent-root)] cursor-pointer"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-2 min-w-0">
+                    <span className="w-6 h-6 rounded-lg border border-white/16 bg-white/[0.07] text-[color:var(--accent-character-glow)] inline-flex items-center justify-center shrink-0">
+                      <DrumJamIcon />
+                    </span>
+                    <span className="text-sm font-bold tracking-tight text-white truncate">
+                      Jam Out
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border border-white/14 bg-white/[0.06] text-white/75 whitespace-nowrap shrink-0">
+                    Drums &amp; Tracks
+                  </span>
+                </div>
+                <p className="mt-1.5 text-xs leading-snug text-white/65">
+                  Play over the built-in studio drum kit or backing tracks on
+                  the live neck.
+                </p>
+              </div>
+
+              <div className="mt-2 pt-1.5 border-t border-white/8 flex items-center justify-between gap-2 text-xs">
+                <span className="font-mono font-semibold text-[color:var(--accent-character-glow)] truncate">
+                  7 Drum Grooves + Neck
+                </span>
+                <span className="inline-flex items-center gap-1 font-semibold text-white/70 group-hover:text-white transition-colors shrink-0">
+                  Jam <ArrowRightIcon />
+                </span>
+              </div>
+            </button>
+          </div>
+        </section>
+
+        {/* SECONDARY: QUICK-START BY MUSIC STYLE (COMPACT ROW) */}
+        <section className="shrink-0" aria-labelledby="home-genres-heading">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-baseline gap-2 min-w-0">
+              <h2
+                id="home-genres-heading"
+                className="text-xs font-semibold uppercase tracking-widest text-white/60 shrink-0"
+              >
+                Or Pick a Music Style
+              </h2>
+              <span className="hidden md:inline text-[11px] text-white/45 truncate">
+                Auto-loads a matching scale, tuning &amp; signature riff
+              </span>
+            </div>
+
+            <label className="inline-flex items-center gap-2 rounded-xl border border-white/12 bg-[#070d16]/85 px-2.5 py-1 text-xs shrink-0">
+              <span className="text-white/50 font-medium uppercase tracking-wider text-[10px] whitespace-nowrap">
+                Jam Key
+              </span>
+              <select
+                value={quickKey}
+                onChange={(e) =>
+                  setQuickKey(e.target.value as KeyName | 'auto')
+                }
+                aria-label="Jam Key"
+                className="bg-transparent text-white font-semibold focus:outline-none cursor-pointer"
+              >
+                <option value="auto" className="bg-[#0b1320] text-white">
+                  Style Default
+                </option>
+                {KEYS.map((k) => (
+                  <option key={k} value={k} className="bg-[#0b1320] text-white">
+                    {k}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
             {GENRE_PRESETS.map((preset) => {
               const effectiveKey =
                 quickKey === 'auto' ? preset.defaultKey : quickKey
@@ -301,101 +527,54 @@ export function HomeScreen({
                   key={preset.id}
                   type="button"
                   onClick={() => handleGenreClick(preset)}
-                  className="group text-left rounded-2xl fm-glass-panel p-3.5 flex flex-col justify-between transition-all duration-150 hover:border-white/28 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent-root)] cursor-pointer"
+                  title={`${preset.name}: ${preset.tagline}`}
+                  className="group text-left rounded-xl fm-glass-panel px-2.5 py-2 flex flex-col justify-between gap-1.5 transition-all duration-150 hover:border-white/28 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent-root)] cursor-pointer min-w-0"
                 >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-bold tracking-tight text-white truncate">
-                        {preset.name}
-                      </span>
-                      <span
-                        className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border whitespace-nowrap shrink-0 ${
-                          isDropD
-                            ? 'border-[color:var(--accent-character)]/45 bg-[color:var(--accent-character)]/16 text-[color:var(--accent-character-glow)]'
-                            : 'border-[color:var(--accent-root)]/40 bg-[color:var(--accent-root)]/14 text-[#7ef0f4]'
-                        }`}
-                      >
-                        {isDropD ? 'Drop D' : 'Std'}
-                      </span>
-                    </div>
-                    <p className="mt-1.5 text-xs leading-snug text-white/60 line-clamp-2">
-                      {preset.tagline}
-                    </p>
-                  </div>
-
-                  <div className="mt-3 pt-2 border-t border-white/8 flex items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-xs font-bold tracking-tight text-white group-hover:text-[#7ef0f4] transition-colors truncate">
+                      {preset.name}
+                    </span>
                     <span
-                      className={`font-mono font-semibold truncate ${
-                        isAmber
-                          ? 'text-[color:var(--accent-character-glow)]'
-                          : 'text-[#7ef0f4]'
+                      className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border whitespace-nowrap shrink-0 ${
+                        isDropD
+                          ? 'border-[color:var(--accent-character)]/45 bg-[color:var(--accent-character)]/16 text-[color:var(--accent-character-glow)]'
+                          : 'border-[color:var(--accent-root)]/40 bg-[color:var(--accent-root)]/14 text-[#7ef0f4]'
                       }`}
                     >
-                      {effectiveKey} {getScaleLabel(preset.scale)}
+                      {isDropD ? 'Drop D' : 'Std'}
                     </span>
-                    <span className="inline-flex items-center gap-1 text-white/55 group-hover:text-white transition-colors shrink-0">
-                      Jam <ArrowRightIcon />
-                    </span>
+                  </div>
+
+                  <div
+                    className={`text-[11px] font-mono font-semibold truncate ${
+                      isAmber
+                        ? 'text-[color:var(--accent-character-glow)]'
+                        : 'text-[#7ef0f4]'
+                    }`}
+                  >
+                    {effectiveKey} {getScaleLabel(preset.scale)}
                   </div>
                 </button>
               )
             })}
-
-            {/* 8th tile: Technique Lab (20 procedural exercises) */}
-            <button
-              type="button"
-              onClick={() =>
-                onLaunchPreset({
-                  root: quickKey === 'auto' ? savedRoot : quickKey,
-                  scale: savedScale,
-                  tuning: savedTuning,
-                  techniqueCategory: 'sweep_picking',
-                })
-              }
-              className="group text-left rounded-2xl border border-dashed border-[color:var(--accent-root)]/40 bg-[color:var(--accent-root)]/[0.07] hover:bg-[color:var(--accent-root)]/[0.14] hover:border-[color:var(--accent-root)]/65 p-3.5 flex flex-col justify-between transition-all duration-150 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent-root)] cursor-pointer"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-bold tracking-tight text-[#8bf2f6] truncate">
-                    Technique Lab
-                  </span>
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border border-[color:var(--accent-root)]/40 bg-[color:var(--accent-root)]/15 text-[#7ef0f4] whitespace-nowrap shrink-0">
-                    20 Drills
-                  </span>
-                </div>
-                <p className="mt-1.5 text-xs leading-snug text-white/65 line-clamp-2">
-                  Sweep picking, fast ascending arpeggios, legato bursts,
-                  picking speed &amp; string skipping.
-                </p>
-              </div>
-
-              <div className="mt-3 pt-2 border-t border-white/10 flex items-center justify-between gap-2 text-xs text-[#7ef0f4] font-semibold">
-                <span className="truncate">
-                  {quickKey === 'auto' ? savedRoot : quickKey} Sweeps &amp; Arps
-                </span>
-                <span className="inline-flex items-center gap-1 shrink-0">
-                  Train <ArrowRightIcon />
-                </span>
-              </div>
-            </button>
           </div>
         </section>
 
-        {/* BOTTOM: 7 CORE MODES STRIP */}
+        {/* BOTTOM: EXPLORE THE 7 GUITAR MODES */}
         <section className="shrink-0" aria-labelledby="home-modes-heading">
           <div className="flex items-center justify-between gap-4">
             <h2
               id="home-modes-heading"
               className="text-xs font-semibold uppercase tracking-widest text-white/55 shrink-0"
             >
-              Explore the 7 Modes
+              Explore the 7 Guitar Modes
             </h2>
             <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-white/45 truncate">
               <span
                 className="w-2 h-2 rounded-full inline-block shrink-0"
                 style={{ backgroundColor: 'var(--accent-character)' }}
               />
-              Amber badge highlights each mode&apos;s signature color tone
+              Amber badge highlights each mode&apos;s signature flavor note
             </span>
           </div>
 
