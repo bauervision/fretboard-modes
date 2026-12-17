@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { DRUM_GROOVES, getDefaultGrooveForGenre, getDrumGroove } from '../drums'
+import {
+  DRUM_GROOVES,
+  DRUM_SAMPLE_URLS,
+  getDefaultGrooveForGenre,
+  getDrumGroove,
+  getKitProfileForGenre,
+  getKitProfileForGroove,
+  type DrumVoice,
+} from '../drums'
 import { GENRE_PRESETS } from '../genres'
 
 describe('studio drum kit grooves', () => {
@@ -32,5 +40,44 @@ describe('studio drum kit grooves', () => {
     expect(getDefaultGrooveForGenre('metalcore')).toBe('metalcore')
     expect(getDefaultGrooveForGenre('jazz')).toBe('jazz')
     expect(getDefaultGrooveForGenre('funk')).toBe('funk')
+  })
+
+  it('maps every drum voice and ghost snare layer to a local studio WAV sample URL', () => {
+    const requiredVoices: readonly (DrumVoice | 'snare_ghost')[] = [
+      'kick',
+      'snare',
+      'snare_ghost',
+      'stick',
+      'hihat_closed',
+      'hihat_pedal',
+      'hihat_open',
+      'ride',
+      'ride_bell',
+      'crash',
+      'china',
+      'tom_hi',
+      'tom_mid',
+      'tom_lo',
+    ]
+
+    expect(Object.keys(DRUM_SAMPLE_URLS)).toHaveLength(requiredVoices.length)
+    for (const voice of requiredVoices) {
+      const url = DRUM_SAMPLE_URLS[voice]
+      expect(url).toMatch(/^\/samples\/drums\/[a-z_]+\.wav$/)
+    }
+  })
+
+  it('maps every genre and groove to a genre-tuned studio kit EQ profile', () => {
+    expect(getKitProfileForGenre('metalcore')).toBe('modern_metal')
+    expect(getKitProfileForGenre('nu_metal')).toBe('modern_metal')
+    expect(getKitProfileForGenre('jazz')).toBe('warm_jazz')
+    expect(getKitProfileForGenre('classic_rock')).toBe('studio_rock')
+    expect(getKitProfileForGenre('funk')).toBe('studio_rock')
+
+    for (const groove of DRUM_GROOVES) {
+      expect(['modern_metal', 'studio_rock', 'warm_jazz']).toContain(
+        getKitProfileForGroove(groove.id),
+      )
+    }
   })
 })

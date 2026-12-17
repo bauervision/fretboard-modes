@@ -31,6 +31,9 @@ export type HeaderBarProps = {
   onOpenExercises: () => void
   onOpenGuide: () => void
   hasActiveExercise: boolean
+  jamDrummerOpen?: boolean
+  jamDrummerActive?: boolean
+  onToggleJamDrummer?: () => void
   onGoHome: () => void
 
   onEnterFocus: () => void
@@ -231,6 +234,9 @@ export function HeaderBar({
   onOpenExercises,
   onOpenGuide,
   hasActiveExercise,
+  jamDrummerOpen = false,
+  jamDrummerActive = false,
+  onToggleJamDrummer,
   onGoHome,
   onEnterFocus,
   onExitFocus,
@@ -377,6 +383,31 @@ export function HeaderBar({
             data-tour="licks-and-tools"
             className="flex items-center gap-1 lg:gap-1.5 shrink-0"
           >
+            {onToggleJamDrummer ? (
+              <button
+                type="button"
+                onClick={onToggleJamDrummer}
+                className={`inline-flex items-center gap-1.5 px-2 py-1.5 rounded-xl border text-[11px] lg:text-xs font-semibold transition-all duration-150 cursor-pointer whitespace-nowrap ${
+                  jamDrummerActive
+                    ? 'border-[color:var(--accent-root-glow)]/70 bg-[color:var(--accent-root)]/22 text-[#8ef5f8] shadow-[0_0_14px_rgba(40,211,217,0.28)]'
+                    : jamDrummerOpen
+                      ? 'border-[color:var(--accent-root)]/55 bg-[color:var(--accent-root)]/16 text-[#7ef0f4]'
+                      : 'border-white/12 bg-white/[0.06] hover:bg-white/[0.12] hover:border-white/22 text-white/90'
+                }`}
+                title="Open Virtual Drummer Jam Track (Intro, Verse, Pre-Chorus, Chorus & fills)"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    jamDrummerActive
+                      ? 'bg-[#28d3d9] animate-pulse'
+                      : 'bg-[color:var(--accent-character-glow)]'
+                  }`}
+                />
+                <span>Jam Track</span>
+              </button>
+            ) : null}
+
             <button
               type="button"
               onClick={onOpenExercises}

@@ -547,19 +547,19 @@ export function HomeScreen({
                       Jam Out
                     </span>
                   </div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md border border-white/14 bg-white/[0.06] text-white/75 whitespace-nowrap shrink-0">
-                    Drums &amp; Tracks
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md border border-[color:var(--accent-character)]/45 bg-[color:var(--accent-character)]/16 text-[color:var(--accent-character-glow)] whitespace-nowrap shrink-0">
+                    Virtual Drummer
                   </span>
                 </div>
                 <p className="mt-1 text-xs leading-snug text-white/65">
-                  Play over the built-in studio drum kit or backing tracks on
-                  the live neck.
+                  Full song drum tracks with 5-4-3-2-1 countdown, Intro, Verse,
+                  Chorus, Breakdown &amp; fills.
                 </p>
               </div>
 
               <div className="mt-1.5 pt-1.5 border-t border-white/8 flex items-center justify-between gap-2 text-xs">
                 <span className="font-mono font-semibold text-[color:var(--accent-character-glow)] truncate">
-                  7 Drum Grooves + Neck
+                  7 Genre Songs + Bass
                 </span>
                 <span className="inline-flex items-center gap-1 font-semibold text-white/70 group-hover:text-white transition-colors shrink-0">
                   Jam <ArrowRightIcon />

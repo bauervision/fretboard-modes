@@ -12,6 +12,8 @@ import {
   type SpeedOption,
 } from './components/ExerciseBar'
 import { TabSheetOverlay } from './components/TabSheetOverlay'
+import { JamCountdownOverlay, JamDrummerBar } from './components/JamDrummerBar'
+import { JamStageView } from './components/JamStageView'
 import { ChordsView } from './components/ChordsView'
 import { OnboardingModal } from './components/OnboardingModal'
 import { StudioTourOverlay } from './components/StudioTourOverlay'
@@ -41,6 +43,7 @@ import {
   getDefaultGrooveForGenre,
   type DrumGrooveId,
 } from './utils/drums'
+import { jamDrummer, type JamPlaybackSnapshot } from './utils/jamTracks'
 import {
   generateProceduralDrills,
   resolveCuratedLick,
@@ -48,7 +51,7 @@ import {
   type ResolvedExercise,
 } from './utils/exercises'
 import { getFeaturedLickForGenre } from './utils/licks'
-import type { GenreId } from './utils/genres'
+import { GENRE_PRESETS, type GenreId } from './utils/genres'
 import type { ScaleKey } from './utils/scales'
 import { getScaleLabel } from './utils/scales'
 import type { KeyName } from './utils/keys'
@@ -77,7 +80,7 @@ import {
   type LabelType,
 } from './utils/storage'
 
-type AppView = 'home' | 'studio' | 'chords'
+type AppView = 'home' | 'studio' | 'chords' | 'jam'
 
 type ActiveExerciseSelection =
   | { kind: 'lick'; lick: CuratedLickDef }
@@ -187,6 +190,10 @@ export default function App() {
   const [countInBeats, setCountInBeats] = useState<number | null>(null)
   const [drumJamPlaying, setDrumJamPlaying] = useState<boolean>(false)
   const [drumJamBpm, setDrumJamBpm] = useState<number>(120)
+  const [jamDrummerOpen, setJamDrummerOpen] = useState<boolean>(false)
+  const [jamSnapshot, setJamSnapshot] = useState<JamPlaybackSnapshot>(() =>
+    jamDrummer.getSnapshot(),
+  )
   const [speed, setSpeed] = useState<SpeedOption>(1)
   const [tone, setTone] = useState<GuitarToneId>('crunch')
   const [tabFullscreen, setTabFullscreen] = useState<boolean>(false)
@@ -311,8 +318,32 @@ export default function App() {
   const stepCursorRef = useRef<number>(activeStepIndex)
   stepCursorRef.current = activeStepIndex
 
+  // Subscribe to Virtual Drummer live snapshots and keep harmony synced to fretboard
+  useEffect(() => {
+    const unsubscribe = jamDrummer.subscribe(setJamSnapshot)
+    return () => {
+      unsubscribe()
+      jamDrummer.stop()
+    }
+  }, [])
+
+  useEffect(() => {
+    jamDrummer.setHarmony({ root, scale, tuning })
+  }, [root, scale, tuning])
+
+  useEffect(() => {
+    if (view !== 'studio' && view !== 'jam') {
+      jamDrummer.stop()
+    }
+  }, [view])
+
+  const jamDrummerActive = jamSnapshot.status !== 'idle'
+
   // Synced Studio Drum Kit + Standalone Free-Explore Drum Jam lifecycle
   useEffect(() => {
+    if (view === 'jam' || jamDrummerActive) {
+      return
+    }
     if (view !== 'studio') {
       drumEngine.stop()
       return
@@ -329,6 +360,7 @@ export default function App() {
     return () => drumEngine.stop()
   }, [
     view,
+    jamDrummerActive,
     isPlaying,
     activeExercise,
     drumsEnabled,
@@ -466,9 +498,9 @@ export default function App() {
     [tone],
   )
 
-  // Keyboard shortcuts in Studio (Space play/pause, Left/Right step/pos, F focus, M click)
+  // Keyboard shortcuts in Studio & Jam Stage (Space play/pause, Left/Right step/pos, F focus, M click)
   useEffect(() => {
-    if (view !== 'studio' || settingsOpen || btOpen) return
+    if ((view !== 'studio' && view !== 'jam') || settingsOpen || btOpen) return
 
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null
@@ -482,12 +514,35 @@ export default function App() {
         return
       }
 
+      if (view === 'jam') {
+        if (e.code === 'Space') {
+          e.preventDefault()
+          if (jamDrummer.getSnapshot().status !== 'idle') {
+            jamDrummer.stop()
+          } else {
+            setDrumJamPlaying(false)
+            guitarAudio.stopAll()
+            jamDrummer.start()
+          }
+        }
+        return
+      }
+
       if (e.code === 'Space' && activeExercise) {
         e.preventDefault()
         setIsPlaying((p) => {
           if (p) guitarAudio.stopAll()
           return !p
         })
+      } else if (e.code === 'Space' && jamDrummerOpen && !activeExercise) {
+        e.preventDefault()
+        if (jamDrummer.getSnapshot().status !== 'idle') {
+          jamDrummer.stop()
+        } else {
+          setDrumJamPlaying(false)
+          guitarAudio.stopAll()
+          jamDrummer.start()
+        }
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault()
         if (activeExercise) {
@@ -516,6 +571,7 @@ export default function App() {
     settingsOpen,
     btOpen,
     activeExercise,
+    jamDrummerOpen,
     activeStepIndex,
     patternEnabled,
     handleSelectStepAndAudition,
@@ -543,6 +599,8 @@ export default function App() {
   const handleLaunchPreset = useCallback(
     (config: HomeLaunchConfig) => {
       setIsPlaying(false)
+      jamDrummer.stop()
+      setJamDrummerOpen(false)
       setRoot(config.root)
       setScale(config.scale)
       setTuning(config.tuning)
@@ -596,6 +654,8 @@ export default function App() {
 
   const handleSelectLick = useCallback((lick: CuratedLickDef) => {
     setIsPlaying(false)
+    jamDrummer.stop()
+    setJamDrummerOpen(false)
     setScale(lick.scale)
     setTuning(lick.recommendedTuning)
     setPatternOffset(0)
@@ -608,6 +668,8 @@ export default function App() {
 
   const handleSelectDrill = useCallback((drill: ResolvedExercise) => {
     setIsPlaying(false)
+    jamDrummer.stop()
+    setJamDrummerOpen(false)
     setTone(getDefaultToneForTechnique(drill.techniqueCategory))
     setExerciseSelection({ kind: 'drill', drillId: drill.id })
     setActiveStepIndex(0)
@@ -616,6 +678,8 @@ export default function App() {
 
   const handleLaunchDailyRiff = useCallback(() => {
     setIsPlaying(false)
+    jamDrummer.stop()
+    setJamDrummerOpen(false)
     guitarAudio.stopAll()
     const bundle = generateDailyRiff({ rollIndex: 0 })
     setDailyRollIndex(0)
@@ -670,6 +734,8 @@ export default function App() {
 
   const handleSelectSavedRiff = useCallback((record: SavedRiffRecord) => {
     setIsPlaying(false)
+    jamDrummer.stop()
+    setJamDrummerOpen(false)
     guitarAudio.stopAll()
     setRoot(record.root)
     setScale(record.lick.scale)
@@ -793,6 +859,8 @@ export default function App() {
     setGuideOpen(false)
     setIsPlaying(false)
     setDrumJamPlaying(false)
+    jamDrummer.stop()
+    setJamDrummerOpen(false)
     drumEngine.stop()
     guitarAudio.stopAll()
     setRoot(BEGINNER_START_PRESET.root)
@@ -820,6 +888,7 @@ export default function App() {
   const handleOpenChordsFromHome = useCallback(() => {
     setIsPlaying(false)
     setDrumJamPlaying(false)
+    jamDrummer.stop()
     drumEngine.stop()
     guitarAudio.stopAll()
     setFocusMode(false)
@@ -854,15 +923,60 @@ export default function App() {
     setView('studio')
   }, [savedRiffs, handleSelectSavedRiff])
 
+  const handleOpenJamDrummer = useCallback(() => {
+    setIsPlaying(false)
+    setDrumJamPlaying(false)
+    guitarAudio.stopAll()
+    drumEngine.stop()
+    void drumEngine.preloadSamples()
+    setTabFullscreen(false)
+    setBtOpen(false)
+    setSettingsOpen(false)
+    setFocusMode(false)
+    setExerciseSelection(null)
+    setJamDrummerOpen(true)
+    setView('jam')
+  }, [])
+
+  const handleToggleJamDrummerDock = useCallback(() => {
+    handleOpenJamDrummer()
+  }, [handleOpenJamDrummer])
+
+  const handleToggleJamPlay = useCallback(() => {
+    if (jamDrummer.getSnapshot().status !== 'idle') {
+      jamDrummer.stop()
+      return
+    }
+    setIsPlaying(false)
+    setDrumJamPlaying(false)
+    guitarAudio.stopAll()
+    drumEngine.stop()
+    jamDrummer.start()
+  }, [])
+
+  const handleMatchNeckToGenre = useCallback((genreId: GenreId) => {
+    const preset = GENRE_PRESETS.find((g) => g.id === genreId)
+    if (!preset) return
+    setRoot(preset.defaultKey)
+    setScale(preset.scale)
+    setTuning(preset.tuning)
+    setPatternOffset(0)
+  }, [])
+
   const handleStartJamOutFromHome = useCallback(() => {
     setIsPlaying(false)
+    setDrumJamPlaying(false)
     guitarAudio.stopAll()
+    drumEngine.stop()
+    void drumEngine.preloadSamples()
     setFocusMode(false)
     setSettingsOpen(false)
+    setBtOpen(false)
+    setTabFullscreen(false)
     setExerciseSelection(null)
     setPatternEnabled(true)
-    setBtOpen(true)
-    setView('studio')
+    setJamDrummerOpen(true)
+    setView('jam')
   }, [])
 
   function onOpenBackingTrack() {
@@ -885,6 +999,79 @@ export default function App() {
       clsBtnPrimary={clsBtnPrimary}
     />
   )
+
+  const backingTrackDialog = (
+    <BackingTrackDialog
+      open={btOpen}
+      title={`${root} ${getScaleLabel(scale)} Drums & Backing Tracks`}
+      tracks={btTracks}
+      drumJamPlaying={drumJamPlaying}
+      drumGroove={drumGroove}
+      drumJamBpm={drumJamBpm}
+      onToggleDrumJam={() => {
+        setIsPlaying(false)
+        jamDrummer.stop()
+        guitarAudio.stopAll()
+        setDrumJamPlaying((p) => !p)
+      }}
+      onDrumGrooveChange={setDrumGroove}
+      onDrumJamBpmChange={setDrumJamBpm}
+      onOpenVirtualDrummer={handleOpenJamDrummer}
+      onClose={() => setBtOpen(false)}
+      onOpenTrack={onOpenTrackUrl}
+      clsBtn={clsBtn}
+    />
+  )
+
+  if (view === 'jam') {
+    return (
+      <>
+        {!isLandscape && (
+          <div className="fixed inset-0 z-50 fm-studio-bg text-white flex items-center justify-center p-6">
+            <div className="max-w-sm text-center">
+              <div className="text-2xl font-semibold mb-2">
+                Rotate your device
+              </div>
+              <div className="text-white/70">
+                Fretboard Modes runs in landscape only.
+              </div>
+            </div>
+          </div>
+        )}
+        <JamStageView
+          snapshot={jamSnapshot}
+          root={root}
+          scale={scale}
+          tuning={tuning}
+          onTogglePlay={handleToggleJamPlay}
+          onGenreChange={(g) => jamDrummer.setGenre(g, true)}
+          onMatchNeckToGenre={handleMatchNeckToGenre}
+          onBpmChange={(bpm) => jamDrummer.setBpm(bpm)}
+          onToggleBass={() =>
+            jamDrummer.setBassEnabled(!jamSnapshot.bassEnabled)
+          }
+          onToggleLoopSection={() =>
+            jamDrummer.setLoopSection(!jamSnapshot.loopSection)
+          }
+          onToggleLoopSong={() => jamDrummer.setLoopSong(!jamSnapshot.loopSong)}
+          onSelectSection={(idx) => jamDrummer.selectSection(idx)}
+          onOpenBackingTracks={() => setBtOpen(true)}
+          onShowNeck={() => {
+            setJamDrummerOpen(true)
+            setView('studio')
+          }}
+          onGoHome={() => {
+            jamDrummer.stop()
+            setJamDrummerOpen(false)
+            setBtOpen(false)
+            setView('home')
+          }}
+        />
+        {backingTrackDialog}
+        {onboardingModal}
+      </>
+    )
+  }
 
   if (view === 'home') {
     return (
@@ -1019,9 +1206,13 @@ export default function App() {
           }}
           onOpenGuide={handleOpenGuide}
           hasActiveExercise={activeExercise !== null}
+          jamDrummerOpen={jamDrummerOpen && activeExercise === null}
+          jamDrummerActive={jamDrummerActive}
+          onToggleJamDrummer={handleToggleJamDrummerDock}
           onGoHome={() => {
             setIsPlaying(false)
             setDrumJamPlaying(false)
+            jamDrummer.stop()
             drumEngine.stop()
             guitarAudio.stopAll()
             setTabFullscreen(false)
@@ -1034,7 +1225,7 @@ export default function App() {
           onEnterFocus={() => setFocusMode(true)}
           onExitFocus={() => setFocusMode(false)}
           btUrl={btUrl}
-          drumJamPlaying={drumJamPlaying}
+          drumJamPlaying={drumJamPlaying || jamDrummerActive}
           onOpenBackingTrack={onOpenBackingTrack}
           hasBtForKey={hasBtForKey}
           clsPanel={clsPanel}
@@ -1060,7 +1251,7 @@ export default function App() {
               activeStepIndex={activeStepIndex}
               onSelectExerciseStep={handleSelectStepAndAudition}
               onPlayFretNote={handlePlayFretNote}
-              hideLegend={activeExercise !== null}
+              hideLegend={activeExercise !== null || jamDrummerOpen}
               height="100%"
             />
           </div>
@@ -1121,9 +1312,30 @@ export default function App() {
               onCloseExercise={handleClearExercise}
               clsBtn={clsBtn}
             />
+          ) : jamDrummerOpen ? (
+            <JamDrummerBar
+              snapshot={jamSnapshot}
+              onTogglePlay={handleToggleJamPlay}
+              onGenreChange={(g) => jamDrummer.setGenre(g, true)}
+              onBpmChange={(bpm) => jamDrummer.setBpm(bpm)}
+              onToggleBass={() =>
+                jamDrummer.setBassEnabled(!jamSnapshot.bassEnabled)
+              }
+              onSelectSection={(idx) => jamDrummer.selectSection(idx)}
+              onOpenStage={() => setView('jam')}
+              onClose={() => {
+                jamDrummer.stop()
+                setJamDrummerOpen(false)
+              }}
+              clsBtn={clsBtn}
+            />
           ) : null}
         </div>
       </div>
+
+      {jamDrummerOpen && !activeExercise ? (
+        <JamCountdownOverlay snapshot={jamSnapshot} />
+      ) : null}
 
       {activeExercise && tabFullscreen ? (
         <TabSheetOverlay
@@ -1223,24 +1435,7 @@ export default function App() {
         clsChip={clsChip}
       />
 
-      <BackingTrackDialog
-        open={btOpen}
-        title={`${root} ${getScaleLabel(scale)} Drums & Backing Tracks`}
-        tracks={btTracks}
-        drumJamPlaying={drumJamPlaying}
-        drumGroove={drumGroove}
-        drumJamBpm={drumJamBpm}
-        onToggleDrumJam={() => {
-          setIsPlaying(false)
-          guitarAudio.stopAll()
-          setDrumJamPlaying((p) => !p)
-        }}
-        onDrumGrooveChange={setDrumGroove}
-        onDrumJamBpmChange={setDrumJamBpm}
-        onClose={() => setBtOpen(false)}
-        onOpenTrack={onOpenTrackUrl}
-        clsBtn={clsBtn}
-      />
+      {backingTrackDialog}
 
       <StudioTourOverlay
         open={studioTourOpen && !guideOpen && !focusMode && isLandscape}

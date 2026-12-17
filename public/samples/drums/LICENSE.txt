@@ -1,0 +1,29 @@
+Studio Acoustic Drum Samples Attribution
+========================================
+
+Source: AVL Drumkits 1.1 ("Black Pearl" acoustic kit)
+Author: Glen MacArthur (Bandshed / AV Linux)
+Mirror: oramics/sampled (DRUMS/avl-drumkits-1.1)
+License: Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0)
+         https://creativecommons.org/licenses/by-sa/3.0/
+
+Modifications made for web playback:
+- Trimmed leading silence to transient onset for zero-latency triggering.
+- Applied smooth natural tail fades and consistent peak normalization.
+- Converted to 16-bit 44.1 kHz mono PCM WAV for universal browser & offline PWA playback.
+
+Files included:
+- kick.wav          (36-Pearl22Kick-5.wav)
+- snare.wav         (38-PorkpieSnare-5.wav)
+- snare_ghost.wav   (38-PorkpieSnare-2.wav)
+- stick.wav         (37-Sidestick2-4.wav)
+- hihat_closed.wav  (42-SabianRockHatClosed-4.wav)
+- hihat_pedal.wav   (44-SabianRockHatPedal-4.wav)
+- hihat_open.wav    (48-SabianRockHatSwish-4.wav)
+- ride.wav          (51-SabianAAX20Ride-4.wav)
+- ride_bell.wav     (53-SabianAAX20RideBell-4.wav)
+- crash.wav         (49-SabianAA16Crash-4.wav)
+- china.wav         (57-ZildjianK17Crash-5.wav)
+- tom_hi.wav        (45-Pearl12Tom-4.wav)
+- tom_mid.wav       (47-Pearl13Tom2-4.wav)
+- tom_lo.wav        (41-Pearl16FloorTom-4.wav)

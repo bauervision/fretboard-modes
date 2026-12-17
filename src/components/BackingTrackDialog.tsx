@@ -14,6 +14,7 @@ export type BackingTrackDialogProps = {
   onToggleDrumJam: () => void
   onDrumGrooveChange: (groove: DrumGrooveId) => void
   onDrumJamBpmChange: (bpm: number) => void
+  onOpenVirtualDrummer?: () => void
   onClose: () => void
   onOpenTrack: (url: string) => void
   clsBtn: string
@@ -29,6 +30,7 @@ export function BackingTrackDialog({
   onToggleDrumJam,
   onDrumGrooveChange,
   onDrumJamBpmChange,
+  onOpenVirtualDrummer,
   onClose,
   onOpenTrack,
   clsBtn,
@@ -49,6 +51,29 @@ export function BackingTrackDialog({
         </>
       }
     >
+      {/* Virtual Drummer Song-Arrangement Spotlight */}
+      {onOpenVirtualDrummer ? (
+        <div className="shrink-0 mb-2.5 rounded-xl border border-[color:var(--accent-character)]/45 bg-[color:var(--accent-character)]/[0.1] p-3 flex items-center justify-between gap-3 flex-wrap">
+          <div className="min-w-0">
+            <div className="text-xs font-bold uppercase tracking-wider text-[color:var(--accent-character-glow)]">
+              Virtual Drummer Jam Track (Full Song Arrangements)
+            </div>
+            <div className="text-[11px] text-white/70">
+              5-4-3-2-1 countdown, slow-building Intro, Verse, Pre-Chorus,
+              Chorus, Breakdown, drum fills &amp; key-locked bass docked below
+              the neck.
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenVirtualDrummer}
+            className="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all shrink-0 border border-[#3ce2e8]/45 bg-gradient-to-b from-[#2cd4da] to-[#1aa3a8] text-[#041418]"
+          >
+            Open Jam Stage →
+          </button>
+        </div>
+      ) : null}
+
       {/* Built-In Standalone Studio Drum Kit Jammer */}
       <div className="shrink-0 mb-3 rounded-xl border border-[color:var(--accent-root)]/35 bg-[color:var(--accent-root)]/[0.08] p-3">
         <div className="flex items-center justify-between gap-2 flex-wrap">
