@@ -8,6 +8,7 @@ import {
 } from '../dailyRiff'
 import { resolveCuratedLick } from '../exercises'
 import { GENRE_PRESETS } from '../genres'
+import { CURATED_LICKS } from '../licks'
 import { getScaleData, getTuningDef } from '../music'
 
 function createMemoryStorage(): Storage {
@@ -102,5 +103,28 @@ describe('Daily Riff generator and saved favorites storage', () => {
 
     storage.setItem('fretboard-modes:saved-riffs:v1', '{broken-json')
     expect(loadSavedRiffs(storage)).toEqual([])
+  })
+
+  it('guarantees musical ending diversity across all 35 curated licks and rolled Daily Riffs', () => {
+    // Curated licks: at least 5 distinct ending techniques, vibrato under 20%
+    const curatedEndings = CURATED_LICKS.map(
+      (l) => l.steps[l.steps.length - 1]?.technique ?? 'pick',
+    )
+    const uniqueCurated = new Set(curatedEndings)
+    expect(uniqueCurated.size).toBeGreaterThanOrEqual(5)
+    const curatedVibratoCount = curatedEndings.filter(
+      (t) => t === 'vibrato',
+    ).length
+    expect(curatedVibratoCount).toBeLessThanOrEqual(6)
+
+    // Daily Riffs rolled across 25 rolls: diverse endings & step profiles, vibrato rare
+    const dailyEndings = Array.from({ length: 25 }, (_, rollIndex) => {
+      const b = generateDailyRiff({ dateKey: '2026-12-16', rollIndex })
+      return b.lick.steps[b.lick.steps.length - 1]?.technique ?? 'pick'
+    })
+    const uniqueDaily = new Set(dailyEndings)
+    expect(uniqueDaily.size).toBeGreaterThanOrEqual(5)
+    const dailyVibratoCount = dailyEndings.filter((t) => t === 'vibrato').length
+    expect(dailyVibratoCount).toBeLessThanOrEqual(5)
   })
 })

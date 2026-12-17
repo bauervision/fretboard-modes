@@ -1,10 +1,10 @@
 // src/utils/dailyRiff.ts
 //
-// Deterministic Phrase-Grammar "Riff of the Day" Composer + localStorage Favorites.
-// Generates genuinely playable, genre-authentic guitar riffs seeded by calendar
-// date (YYYY-MM-DD) + roll index, outputting standard CuratedLickDef objects so
-// every daily riff works seamlessly with 14 keys, Standard & Drop D, Position Spans
-// (1–4 Pos / Full Neck), engraved SVG TAB, and Studio Audio playback.
+// Deterministic Multi-Archetype "Riff of the Day" Composer + localStorage Favorites.
+// Uses 28 distinct genre-specific rhythmic & melodic blueprints (4 per genre) paired
+// with genre-authentic cadences (palm-muted breakdown stabs, high climax bends,
+// staccato funk octave pops, swung jazz guide-tone landings, descending slide
+// turnarounds, and occasional singing vibrato) so every roll feels genuinely fresh.
 
 import type {
   CuratedLickDef,
@@ -77,7 +77,7 @@ const GENRE_DNA: Readonly<Record<GenreId, GenreRiffDNA>> = {
   metalcore: {
     scales: ['aeolian', 'phrygian', 'harmonic_minor'],
     tuning: 'drop_d',
-    bpmRange: [138, 166],
+    bpmRange: [138, 168],
     feel: 'straight',
     difficulties: ['intermediate', 'shred'],
     adjectives: [
@@ -92,22 +92,23 @@ const GENRE_DNA: Readonly<Record<GenreId, GenreRiffDNA>> = {
     ],
     nouns: [
       'Gallop Cascade',
-      'Breakdown Climb',
+      'Breakdown Stomp',
       'Pedal Assault',
       'Pit-Starter Run',
       'Fretboard Surge',
-      'Chug & Soar',
+      'Chug & Cut',
     ],
     preferredKeys: ['E', 'D', 'C', 'F#', 'A', 'B'],
     whyTemplates: [
-      'Locks a tight Drop-D palm-muted pedal groove into a climbing legato burst and a soaring high-neck bend.',
-      'Balances percussive low-string chugs with melodic minor leaps and an expressive upper-register peak.',
+      'Locks syncopated Drop-D palm-muted chugs into tight rhythmic cuts and sharp modal leaps.',
+      'Pairs classic Swedish-style open-string pedals with aggressive upper-neck runs and punchy breakdown stops.',
+      'Starts high on the neck with a descending shred cascade that slams directly into a tight low-string gallop.',
     ],
   },
   jazz: {
     scales: ['dorian', 'mixolydian', 'melodic_minor'],
     tuning: 'standard',
-    bpmRange: [108, 134],
+    bpmRange: [106, 136],
     feel: 'swing',
     difficulties: ['intermediate', 'shred'],
     adjectives: [
@@ -126,18 +127,19 @@ const GENRE_DNA: Readonly<Record<GenreId, GenreRiffDNA>> = {
       'Swing Turnaround',
       'Bebop Cascade',
       '7th Arpeggio Walk',
-      'Modal Resolution',
+      'Guide-Tone Call',
     ],
     preferredKeys: ['F#', 'D', 'G', 'Bb', 'C', 'Eb', 'A'],
     whyTemplates: [
-      'Weaves swung 7th-chord guide tones and smooth legato enclosures right into the mode’s signature color note.',
-      'Uses lyrical jazz phrasing with chord-tone targets and relaxed swing timing resolving cleanly to the root.',
+      'Weaves swung 7th-chord arpeggios and crisp enclosures straight into an open-ended guide tone.',
+      'Uses lyrical call-and-response jazz phrasing with syncopated chord-tone landings instead of rock vibrato.',
+      'Drops down from the mode’s raised color tone through fluid legato turns into a crisp swung cadence.',
     ],
   },
   classic_rock: {
     scales: ['mixolydian', 'minor_pentatonic', 'blues'],
     tuning: 'standard',
-    bpmRange: [106, 128],
+    bpmRange: [104, 130],
     feel: 'straight',
     difficulties: ['beginner', 'intermediate'],
     adjectives: [
@@ -153,21 +155,22 @@ const GENRE_DNA: Readonly<Record<GenreId, GenreRiffDNA>> = {
     nouns: [
       'Pentatonic Hook',
       'Swagger Riff',
-      'Blues-Rock Turnaround',
+      'Blues Turnaround',
       'Double-Bend Lick',
-      'Arena Groove',
+      'Boogie Punch',
       'Slide & Sting',
     ],
     preferredKeys: ['A', 'E', 'G', 'D', 'C', 'B'],
     whyTemplates: [
-      'Punches with classic rock pentatonic swagger, juicy full-step bends, and gritty b7 attitude.',
-      'Combines driving 8th-note phrasing with vocal bends and a singing vibrato landing right on the tonic.',
+      'Drives forward with vintage riff-rock swagger, gritty b7 attitude, and a punchy double-hit cutoff.',
+      'Builds classic arena tension through repeating high bends and snappy blues-rock turnarounds.',
+      'Tumbles from a high peak bend down the pentatonic box into a loose low-string slide-out.',
     ],
   },
   rock_80s: {
     scales: ['lydian', 'aeolian', 'major'],
     tuning: 'standard',
-    bpmRange: [122, 148],
+    bpmRange: [124, 152],
     feel: 'straight',
     difficulties: ['intermediate', 'shred'],
     adjectives: [
@@ -185,19 +188,20 @@ const GENRE_DNA: Readonly<Record<GenreId, GenreRiffDNA>> = {
       'Arena Shred Run',
       'Legato Flight',
       'Hair-Metal Climb',
-      'Heroic Bend Line',
-      'Synthwave Lead',
+      'Heroic Peak Bend',
+      'Neo-Classical Cut',
     ],
     preferredKeys: ['E', 'A', 'D', 'G', 'F#', 'B'],
     whyTemplates: [
-      'Delivers big 80s arena-rock energy with liquid hammer-on bursts, dramatic slides, and a sustained high bend.',
-      'Spotlights bright heroic modal intervals over driving rock phrasing built for singing lead sustain.',
+      'Launches up the neck in liquid hammer-on bursts and finishes high on a soaring full-step bend.',
+      'Uses neo-classical 4-note descending sequences and bright heroic intervals for crisp stadium shred.',
+      'Alternates high-energy pedal hooks with sharp staccato power stabs and expressive lead slides.',
     ],
   },
   funk: {
     scales: ['dorian', 'mixolydian', 'minor_pentatonic'],
     tuning: 'standard',
-    bpmRange: [98, 118],
+    bpmRange: [96, 118],
     feel: 'straight',
     difficulties: ['beginner', 'intermediate'],
     adjectives: [
@@ -216,18 +220,19 @@ const GENRE_DNA: Readonly<Record<GenreId, GenreRiffDNA>> = {
       'Slide-In Groove',
       'Octave Pop Riff',
       'Rhythm Bounce',
-      'Clean Snap Line',
+      'Clean Chop Line',
     ],
     preferredKeys: ['D', 'E', 'A', 'G', 'C', 'F'],
     whyTemplates: [
-      'Locks tightly into a percussive 16th-note pocket using snappy slides and funky Dorian 6th accents.',
-      'Mixes crisp muted punctuation with bouncy syncopated stabs that pop on a glassy clean tone.',
+      'Locks into a razor-tight 16th-note pocket with ghosted mutes and crisp staccato Dorian 6th pops.',
+      'Bounces across snappy slap-style octaves and upbeat syncopated slides with zero wasted sustain.',
+      'Drops crisp percussive chops and quick pull-offs straight into a sudden dead-stop funk stab.',
     ],
   },
   grunge_alt: {
     scales: ['blues', 'minor_pentatonic', 'aeolian'],
     tuning: 'drop_d',
-    bpmRange: [92, 116],
+    bpmRange: [90, 118],
     feel: 'straight',
     difficulties: ['beginner', 'intermediate'],
     adjectives: [
@@ -241,23 +246,24 @@ const GENRE_DNA: Readonly<Record<GenreId, GenreRiffDNA>> = {
       'Static',
     ],
     nouns: [
-      'Drop-D Crawl',
+      'Drop-D Stomp',
       'Sludge Bend Riff',
       'Alt-Rock Hook',
       'Gritty Walkdown',
-      'Heavy Blues Line',
-      'Garage Anthem',
+      'Angular Jump',
+      'Garage Cutoff',
     ],
     preferredKeys: ['D', 'E', 'C', 'G', 'A', 'F#'],
     whyTemplates: [
-      'Leans into dark Drop-D sludge weight, gritty half-step tension, and moody bends that snarl under crunch.',
-      'Combines brooding low-string riffs with raw blues-inflected slides and heavy alt-rock resolve.',
+      'Crushes with slow Drop-D sludge weight, raw b5 snarls, and an abrupt heavy palm-muted cutoff.',
+      'Pairs angular 90s alt-rock octave leaps with dragging half-step bends and gritty slide-outs.',
+      'Drives a brooding garage-rock hook with raw unpolished timing and punchy low-string resolves.',
     ],
   },
   nu_metal: {
     scales: ['phrygian', 'locrian', 'aeolian'],
     tuning: 'drop_d',
-    bpmRange: [104, 132],
+    bpmRange: [102, 134],
     feel: 'straight',
     difficulties: ['beginner', 'intermediate'],
     adjectives: [
@@ -272,51 +278,34 @@ const GENRE_DNA: Readonly<Record<GenreId, GenreRiffDNA>> = {
     ],
     nouns: [
       'Phrygian Bounce',
-      'b2 Tension Riff',
+      'b2 Tension Slam',
       'Syncopated Chug',
       'Half-Step Stomp',
       'Groove Breakdown',
-      'Dark Octave Jab',
+      'Dissonant Jab',
     ],
     preferredKeys: ['D', 'E', 'C', 'C#', 'F#', 'G'],
     whyTemplates: [
-      'Hammers sinister half-step Phrygian b2 tension over bouncy Drop-D palm-muted syncopation.',
-      'Builds heavy head-nodding groove from tight palm mutes, angular octave leaps, and dissonant slides.',
+      'Hammers sinister Phrygian b2 tension over bouncy Drop-D syncopation with sudden dead-stop chugs.',
+      'Juxtaposes heavy low-string palm mutes with eerie high-octave jabs and crisp staccato hits.',
+      'Slams angular tritone and half-step slides straight into a tight triple-chug breakdown finish.',
     ],
   },
 }
 
-// ---------- Phrase-Grammar Motif Composers ----------
+// ---------- Multi-Archetype Phrase-Grammar Composers (28 Blueprints!) ----------
 
-function composeMotifSteps(
-  genre: GenreId,
-  scale: ScaleKey,
+function composeMetalcore(
+  n: number,
+  charDeg: number,
   rng: () => number,
 ): LickStepSpec[] {
-  const isPent = scale === 'minor_pentatonic' || scale === 'pentatonic'
-  const isSixNote = scale === 'blues'
-  const n = isPent ? 5 : isSixNote ? 6 : 7
-  // Characteristic degree index inside scale
-  const charDeg =
-    scale === 'phrygian' || scale === 'locrian'
-      ? 1
-      : scale === 'lydian' || scale === 'blues'
-        ? 3
-        : scale === 'dorian'
-          ? 5
-          : n - 1
+  const archetype = Math.floor(rng() * 4)
 
-  const steps: LickStepSpec[] = []
-
-  if (genre === 'metalcore') {
-    // 1. Opening Drop-D pedal gallop (5-6 notes)
-    const pedalTargets = pick(rng, [
-      [2, 3, 4],
-      [2, 5, 4],
-      [4, 5, 2],
-      [1, 2, 4],
-    ])
-    steps.push(
+  if (archetype === 0) {
+    // Syncopated Breakdown Chug — heavy percussive rhythm ending on tight dead-stop double chug!
+    const accent = pick(rng, [1, 2, 4]) % n
+    return [
       {
         degree: 0,
         octave: 0,
@@ -332,13 +321,20 @@ function composeMotifSteps(
         preferredString: 5,
       },
       {
-        degree: pedalTargets[0] % n,
+        degree: 0,
         octave: 0,
-        durationBeats: 0.25,
+        durationBeats: 0.5,
         technique: 'pick',
         preferredString: 5,
       },
       {
+        degree: accent,
+        octave: 0,
+        durationBeats: 0.25,
+        technique: 'hammer',
+        preferredString: 5,
+      },
+      {
         degree: 0,
         octave: 0,
         durationBeats: 0.25,
@@ -346,60 +342,197 @@ function composeMotifSteps(
         preferredString: 5,
       },
       {
-        degree: pedalTargets[1] % n,
+        degree: 0,
+        octave: 0,
+        durationBeats: 0.25,
+        technique: 'palm_mute',
+        preferredString: 5,
+      },
+      {
+        degree: (accent + 1) % n,
         octave: 0,
         durationBeats: 0.25,
         technique: 'slide_up',
         preferredString: 4,
       },
       {
-        degree: pedalTargets[2] % n,
+        degree: charDeg % n,
         octave: 0,
-        durationBeats: 0.25,
-        technique: 'hammer',
+        durationBeats: 0.5,
+        technique: 'pick',
         preferredString: 4,
       },
-    )
-    // 2. Mid-neck ascending 3-note legato bursts
-    const startDeg = pick(rng, [2, 3, 4]) % n
-    steps.push(
-      { degree: startDeg, octave: 1, durationBeats: 0.25, technique: 'pick' },
       {
-        degree: (startDeg + 1) % n,
-        octave: startDeg + 1 >= n ? 2 : 1,
+        degree: 0,
+        octave: 0,
         durationBeats: 0.25,
-        technique: 'hammer',
+        technique: 'palm_mute',
+        preferredString: 5,
       },
       {
-        degree: (startDeg + 2) % n,
-        octave: startDeg + 2 >= n ? 2 : 1,
+        degree: 0,
+        octave: 0,
         durationBeats: 0.25,
-        technique: 'hammer',
+        technique: 'palm_mute',
+        preferredString: 5,
       },
       {
-        degree: (startDeg + 3) % n,
-        octave: startDeg + 3 >= n ? 2 : 1,
+        degree: 1 % n,
+        octave: 0,
+        durationBeats: 0.25,
+        technique: 'bend_half',
+        bendSemitones: 1,
+        preferredString: 5,
+      },
+      {
+        degree: 0,
+        octave: 0,
+        durationBeats: 0.25,
+        technique: 'palm_mute',
+        preferredString: 5,
+      },
+      {
+        degree: 0,
+        octave: 0,
+        durationBeats: 0.5,
+        technique: 'palm_mute',
+        preferredString: 5,
+      },
+    ]
+  }
+
+  if (archetype === 1) {
+    // Swedish 5-3-0 Melodic Pedal — ascending harmony leaps finishing HIGH on an accented punch!
+    const targets = pick(rng, [
+      [4, 2, 5, 4, 2, 0],
+      [5, 4, 2, 4, 5, 6],
+      [2, 3, 4, 5, 4, 6],
+    ])
+    return [
+      {
+        degree: 0,
+        octave: 0,
+        durationBeats: 0.25,
+        technique: 'palm_mute',
+        preferredString: 5,
+      },
+      {
+        degree: targets[0] % n,
+        octave: 1,
+        durationBeats: 0.25,
+        technique: 'pick',
+        preferredString: 4,
+      },
+      {
+        degree: 0,
+        octave: 0,
+        durationBeats: 0.25,
+        technique: 'palm_mute',
+        preferredString: 5,
+      },
+      {
+        degree: targets[1] % n,
+        octave: 1,
+        durationBeats: 0.25,
+        technique: 'pick',
+        preferredString: 4,
+      },
+      {
+        degree: 0,
+        octave: 0,
+        durationBeats: 0.25,
+        technique: 'palm_mute',
+        preferredString: 5,
+      },
+      {
+        degree: targets[2] % n,
+        octave: 1,
+        durationBeats: 0.25,
+        technique: 'hammer',
+        preferredString: 3,
+      },
+      {
+        degree: targets[3] % n,
+        octave: 1,
+        durationBeats: 0.25,
+        technique: 'pull',
+        preferredString: 3,
+      },
+      {
+        degree: 0,
+        octave: 0,
+        durationBeats: 0.25,
+        technique: 'palm_mute',
+        preferredString: 5,
+      },
+      {
+        degree: targets[4] % n,
+        octave: 1,
         durationBeats: 0.25,
         technique: 'slide_up',
+        preferredString: 3,
       },
-    )
-    // 3. Climax high bend + pull-off cascade back to root
-    const bendDeg = pick(rng, [4, 5, 6]) % n
-    steps.push(
       {
-        degree: bendDeg,
-        octave: 2,
-        durationBeats: 0.75,
-        technique: 'bend_full',
-        bendSemitones: 2,
-        minFret: 10,
+        degree: targets[5] % n,
+        octave: 1,
+        durationBeats: 0.25,
+        technique: 'hammer',
+        preferredString: 2,
       },
       {
         degree: 0,
         octave: 2,
+        durationBeats: 0.25,
+        technique: 'pick',
+        preferredString: 1,
+      },
+      {
+        degree: 2 % n,
+        octave: 2,
         durationBeats: 0.5,
-        technique: 'vibrato',
+        technique: 'slide_up',
+        preferredString: 1,
+      },
+      {
+        degree: 4 % n,
+        octave: 2,
+        durationBeats: 0.75,
+        technique: 'pick',
+        preferredString: 0,
+      },
+    ]
+  }
+
+  if (archetype === 2) {
+    // High-to-Low Shred Cascade — starts HIGH on fret 12+, tumbles down into a tight Drop-D slam!
+    return [
+      {
+        degree: 4 % n,
+        octave: 2,
+        durationBeats: 0.25,
+        technique: 'pick',
         minFret: 10,
+      },
+      {
+        degree: 3 % n,
+        octave: 2,
+        durationBeats: 0.25,
+        technique: 'pull',
+        minFret: 9,
+      },
+      {
+        degree: 2 % n,
+        octave: 2,
+        durationBeats: 0.25,
+        technique: 'pull',
+        minFret: 8,
+      },
+      {
+        degree: 0,
+        octave: 2,
+        durationBeats: 0.25,
+        technique: 'pick',
+        minFret: 7,
       },
       {
         degree: (n - 1) % n,
@@ -411,6 +544,314 @@ function composeMotifSteps(
         degree: (n - 2) % n,
         octave: 1,
         durationBeats: 0.25,
+        technique: 'slide_down',
+      },
+      { degree: 4 % n, octave: 1, durationBeats: 0.25, technique: 'pull' },
+      { degree: 2 % n, octave: 1, durationBeats: 0.25, technique: 'pick' },
+      { degree: 1 % n, octave: 1, durationBeats: 0.25, technique: 'pull' },
+      { degree: 0, octave: 1, durationBeats: 0.25, technique: 'slide_down' },
+      {
+        degree: 0,
+        octave: 0,
+        durationBeats: 0.25,
+        technique: 'palm_mute',
+        preferredString: 5,
+      },
+      {
+        degree: 0,
+        octave: 0,
+        durationBeats: 0.25,
+        technique: 'palm_mute',
+        preferredString: 5,
+      },
+      {
+        degree: 4 % n,
+        octave: 0,
+        durationBeats: 0.5,
+        technique: 'pick',
+        preferredString: 5,
+      },
+    ]
+  }
+
+  // Archetype 3: Gallop-to-Climax Bend — finishes on a soaring full-step bend peak (no drop back to root!)
+  const bendDeg = pick(rng, [4, 5, 6]) % n
+  return [
+    {
+      degree: 0,
+      octave: 0,
+      durationBeats: 0.25,
+      technique: 'palm_mute',
+      preferredString: 5,
+    },
+    {
+      degree: 0,
+      octave: 0,
+      durationBeats: 0.25,
+      technique: 'palm_mute',
+      preferredString: 5,
+    },
+    {
+      degree: 2 % n,
+      octave: 0,
+      durationBeats: 0.25,
+      technique: 'pick',
+      preferredString: 5,
+    },
+    {
+      degree: 0,
+      octave: 0,
+      durationBeats: 0.25,
+      technique: 'palm_mute',
+      preferredString: 5,
+    },
+    {
+      degree: 4 % n,
+      octave: 0,
+      durationBeats: 0.25,
+      technique: 'slide_up',
+      preferredString: 4,
+    },
+    {
+      degree: 5 % n,
+      octave: 0,
+      durationBeats: 0.25,
+      technique: 'hammer',
+      preferredString: 4,
+    },
+    { degree: 0, octave: 1, durationBeats: 0.25, technique: 'pick' },
+    { degree: 2 % n, octave: 1, durationBeats: 0.25, technique: 'hammer' },
+    { degree: 4 % n, octave: 1, durationBeats: 0.25, technique: 'slide_up' },
+    {
+      degree: 0,
+      octave: 2,
+      durationBeats: 0.25,
+      technique: 'pick',
+      minFret: 9,
+    },
+    {
+      degree: 2 % n,
+      octave: 2,
+      durationBeats: 0.25,
+      technique: 'hammer',
+      minFret: 10,
+    },
+    {
+      degree: bendDeg,
+      octave: 2,
+      durationBeats: 1.0,
+      technique: 'bend_full',
+      bendSemitones: 2,
+      minFret: 10,
+    },
+  ]
+}
+
+function composeJazz(
+  n: number,
+  charDeg: number,
+  rng: () => number,
+): LickStepSpec[] {
+  const archetype = Math.floor(rng() * 4)
+
+  if (archetype === 0) {
+    // Bebop Enclosure landing cleanly on the 6th/3rd guide tone (crisp picked jazz finish!)
+    return [
+      { degree: 2 % n, octave: 1, durationBeats: 0.5, technique: 'pick' },
+      { degree: 4 % n, octave: 1, durationBeats: 0.5, technique: 'hammer' },
+      { degree: 6 % n, octave: 1, durationBeats: 0.5, technique: 'pick' },
+      { degree: 1 % n, octave: 2, durationBeats: 0.5, technique: 'slide_up' },
+      { degree: 0, octave: 2, durationBeats: 0.5, technique: 'pull' },
+      { degree: (n - 1) % n, octave: 1, durationBeats: 0.5, technique: 'pick' },
+      {
+        degree: charDeg % n,
+        octave: 1,
+        durationBeats: 0.5,
+        technique: 'hammer',
+      },
+      { degree: 4 % n, octave: 1, durationBeats: 0.5, technique: 'pull' },
+      { degree: 1 % n, octave: 1, durationBeats: 0.5, technique: 'pick' },
+      { degree: 2 % n, octave: 1, durationBeats: 1.0, technique: 'pick' },
+    ]
+  }
+
+  if (archetype === 1) {
+    // Ascending 7th Arpeggio into Syncopated High Color Tone (ends on a bright upper 6th/7th!)
+    return [
+      { degree: 0, octave: 1, durationBeats: 0.5, technique: 'pick' },
+      { degree: 2 % n, octave: 1, durationBeats: 0.5, technique: 'hammer' },
+      { degree: 4 % n, octave: 1, durationBeats: 0.5, technique: 'pick' },
+      { degree: 6 % n, octave: 1, durationBeats: 0.5, technique: 'slide_up' },
+      { degree: 0, octave: 2, durationBeats: 0.5, technique: 'pick' },
+      { degree: 1 % n, octave: 2, durationBeats: 0.5, technique: 'hammer' },
+      { degree: 2 % n, octave: 2, durationBeats: 0.5, technique: 'pull' },
+      { degree: 0, octave: 2, durationBeats: 0.5, technique: 'pick' },
+      {
+        degree: charDeg % n,
+        octave: 1,
+        durationBeats: 0.5,
+        technique: 'slide_up',
+      },
+      { degree: 6 % n, octave: 1, durationBeats: 0.75, technique: 'pick' },
+    ]
+  }
+
+  if (archetype === 2) {
+    // Syncopated Call-and-Response Motif (dotted rhythms + snappy short resolution!)
+    return [
+      { degree: 2 % n, octave: 1, durationBeats: 0.25, technique: 'hammer' },
+      { degree: 4 % n, octave: 1, durationBeats: 0.75, technique: 'pick' },
+      {
+        degree: charDeg % n,
+        octave: 1,
+        durationBeats: 0.25,
+        technique: 'hammer',
+      },
+      { degree: 4 % n, octave: 1, durationBeats: 0.5, technique: 'pull' },
+      {
+        degree: 2 % n,
+        octave: 1,
+        durationBeats: 0.75,
+        technique: 'slide_down',
+      },
+      { degree: 0, octave: 2, durationBeats: 0.75, technique: 'pick' },
+      { degree: 2 % n, octave: 2, durationBeats: 0.25, technique: 'hammer' },
+      { degree: 1 % n, octave: 2, durationBeats: 0.5, technique: 'pull' },
+      { degree: charDeg % n, octave: 1, durationBeats: 0.5, technique: 'pick' },
+      { degree: 4 % n, octave: 1, durationBeats: 0.5, technique: 'pick' },
+    ]
+  }
+
+  // Archetype 3: Descending Bluesy Dorian Walk ending in a smooth slide-in to the 3rd
+  return [
+    {
+      degree: (charDeg + 1) % n,
+      octave: 2,
+      durationBeats: 0.5,
+      technique: 'pick',
+    },
+    { degree: charDeg % n, octave: 2, durationBeats: 0.5, technique: 'pull' },
+    { degree: 4 % n, octave: 2, durationBeats: 0.5, technique: 'pick' },
+    { degree: 3 % n, octave: 2, durationBeats: 0.5, technique: 'slide_down' },
+    { degree: 2 % n, octave: 2, durationBeats: 0.5, technique: 'pull' },
+    { degree: 0, octave: 2, durationBeats: 0.5, technique: 'pick' },
+    { degree: (n - 1) % n, octave: 1, durationBeats: 0.5, technique: 'pull' },
+    { degree: charDeg % n, octave: 1, durationBeats: 0.5, technique: 'pick' },
+    { degree: 4 % n, octave: 1, durationBeats: 0.5, technique: 'slide_down' },
+    { degree: 2 % n, octave: 1, durationBeats: 0.5, technique: 'slide_up' },
+  ]
+}
+
+function composeClassicRock(
+  n: number,
+  charDeg: number,
+  rng: () => number,
+): LickStepSpec[] {
+  const archetype = Math.floor(rng() * 4)
+
+  if (archetype === 0) {
+    // Driving Low-String Boogie Swagger Hook ending on a crisp double-hit stab!
+    return [
+      {
+        degree: 0,
+        octave: 0,
+        durationBeats: 0.5,
+        technique: 'pick',
+        preferredString: 5,
+      },
+      {
+        degree: 0,
+        octave: 0,
+        durationBeats: 0.25,
+        technique: 'palm_mute',
+        preferredString: 5,
+      },
+      {
+        degree: (n - 1) % n,
+        octave: 0,
+        durationBeats: 0.25,
+        technique: 'hammer',
+        preferredString: 4,
+      },
+      {
+        degree: 0,
+        octave: 1,
+        durationBeats: 0.5,
+        technique: 'pick',
+        preferredString: 4,
+      },
+      {
+        degree: 2 % n,
+        octave: 1,
+        durationBeats: 0.25,
+        technique: 'bend_half',
+        bendSemitones: 1,
+      },
+      { degree: 0, octave: 1, durationBeats: 0.25, technique: 'pull' },
+      { degree: (n - 1) % n, octave: 0, durationBeats: 0.5, technique: 'pick' },
+      { degree: 3 % n, octave: 0, durationBeats: 0.25, technique: 'slide_up' },
+      { degree: 4 % n, octave: 0, durationBeats: 0.25, technique: 'pick' },
+      { degree: 0, octave: 1, durationBeats: 0.25, technique: 'pick' },
+      { degree: 0, octave: 1, durationBeats: 0.5, technique: 'pick' },
+    ]
+  }
+
+  if (archetype === 1) {
+    // Repeating Chuck Berry / Jimmy Page Double-Bend Climax (finishes HIGH!)
+    return [
+      {
+        degree: 3 % n,
+        octave: 1,
+        durationBeats: 0.5,
+        technique: 'bend_full',
+        bendSemitones: 2,
+      },
+      { degree: 0, octave: 2, durationBeats: 0.25, technique: 'pick' },
+      { degree: 1 % n, octave: 2, durationBeats: 0.25, technique: 'pick' },
+      {
+        degree: 3 % n,
+        octave: 1,
+        durationBeats: 0.5,
+        technique: 'bend_full',
+        bendSemitones: 2,
+      },
+      { degree: 0, octave: 2, durationBeats: 0.25, technique: 'pick' },
+      { degree: 2 % n, octave: 2, durationBeats: 0.25, technique: 'pull' },
+      { degree: 0, octave: 2, durationBeats: 0.25, technique: 'pull' },
+      {
+        degree: (n - 1) % n,
+        octave: 1,
+        durationBeats: 0.25,
+        technique: 'pick',
+      },
+      { degree: 0, octave: 2, durationBeats: 0.25, technique: 'hammer' },
+      {
+        degree: 4 % n,
+        octave: 2,
+        durationBeats: 0.75,
+        technique: 'bend_full',
+        bendSemitones: 2,
+      },
+    ]
+  }
+
+  if (archetype === 2) {
+    // High Bend Tumble into Low Slide-Down Blues Turnaround (no vibrato!)
+    return [
+      {
+        degree: 4 % n,
+        octave: 2,
+        durationBeats: 0.5,
+        technique: 'bend_full',
+        bendSemitones: 2,
+      },
+      { degree: 3 % n, octave: 2, durationBeats: 0.25, technique: 'pull' },
+      { degree: 2 % n, octave: 2, durationBeats: 0.25, technique: 'pull' },
+      { degree: 0, octave: 2, durationBeats: 0.25, technique: 'pick' },
+      {
+        degree: (n - 1) % n,
+        octave: 1,
+        durationBeats: 0.25,
         technique: 'pull',
       },
       {
@@ -419,207 +860,361 @@ function composeMotifSteps(
         durationBeats: 0.25,
         technique: 'slide_down',
       },
-      { degree: 2 % n, octave: 1, durationBeats: 0.25, technique: 'pull' },
-      { degree: 0, octave: 1, durationBeats: 1, technique: 'vibrato' },
-    )
-  } else if (genre === 'jazz') {
-    // 1. Arpeggio ascent (1-3-5-7) with swing feel
-    const arpOrder = pick(rng, [
-      [0, 2, 4, 6],
-      [2, 4, 6, 0],
-      [0, 2, 4, 5],
-    ])
-    steps.push(
+      { degree: 3 % n, octave: 1, durationBeats: 0.25, technique: 'pull' },
       {
-        degree: arpOrder[0] % n,
+        degree: 2 % n,
         octave: 1,
         durationBeats: 0.5,
-        technique: 'pick',
+        technique: 'bend_half',
+        bendSemitones: 1,
       },
-      {
-        degree: arpOrder[1] % n,
-        octave: 1,
-        durationBeats: 0.5,
-        technique: 'hammer',
-      },
-      {
-        degree: arpOrder[2] % n,
-        octave: 1,
-        durationBeats: 0.5,
-        technique: 'pick',
-      },
-      {
-        degree: arpOrder[3] % n,
-        octave: arpOrder[3] === 0 ? 2 : 1,
-        durationBeats: 0.5,
-        technique: 'slide_up',
-      },
-    )
-    // 2. Characteristic modal color target + scalar enclosure
-    steps.push(
-      { degree: charDeg % n, octave: 2, durationBeats: 0.5, technique: 'pick' },
-      {
-        degree: (charDeg + 1) % n,
-        octave: charDeg + 1 >= n ? 3 : 2,
-        durationBeats: 0.5,
-        technique: 'hammer',
-      },
-      { degree: charDeg % n, octave: 2, durationBeats: 0.5, technique: 'pull' },
-      {
-        degree: (charDeg - 1 + n) % n,
-        octave: 2,
-        durationBeats: 0.5,
-        technique: 'pick',
-      },
-      { degree: 4 % n, octave: 1, durationBeats: 0.5, technique: 'slide_down' },
-      { degree: 2 % n, octave: 1, durationBeats: 0.5, technique: 'pull' },
-      { degree: 1 % n, octave: 1, durationBeats: 0.5, technique: 'pick' },
-      { degree: 0, octave: 1, durationBeats: 1.5, technique: 'vibrato' },
-    )
-  } else if (genre === 'funk') {
-    // Tight 16th-note syncopated pocket stabs + Dorian 6th pop
-    const stabDeg = pick(rng, [charDeg % n, 4 % n, 2 % n])
-    steps.push(
-      { degree: 0, octave: 1, durationBeats: 0.25, technique: 'palm_mute' },
-      { degree: 0, octave: 1, durationBeats: 0.5, technique: 'pick' },
+      { degree: 0, octave: 1, durationBeats: 0.25, technique: 'pick' },
       {
         degree: (n - 1) % n,
         octave: 0,
         durationBeats: 0.25,
-        technique: 'hammer',
-      },
-      { degree: 0, octave: 1, durationBeats: 0.25, technique: 'pick' },
-      { degree: 2 % n, octave: 1, durationBeats: 0.25, technique: 'slide_up' },
-      { degree: stabDeg, octave: 1, durationBeats: 0.5, technique: 'pick' },
-      { degree: 4 % n, octave: 1, durationBeats: 0.25, technique: 'pull' },
-      { degree: 2 % n, octave: 1, durationBeats: 0.25, technique: 'pull' },
-      { degree: 0, octave: 2, durationBeats: 0.5, technique: 'pick' },
-      {
-        degree: stabDeg,
-        octave: 1,
-        durationBeats: 0.25,
         technique: 'slide_down',
       },
       {
-        degree: (n - 1) % n,
-        octave: 1,
-        durationBeats: 0.25,
-        technique: 'hammer',
+        degree: 0,
+        octave: 0,
+        durationBeats: 0.5,
+        technique: 'pick',
+        preferredString: 5,
       },
-      { degree: 0, octave: 2, durationBeats: 0.75, technique: 'vibrato' },
-      { degree: 0, octave: 1, durationBeats: 0.75, technique: 'pick' },
-    )
-  } else if (genre === 'rock_80s') {
-    // 80s arena-rock legato climb + soaring Lydian/minor bend
-    const peakDeg = pick(rng, [charDeg % n, 4 % n, 5 % n])
-    steps.push(
+    ]
+  }
+
+  // Archetype 3: Singing Southern Mixolydian Lead (earns a warm vibrato on the 3rd/root!)
+  return [
+    { degree: (n - 1) % n, octave: 0, durationBeats: 0.25, technique: 'pick' },
+    { degree: 0, octave: 1, durationBeats: 0.5, technique: 'slide_up' },
+    { degree: 1 % n, octave: 1, durationBeats: 0.25, technique: 'hammer' },
+    { degree: 2 % n, octave: 1, durationBeats: 0.5, technique: 'pick' },
+    {
+      degree: charDeg % n,
+      octave: 1,
+      durationBeats: 0.25,
+      technique: 'slide_up',
+    },
+    { degree: 4 % n, octave: 1, durationBeats: 0.5, technique: 'pick' },
+    { degree: 2 % n, octave: 1, durationBeats: 0.25, technique: 'pull' },
+    { degree: 1 % n, octave: 1, durationBeats: 0.25, technique: 'slide_down' },
+    { degree: 2 % n, octave: 1, durationBeats: 0.5, technique: 'hammer' },
+    { degree: 0, octave: 1, durationBeats: 1.0, technique: 'vibrato' },
+  ]
+}
+
+function composeRock80s(
+  n: number,
+  charDeg: number,
+  rng: () => number,
+): LickStepSpec[] {
+  const archetype = Math.floor(rng() * 4)
+
+  if (archetype === 0) {
+    // Ascending Triplet Legato Flight finishing HIGH on a heroic Lydian/octave bend!
+    return [
       { degree: 0, octave: 1, durationBeats: 0.25, technique: 'pick' },
       { degree: 1 % n, octave: 1, durationBeats: 0.25, technique: 'hammer' },
       { degree: 2 % n, octave: 1, durationBeats: 0.25, technique: 'hammer' },
       { degree: 3 % n, octave: 1, durationBeats: 0.25, technique: 'slide_up' },
       { degree: 4 % n, octave: 1, durationBeats: 0.25, technique: 'hammer' },
       { degree: 5 % n, octave: 1, durationBeats: 0.25, technique: 'hammer' },
-      { degree: 0, octave: 2, durationBeats: 0.25, technique: 'pick' },
-      { degree: 2 % n, octave: 2, durationBeats: 0.25, technique: 'hammer' },
       {
-        degree: peakDeg,
+        degree: 0,
         octave: 2,
-        durationBeats: 0.75,
-        technique: 'bend_full',
-        bendSemitones: 2,
-        minFret: 10,
+        durationBeats: 0.25,
+        technique: 'pick',
+        minFret: 9,
       },
-      { degree: 4 % n, octave: 2, durationBeats: 0.5, technique: 'vibrato' },
-      { degree: 3 % n, octave: 2, durationBeats: 0.25, technique: 'pull' },
-      { degree: 2 % n, octave: 2, durationBeats: 0.25, technique: 'pull' },
       {
         degree: 1 % n,
+        octave: 2,
+        durationBeats: 0.25,
+        technique: 'hammer',
+        minFret: 10,
+      },
+      {
+        degree: 2 % n,
+        octave: 2,
+        durationBeats: 0.25,
+        technique: 'slide_up',
+        minFret: 11,
+      },
+      {
+        degree: charDeg % n,
+        octave: 2,
+        durationBeats: 1.0,
+        technique: 'bend_full',
+        bendSemitones: 2,
+        minFret: 11,
+      },
+    ]
+  }
+
+  if (archetype === 1) {
+    // Neo-Classical Descending 4-Note Sequence ending on a sharp picked low accent!
+    return [
+      {
+        degree: 0,
+        octave: 3,
+        durationBeats: 0.25,
+        technique: 'pick',
+        minFret: 12,
+      },
+      {
+        degree: (n - 1) % n,
+        octave: 2,
+        durationBeats: 0.25,
+        technique: 'pull',
+        minFret: 11,
+      },
+      {
+        degree: (n - 2) % n,
+        octave: 2,
+        durationBeats: 0.25,
+        technique: 'pull',
+        minFret: 10,
+      },
+      {
+        degree: (n - 3) % n,
+        octave: 2,
+        durationBeats: 0.25,
+        technique: 'pick',
+        minFret: 9,
+      },
+      {
+        degree: (n - 1) % n,
+        octave: 2,
+        durationBeats: 0.25,
+        technique: 'pick',
+      },
+      {
+        degree: (n - 2) % n,
+        octave: 2,
+        durationBeats: 0.25,
+        technique: 'pull',
+      },
+      {
+        degree: (n - 3) % n,
+        octave: 2,
+        durationBeats: 0.25,
+        technique: 'pull',
+      },
+      {
+        degree: 2 % n,
         octave: 2,
         durationBeats: 0.25,
         technique: 'slide_down',
       },
-      { degree: 0, octave: 2, durationBeats: 1.25, technique: 'vibrato' },
-    )
-  } else if (genre === 'nu_metal') {
-    // Drop-D Phrygian b2 bounce + dissonant octave jab
-    steps.push(
+      { degree: 1 % n, octave: 2, durationBeats: 0.25, technique: 'pull' },
+      { degree: 0, octave: 2, durationBeats: 0.25, technique: 'pick' },
       {
-        degree: 0,
-        octave: 0,
+        degree: 4 % n,
+        octave: 1,
         durationBeats: 0.25,
-        technique: 'palm_mute',
-        preferredString: 5,
+        technique: 'slide_down',
       },
+      { degree: 0, octave: 1, durationBeats: 0.5, technique: 'pick' },
+    ]
+  }
+
+  if (archetype === 2) {
+    // High-Energy Hair-Metal Pedal Hook ending in a staccato power stab!
+    return [
+      { degree: 4 % n, octave: 1, durationBeats: 0.25, technique: 'pick' },
+      { degree: 0, octave: 1, durationBeats: 0.25, technique: 'palm_mute' },
+      { degree: 5 % n, octave: 1, durationBeats: 0.25, technique: 'pick' },
+      { degree: 0, octave: 1, durationBeats: 0.25, technique: 'palm_mute' },
       {
-        degree: 1 % n,
+        degree: charDeg % n,
+        octave: 1,
+        durationBeats: 0.25,
+        technique: 'pick',
+      },
+      { degree: 0, octave: 1, durationBeats: 0.25, technique: 'palm_mute' },
+      { degree: 2 % n, octave: 1, durationBeats: 0.25, technique: 'hammer' },
+      { degree: 4 % n, octave: 1, durationBeats: 0.25, technique: 'slide_up' },
+      { degree: 0, octave: 2, durationBeats: 0.25, technique: 'pick' },
+      { degree: 0, octave: 1, durationBeats: 0.25, technique: 'palm_mute' },
+      { degree: 4 % n, octave: 1, durationBeats: 0.5, technique: 'pick' },
+    ]
+  }
+
+  // Archetype 3: Anthemic Power Ballad Lead (expressive upper-register vibrato on the 5th!)
+  return [
+    { degree: 0, octave: 1, durationBeats: 0.5, technique: 'pick' },
+    { degree: 1 % n, octave: 1, durationBeats: 0.25, technique: 'hammer' },
+    { degree: 2 % n, octave: 1, durationBeats: 0.5, technique: 'slide_up' },
+    { degree: 4 % n, octave: 1, durationBeats: 0.5, technique: 'pick' },
+    {
+      degree: charDeg % n,
+      octave: 1,
+      durationBeats: 0.25,
+      technique: 'hammer',
+    },
+    { degree: 4 % n, octave: 1, durationBeats: 0.5, technique: 'pull' },
+    { degree: 0, octave: 2, durationBeats: 0.5, technique: 'slide_up' },
+    { degree: 1 % n, octave: 2, durationBeats: 0.25, technique: 'hammer' },
+    { degree: 2 % n, octave: 2, durationBeats: 0.5, technique: 'hammer' },
+    { degree: 4 % n, octave: 2, durationBeats: 1.25, technique: 'vibrato' },
+  ]
+}
+
+function composeFunk(
+  n: number,
+  charDeg: number,
+  rng: () => number,
+): LickStepSpec[] {
+  const archetype = Math.floor(rng() * 4)
+
+  if (archetype === 0) {
+    // 16th-Note Scratch & Dorian 6th Pop (snappy, ends on short dead-stop chop!)
+    return [
+      { degree: 0, octave: 1, durationBeats: 0.25, technique: 'palm_mute' },
+      { degree: 0, octave: 1, durationBeats: 0.25, technique: 'pick' },
+      { degree: 0, octave: 1, durationBeats: 0.25, technique: 'palm_mute' },
+      {
+        degree: charDeg % n,
+        octave: 1,
+        durationBeats: 0.25,
+        technique: 'pick',
+      },
+      { degree: 4 % n, octave: 1, durationBeats: 0.25, technique: 'pull' },
+      { degree: 2 % n, octave: 1, durationBeats: 0.5, technique: 'pick' },
+      { degree: 0, octave: 1, durationBeats: 0.25, technique: 'palm_mute' },
+      {
+        degree: (n - 1) % n,
         octave: 0,
         durationBeats: 0.25,
         technique: 'hammer',
-        preferredString: 5,
       },
+      { degree: 0, octave: 1, durationBeats: 0.25, technique: 'pick' },
+      {
+        degree: charDeg % n,
+        octave: 1,
+        durationBeats: 0.25,
+        technique: 'slide_up',
+      },
+      { degree: 0, octave: 1, durationBeats: 0.25, technique: 'palm_mute' },
+    ]
+  }
+
+  if (archetype === 1) {
+    // Slap-Style Octave Bounce (ends on high upbeat octave pop!)
+    return [
       {
         degree: 0,
-        octave: 0,
-        durationBeats: 0.25,
-        technique: 'palm_mute',
-        preferredString: 5,
-      },
-      {
-        degree: 0,
-        octave: 0,
-        durationBeats: 0.25,
-        technique: 'palm_mute',
-        preferredString: 5,
-      },
-      { degree: 1 % n, octave: 1, durationBeats: 0.5, technique: 'slide_up' },
-      { degree: 0, octave: 1, durationBeats: 0.25, technique: 'pull' },
-      {
-        degree: 0,
-        octave: 0,
-        durationBeats: 0.25,
-        technique: 'palm_mute',
-        preferredString: 5,
-      },
-      {
-        degree: 4 % n,
         octave: 0,
         durationBeats: 0.25,
         technique: 'pick',
-        preferredString: 5,
+        preferredString: 4,
       },
       {
-        degree: 3 % n,
+        degree: 0,
+        octave: 1,
+        durationBeats: 0.25,
+        technique: 'pick',
+        preferredString: 2,
+      },
+      {
+        degree: 0,
         octave: 0,
+        durationBeats: 0.25,
+        technique: 'palm_mute',
+        preferredString: 4,
+      },
+      {
+        degree: (n - 1) % n,
+        octave: 1,
+        durationBeats: 0.25,
+        technique: 'hammer',
+        preferredString: 2,
+      },
+      {
+        degree: 0,
+        octave: 2,
+        durationBeats: 0.5,
+        technique: 'pick',
+        preferredString: 1,
+      },
+      { degree: 4 % n, octave: 1, durationBeats: 0.25, technique: 'pull' },
+      {
+        degree: 2 % n,
+        octave: 1,
         durationBeats: 0.25,
         technique: 'slide_down',
-        preferredString: 5,
       },
+      { degree: 0, octave: 1, durationBeats: 0.25, technique: 'pick' },
       {
-        degree: 1 % n,
-        octave: 0,
-        durationBeats: 0.5,
-        technique: 'bend_half',
-        bendSemitones: 1,
-        preferredString: 5,
+        degree: (n - 1) % n,
+        octave: 1,
+        durationBeats: 0.25,
+        technique: 'hammer',
       },
+      { degree: 0, octave: 2, durationBeats: 0.5, technique: 'pick' },
+    ]
+  }
+
+  if (archetype === 2) {
+    // Syncopated Slide-In Pocket Riff (dotted-8th/16th bounce ending on snappy 6th stab!)
+    return [
+      { degree: 0, octave: 1, durationBeats: 0.25, technique: 'palm_mute' },
+      { degree: 1 % n, octave: 1, durationBeats: 0.25, technique: 'slide_up' },
+      { degree: 2 % n, octave: 1, durationBeats: 0.5, technique: 'pick' },
+      { degree: 0, octave: 1, durationBeats: 0.25, technique: 'palm_mute' },
+      { degree: 3 % n, octave: 1, durationBeats: 0.25, technique: 'slide_up' },
+      { degree: 4 % n, octave: 1, durationBeats: 0.5, technique: 'pick' },
+      { degree: 2 % n, octave: 1, durationBeats: 0.25, technique: 'pull' },
       { degree: 0, octave: 1, durationBeats: 0.5, technique: 'pick' },
-      { degree: 1 % n, octave: 1, durationBeats: 0.25, technique: 'hammer' },
       {
-        degree: 0,
-        octave: 0,
-        durationBeats: 1,
-        technique: 'vibrato',
-        preferredString: 5,
+        degree: (n - 1) % n,
+        octave: 1,
+        durationBeats: 0.25,
+        technique: 'slide_up',
       },
-    )
-  } else if (genre === 'grunge_alt') {
-    // Heavy Drop-D sludge crawl + gritty blues/b5 bend
-    steps.push(
+      { degree: charDeg % n, octave: 1, durationBeats: 0.5, technique: 'pick' },
+    ]
+  }
+
+  // Archetype 3: Descending Staccato Turnaround ending on a tight palm-muted chop!
+  return [
+    { degree: 0, octave: 2, durationBeats: 0.25, technique: 'pick' },
+    { degree: charDeg % n, octave: 1, durationBeats: 0.25, technique: 'pull' },
+    { degree: 4 % n, octave: 1, durationBeats: 0.25, technique: 'pick' },
+    { degree: 2 % n, octave: 1, durationBeats: 0.5, technique: 'slide_down' },
+    { degree: 0, octave: 1, durationBeats: 0.25, technique: 'palm_mute' },
+    { degree: 2 % n, octave: 1, durationBeats: 0.25, technique: 'hammer' },
+    { degree: 4 % n, octave: 1, durationBeats: 0.25, technique: 'pick' },
+    { degree: 2 % n, octave: 1, durationBeats: 0.25, technique: 'pull' },
+    { degree: 0, octave: 1, durationBeats: 0.25, technique: 'pick' },
+    { degree: 0, octave: 1, durationBeats: 0.25, technique: 'palm_mute' },
+  ]
+}
+
+function composeGrungeAlt(
+  n: number,
+  _charDeg: number,
+  rng: () => number,
+): LickStepSpec[] {
+  const archetype = Math.floor(rng() * 4)
+
+  if (archetype === 0) {
+    // Heavy Drop-D Sludge Stomp — raw un-vibratoed low cutoff!
+    return [
       {
         degree: 0,
         octave: 0,
         durationBeats: 0.5,
         technique: 'pick',
+        preferredString: 5,
+      },
+      {
+        degree: 0,
+        octave: 0,
+        durationBeats: 0.25,
+        technique: 'palm_mute',
         preferredString: 5,
       },
       {
@@ -627,6 +1222,28 @@ function composeMotifSteps(
         octave: 0,
         durationBeats: 0.25,
         technique: 'hammer',
+        preferredString: 5,
+      },
+      {
+        degree: 3 % n,
+        octave: 0,
+        durationBeats: 0.5,
+        technique: 'bend_half',
+        bendSemitones: 1,
+        preferredString: 5,
+      },
+      {
+        degree: 2 % n,
+        octave: 0,
+        durationBeats: 0.25,
+        technique: 'pull',
+        preferredString: 5,
+      },
+      {
+        degree: 0,
+        octave: 0,
+        durationBeats: 0.5,
+        technique: 'palm_mute',
         preferredString: 5,
       },
       {
@@ -637,11 +1254,59 @@ function composeMotifSteps(
         preferredString: 5,
       },
       {
-        degree: 2 % n,
+        degree: 4 % n,
+        octave: 0,
+        durationBeats: 0.5,
+        technique: 'pick',
+        preferredString: 5,
+      },
+      {
+        degree: 0,
         octave: 0,
         durationBeats: 0.25,
-        technique: 'pull',
+        technique: 'palm_mute',
         preferredString: 5,
+      },
+      {
+        degree: 0,
+        octave: 0,
+        durationBeats: 0.75,
+        technique: 'pick',
+        preferredString: 5,
+      },
+    ]
+  }
+
+  if (archetype === 1) {
+    // Angular 90s Alt-Rock Hook (wide octave jump + raw staccato finish)
+    return [
+      {
+        degree: 0,
+        octave: 0,
+        durationBeats: 0.5,
+        technique: 'pick',
+        preferredString: 5,
+      },
+      {
+        degree: 0,
+        octave: 1,
+        durationBeats: 0.25,
+        technique: 'pick',
+        preferredString: 3,
+      },
+      {
+        degree: 3 % n,
+        octave: 1,
+        durationBeats: 0.5,
+        technique: 'slide_up',
+        preferredString: 3,
+      },
+      {
+        degree: 2 % n,
+        octave: 1,
+        durationBeats: 0.25,
+        technique: 'pull',
+        preferredString: 3,
       },
       {
         degree: 0,
@@ -654,86 +1319,416 @@ function composeMotifSteps(
       {
         degree: 3 % n,
         octave: 1,
-        durationBeats: 0.75,
-        technique: 'bend_half',
-        bendSemitones: 1,
+        durationBeats: 0.25,
+        technique: 'slide_down',
       },
       { degree: 2 % n, octave: 1, durationBeats: 0.25, technique: 'pull' },
-      { degree: 0, octave: 1, durationBeats: 0.5, technique: 'vibrato' },
+      { degree: 1 % n, octave: 1, durationBeats: 0.25, technique: 'pick' },
+      { degree: 0, octave: 1, durationBeats: 0.5, technique: 'pick' },
+    ]
+  }
+
+  if (archetype === 2) {
+    // Brooding Blues-Grunge Walkdown ending on a dragging half-step bend slide-out!
+    return [
+      { degree: 0, octave: 2, durationBeats: 0.25, technique: 'pick' },
+      {
+        degree: (n - 1) % n,
+        octave: 1,
+        durationBeats: 0.25,
+        technique: 'pull',
+      },
+      { degree: 4 % n, octave: 1, durationBeats: 0.5, technique: 'pick' },
+      { degree: 3 % n, octave: 1, durationBeats: 0.5, technique: 'slide_down' },
+      { degree: 2 % n, octave: 1, durationBeats: 0.5, technique: 'pull' },
+      { degree: 0, octave: 1, durationBeats: 0.5, technique: 'pick' },
       {
         degree: (n - 1) % n,
         octave: 0,
-        durationBeats: 0.25,
+        durationBeats: 0.5,
         technique: 'slide_down',
+      },
+      { degree: 3 % n, octave: 0, durationBeats: 0.5, technique: 'pick' },
+      {
+        degree: 2 % n,
+        octave: 0,
+        durationBeats: 0.75,
+        technique: 'bend_half',
+        bendSemitones: 1,
       },
       {
         degree: 0,
         octave: 0,
-        durationBeats: 1.25,
-        technique: 'vibrato',
+        durationBeats: 0.5,
+        technique: 'slide_down',
         preferredString: 5,
       },
-    )
-  } else {
-    // Classic Rock: pentatonic/Mixolydian swagger + double bend turnaround
-    const climbStart = pick(rng, [0, 1, 2]) % n
-    steps.push(
-      { degree: climbStart, octave: 1, durationBeats: 0.5, technique: 'pick' },
+    ]
+  }
+
+  // Archetype 3: Driving Garage-Alt Chorus Hook with singing mid-neck grit
+  return [
+    {
+      degree: 0,
+      octave: 0,
+      durationBeats: 0.25,
+      technique: 'palm_mute',
+      preferredString: 5,
+    },
+    {
+      degree: 0,
+      octave: 0,
+      durationBeats: 0.25,
+      technique: 'palm_mute',
+      preferredString: 5,
+    },
+    {
+      degree: 0,
+      octave: 0,
+      durationBeats: 0.25,
+      technique: 'pick',
+      preferredString: 5,
+    },
+    { degree: 2 % n, octave: 1, durationBeats: 0.5, technique: 'slide_up' },
+    { degree: 4 % n, octave: 1, durationBeats: 0.5, technique: 'pick' },
+    {
+      degree: 3 % n,
+      octave: 1,
+      durationBeats: 0.5,
+      technique: 'bend_half',
+      bendSemitones: 1,
+    },
+    { degree: 2 % n, octave: 1, durationBeats: 0.25, technique: 'pull' },
+    { degree: 0, octave: 1, durationBeats: 0.25, technique: 'pick' },
+    { degree: 2 % n, octave: 1, durationBeats: 0.5, technique: 'hammer' },
+    { degree: 3 % n, octave: 1, durationBeats: 0.75, technique: 'vibrato' },
+  ]
+}
+
+function composeNuMetal(
+  n: number,
+  _charDeg: number,
+  rng: () => number,
+): LickStepSpec[] {
+  const archetype = Math.floor(rng() * 4)
+
+  if (archetype === 0) {
+    // Syncopated Phrygian b2 Bounce ending on a dead-stop triple chug!
+    return [
       {
-        degree: (climbStart + 1) % n,
-        octave: 1,
+        degree: 0,
+        octave: 0,
+        durationBeats: 0.25,
+        technique: 'palm_mute',
+        preferredString: 5,
+      },
+      {
+        degree: 1 % n,
+        octave: 0,
         durationBeats: 0.25,
         technique: 'hammer',
+        preferredString: 5,
       },
       {
-        degree: (climbStart + 2) % n,
-        octave: 1,
+        degree: 0,
+        octave: 0,
+        durationBeats: 0.25,
+        technique: 'palm_mute',
+        preferredString: 5,
+      },
+      {
+        degree: 0,
+        octave: 0,
+        durationBeats: 0.5,
+        technique: 'palm_mute',
+        preferredString: 5,
+      },
+      {
+        degree: 1 % n,
+        octave: 0,
         durationBeats: 0.25,
         technique: 'slide_up',
+        preferredString: 5,
       },
       {
-        degree: (climbStart + 3) % n,
-        octave: 1,
+        degree: 3 % n,
+        octave: 0,
+        durationBeats: 0.25,
+        technique: 'pick',
+        preferredString: 5,
+      },
+      {
+        degree: 1 % n,
+        octave: 0,
+        durationBeats: 0.25,
+        technique: 'slide_down',
+        preferredString: 5,
+      },
+      {
+        degree: 0,
+        octave: 0,
+        durationBeats: 0.25,
+        technique: 'palm_mute',
+        preferredString: 5,
+      },
+      {
+        degree: 0,
+        octave: 0,
+        durationBeats: 0.25,
+        technique: 'palm_mute',
+        preferredString: 5,
+      },
+      {
+        degree: 0,
+        octave: 0,
+        durationBeats: 0.25,
+        technique: 'palm_mute',
+        preferredString: 5,
+      },
+    ]
+  }
+
+  if (archetype === 1) {
+    // Low Chug vs Eerie High-Octave Dissonant Jab (ends high & staccato!)
+    return [
+      {
+        degree: 0,
+        octave: 0,
+        durationBeats: 0.25,
+        technique: 'palm_mute',
+        preferredString: 5,
+      },
+      {
+        degree: 0,
+        octave: 0,
+        durationBeats: 0.25,
+        technique: 'palm_mute',
+        preferredString: 5,
+      },
+      {
+        degree: 1 % n,
+        octave: 2,
         durationBeats: 0.5,
         technique: 'pick',
+        preferredString: 1,
       },
       {
-        degree: (n - 2) % n,
-        octave: 1,
-        durationBeats: 0.75,
-        technique: 'bend_full',
-        bendSemitones: 2,
-      },
-      { degree: 0, octave: 2, durationBeats: 0.5, technique: 'pick' },
-      {
-        degree: (n - 1) % n,
-        octave: 1,
+        degree: 0,
+        octave: 0,
         durationBeats: 0.25,
-        technique: 'pull',
+        technique: 'palm_mute',
+        preferredString: 5,
       },
       {
-        degree: (n - 2) % n,
-        octave: 1,
+        degree: 0,
+        octave: 0,
         durationBeats: 0.25,
-        technique: 'pull',
+        technique: 'palm_mute',
+        preferredString: 5,
       },
       {
-        degree: 2 % n,
-        octave: 1,
+        degree: 4 % n,
+        octave: 2,
+        durationBeats: 0.25,
+        technique: 'slide_down',
+        preferredString: 1,
+      },
+      {
+        degree: 3 % n,
+        octave: 2,
+        durationBeats: 0.25,
+        technique: 'pick',
+        preferredString: 1,
+      },
+      {
+        degree: 0,
+        octave: 0,
+        durationBeats: 0.25,
+        technique: 'palm_mute',
+        preferredString: 5,
+      },
+      {
+        degree: 1 % n,
+        octave: 0,
+        durationBeats: 0.25,
+        technique: 'hammer',
+        preferredString: 5,
+      },
+      {
+        degree: 1 % n,
+        octave: 2,
+        durationBeats: 0.5,
+        technique: 'pick',
+        preferredString: 1,
+      },
+    ]
+  }
+
+  if (archetype === 2) {
+    // Heavy Half-Step Stomp Breakdown ending on a menacing b2 -> R pull-off slam!
+    return [
+      {
+        degree: 0,
+        octave: 0,
+        durationBeats: 0.25,
+        technique: 'palm_mute',
+        preferredString: 5,
+      },
+      {
+        degree: 0,
+        octave: 0,
+        durationBeats: 0.5,
+        technique: 'pick',
+        preferredString: 5,
+      },
+      {
+        degree: 1 % n,
+        octave: 0,
         durationBeats: 0.5,
         technique: 'bend_half',
         bendSemitones: 1,
+        preferredString: 5,
       },
-      { degree: 1 % n, octave: 1, durationBeats: 0.25, technique: 'pull' },
-      { degree: 0, octave: 1, durationBeats: 1.25, technique: 'vibrato' },
-    )
+      {
+        degree: 0,
+        octave: 0,
+        durationBeats: 0.25,
+        technique: 'palm_mute',
+        preferredString: 5,
+      },
+      {
+        degree: 4 % n,
+        octave: 0,
+        durationBeats: 0.5,
+        technique: 'pick',
+        preferredString: 5,
+      },
+      {
+        degree: 3 % n,
+        octave: 0,
+        durationBeats: 0.25,
+        technique: 'slide_down',
+        preferredString: 5,
+      },
+      {
+        degree: 0,
+        octave: 0,
+        durationBeats: 0.25,
+        technique: 'palm_mute',
+        preferredString: 5,
+      },
+      {
+        degree: 0,
+        octave: 0,
+        durationBeats: 0.25,
+        technique: 'palm_mute',
+        preferredString: 5,
+      },
+      {
+        degree: 1 % n,
+        octave: 0,
+        durationBeats: 0.25,
+        technique: 'pick',
+        preferredString: 5,
+      },
+      {
+        degree: 0,
+        octave: 0,
+        durationBeats: 0.75,
+        technique: 'pull',
+        preferredString: 5,
+      },
+    ]
   }
 
-  // Slight melodic variation per roll: swap a mid-phrase inflection or extra grace slide
-  if (rng() > 0.5 && steps.length >= 6) {
+  // Archetype 3: Industrial Sliding Creep ending on an abrupt low slide-down
+  return [
+    {
+      degree: 0,
+      octave: 0,
+      durationBeats: 0.25,
+      technique: 'palm_mute',
+      preferredString: 5,
+    },
+    { degree: 0, octave: 1, durationBeats: 0.25, technique: 'pick' },
+    { degree: 1 % n, octave: 1, durationBeats: 0.25, technique: 'slide_up' },
+    { degree: 0, octave: 1, durationBeats: 0.5, technique: 'pull' },
+    {
+      degree: 0,
+      octave: 0,
+      durationBeats: 0.25,
+      technique: 'palm_mute',
+      preferredString: 5,
+    },
+    { degree: 3 % n, octave: 1, durationBeats: 0.25, technique: 'slide_up' },
+    { degree: 4 % n, octave: 1, durationBeats: 0.25, technique: 'pick' },
+    { degree: 1 % n, octave: 1, durationBeats: 0.5, technique: 'slide_down' },
+    {
+      degree: 1 % n,
+      octave: 0,
+      durationBeats: 0.25,
+      technique: 'pick',
+      preferredString: 5,
+    },
+    {
+      degree: 0,
+      octave: 0,
+      durationBeats: 0.5,
+      technique: 'slide_down',
+      preferredString: 5,
+    },
+  ]
+}
+
+function composeMotifSteps(
+  genre: GenreId,
+  scale: ScaleKey,
+  rng: () => number,
+): LickStepSpec[] {
+  const isPent = scale === 'minor_pentatonic' || scale === 'pentatonic'
+  const isSixNote = scale === 'blues'
+  const n = isPent ? 5 : isSixNote ? 6 : 7
+  const charDeg =
+    scale === 'phrygian' || scale === 'locrian'
+      ? 1
+      : scale === 'lydian' || scale === 'blues'
+        ? 3
+        : scale === 'dorian'
+          ? 5
+          : n - 1
+
+  let steps: LickStepSpec[]
+  switch (genre) {
+    case 'metalcore':
+      steps = composeMetalcore(n, charDeg, rng)
+      break
+    case 'jazz':
+      steps = composeJazz(n, charDeg, rng)
+      break
+    case 'funk':
+      steps = composeFunk(n, charDeg, rng)
+      break
+    case 'rock_80s':
+      steps = composeRock80s(n, charDeg, rng)
+      break
+    case 'nu_metal':
+      steps = composeNuMetal(n, charDeg, rng)
+      break
+    case 'grunge_alt':
+      steps = composeGrungeAlt(n, charDeg, rng)
+      break
+    default:
+      steps = composeClassicRock(n, charDeg, rng)
+      break
+  }
+
+  // Subtle melodic variation per roll without ruining the archetype's signature ending
+  if (rng() > 0.55 && steps.length >= 6) {
     const mid = Math.floor(steps.length / 2)
     if (steps[mid].technique === 'pick') {
-      steps[mid] = { ...steps[mid], technique: 'slide_up' }
+      steps = steps.map((s, idx) =>
+        idx === mid ? { ...s, technique: 'slide_up' } : s,
+      )
     }
   }
 
@@ -749,7 +1744,7 @@ export type DailyRiffBundle = {
 
 /**
  * Generates today's deterministic Riff of the Day (or an on-demand fresh roll
- * for any specific genre) using musical phrase grammars.
+ * for any specific genre) using 28 distinct genre blueprints & cadences.
  */
 export function generateDailyRiff(options?: {
   dateKey?: string
@@ -758,8 +1753,10 @@ export function generateDailyRiff(options?: {
 }): DailyRiffBundle {
   const dateKey = options?.dateKey ?? getTodayDateKey()
   const rollIndex = options?.rollIndex ?? 0
-  const seedStr = `fm-daily:${dateKey}:${options?.genre ?? 'auto'}:${rollIndex}`
-  const rng = mulberry32(hashString(seedStr))
+  const seed = hashString(
+    `fm-daily-riff-v2:${dateKey}:${options?.genre ?? 'auto'}:${rollIndex}`,
+  )
+  const rng = mulberry32(seed)
 
   const genre: GenreId =
     options?.genre ??
@@ -768,32 +1765,26 @@ export function generateDailyRiff(options?: {
       GENRE_PRESETS.map((g) => g.id),
     )
   const dna = GENRE_DNA[genre]
-
   const scale = pick(rng, dna.scales)
   const recommendedRoot = pick(rng, dna.preferredKeys)
-  const [minBpm, maxBpm] = dna.bpmRange
   const bpm =
-    minBpm +
-    Math.floor(rng() * Math.max(1, Math.floor((maxBpm - minBpm) / 2))) * 2
+    dna.bpmRange[0] +
+    Math.floor(rng() * (dna.bpmRange[1] - dna.bpmRange[0] + 1))
   const difficulty = pick(rng, dna.difficulties)
-  const adj = pick(rng, dna.adjectives)
-  const noun = pick(rng, dna.nouns)
-  const why = pick(rng, dna.whyTemplates)
-
+  const title = `${pick(rng, dna.adjectives)} ${pick(rng, dna.nouns)}`
+  const whyItSounds = pick(rng, dna.whyTemplates)
   const steps = composeMotifSteps(genre, scale, rng)
-  const titlePrefix = rollIndex === 0 ? '' : `#${rollIndex + 1} · `
 
   const lick: CuratedLickDef = {
-    id: `daily-${dateKey}-${genre}-r${rollIndex}`,
-    title: `${titlePrefix}${adj} ${noun}`,
+    id: `daily-${dateKey}-${genre}-${rollIndex}`,
+    title,
     genre,
-    difficulty,
     scale,
     recommendedTuning: dna.tuning,
+    difficulty,
     bpm,
     feel: dna.feel,
-    whyItSounds: `Daily Riff (${dateKey}): ${why}`,
-    anchorString: dna.tuning === 'drop_d' ? 5 : 4,
+    whyItSounds,
     steps,
   }
 
@@ -805,53 +1796,41 @@ export function generateDailyRiff(options?: {
   }
 }
 
-// ---------- Saved Daily Riff Favorites (localStorage) ----------
+// ---------- LocalStorage Favorites Persistence ----------
 
-function isValidSavedRiffRecord(v: unknown): v is SavedRiffRecord {
-  if (!v || typeof v !== 'object') return false
-  const rec = v as Record<string, unknown>
-  const lick = rec.lick as Record<string, unknown> | undefined
-  return (
-    typeof rec.root === 'string' &&
-    (rec.tuning === 'standard' || rec.tuning === 'drop_d') &&
-    typeof rec.savedAt === 'string' &&
-    !!lick &&
-    typeof lick.id === 'string' &&
-    typeof lick.title === 'string' &&
-    typeof lick.genre === 'string' &&
-    typeof lick.scale === 'string' &&
-    Array.isArray(lick.steps) &&
-    lick.steps.length > 0
-  )
-}
-
-export function loadSavedRiffs(
-  storage: Storage | null = typeof window !== 'undefined'
-    ? window.localStorage
-    : null,
-): SavedRiffRecord[] {
-  if (!storage) return []
+export function loadSavedRiffs(storage?: Storage): SavedRiffRecord[] {
+  const target =
+    storage ?? (typeof window !== 'undefined' ? window.localStorage : null)
+  if (!target) return []
   try {
-    const raw = storage.getItem(SAVED_RIFFS_STORAGE_KEY)
+    const raw = target.getItem(SAVED_RIFFS_STORAGE_KEY)
     if (!raw) return []
     const parsed: unknown = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
-    return parsed.filter(isValidSavedRiffRecord)
+    return parsed.filter(
+      (item): item is SavedRiffRecord =>
+        typeof item === 'object' &&
+        item !== null &&
+        typeof (item as SavedRiffRecord).root === 'string' &&
+        typeof (item as SavedRiffRecord).tuning === 'string' &&
+        typeof (item as SavedRiffRecord).lick?.id === 'string' &&
+        Array.isArray((item as SavedRiffRecord).lick?.steps),
+    )
   } catch {
     return []
   }
 }
 
 export function persistSavedRiffs(
-  riffs: readonly SavedRiffRecord[],
-  storage: Storage | null = typeof window !== 'undefined'
-    ? window.localStorage
-    : null,
+  records: readonly SavedRiffRecord[],
+  storage?: Storage,
 ): void {
-  if (!storage) return
+  const target =
+    storage ?? (typeof window !== 'undefined' ? window.localStorage : null)
+  if (!target) return
   try {
-    storage.setItem(SAVED_RIFFS_STORAGE_KEY, JSON.stringify(riffs))
+    target.setItem(SAVED_RIFFS_STORAGE_KEY, JSON.stringify(records))
   } catch {
-    // Ignore storage quota / private mode errors cleanly
+    // Ignore storage quota or privacy-mode write failures
   }
 }
