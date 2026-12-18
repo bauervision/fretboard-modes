@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react'
 import type { PwaInstallController } from '../hooks/usePwaInstall'
+import type { DailyJamBundle } from '../utils/dailyJam'
 import type { DailyRiffBundle } from '../utils/dailyRiff'
 import {
   CORE_MODE_CARDS,
@@ -29,6 +30,7 @@ export type HomeScreenProps = {
   savedScale: ScaleKey
   savedTuning: TuningId
   dailyRiff: DailyRiffBundle
+  dailyJam: DailyJamBundle
   savedRiffsCount: number
   pwaInstall: PwaInstallController
   onResumeStudio: () => void
@@ -207,6 +209,7 @@ export function HomeScreen({
   savedScale,
   savedTuning,
   dailyRiff,
+  dailyJam,
   savedRiffsCount,
   pwaInstall,
   onResumeStudio,
@@ -531,37 +534,41 @@ export function HomeScreen({
               </div>
             </button>
 
-            {/* 5. Jam Out (Drums & Free Fretboard) */}
+            {/* 5. Daily Jam (Rotating Fullscreen Virtual Drummer) */}
             <button
               type="button"
               onClick={onStartJamOut}
-              className="group text-left rounded-2xl fm-glass-panel hover:border-white/30 hover:-translate-y-0.5 p-2.5 flex flex-col justify-between transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent-root)] cursor-pointer"
+              title={`Launch ${dailyJam.title} (${dailyJam.genreName} · ${dailyJam.bpm} BPM)`}
+              className="group text-left rounded-2xl border border-[color:var(--accent-character)]/38 bg-gradient-to-b from-[color:var(--accent-character)]/12 via-[#0f1929]/95 to-[#0b1320]/95 hover:border-[color:var(--accent-character)]/70 hover:-translate-y-0.5 p-2.5 flex flex-col justify-between transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent-character)] cursor-pointer shadow-[0_8px_22px_rgba(0,0,0,0.26)]"
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <div className="inline-flex items-center gap-2 min-w-0">
-                    <span className="w-6 h-6 rounded-lg border border-white/16 bg-white/[0.07] text-[color:var(--accent-character-glow)] inline-flex items-center justify-center shrink-0">
+                    <span className="w-6 h-6 rounded-lg border border-[color:var(--accent-character)]/45 bg-[color:var(--accent-character)]/18 text-[color:var(--accent-character-glow)] inline-flex items-center justify-center shrink-0">
                       <DrumJamIcon />
                     </span>
                     <span className="text-sm font-bold tracking-tight text-white truncate">
-                      Jam Out
+                      Daily Jam
                     </span>
                   </div>
                   <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md border border-[color:var(--accent-character)]/45 bg-[color:var(--accent-character)]/16 text-[color:var(--accent-character-glow)] whitespace-nowrap shrink-0">
-                    Virtual Drummer
+                    {dailyJam.genreName} · {dailyJam.bpm}
                   </span>
                 </div>
-                <p className="mt-1 text-xs leading-snug text-white/65">
-                  Full song drum tracks with 5-4-3-2-1 countdown, Intro, Verse,
-                  Chorus, Breakdown &amp; fills.
+                <p className="mt-1 text-xs leading-snug text-white/70">
+                  <strong className="text-white/95 font-semibold">
+                    {dailyJam.title}
+                  </strong>{' '}
+                  — rotates genres &amp; BPMs through the day with full song
+                  sections &amp; fills.
                 </p>
               </div>
 
-              <div className="mt-1.5 pt-1.5 border-t border-white/8 flex items-center justify-between gap-2 text-xs">
+              <div className="mt-1.5 pt-1.5 border-t border-white/10 flex items-center justify-between gap-2 text-xs">
                 <span className="font-mono font-semibold text-[color:var(--accent-character-glow)] truncate">
-                  7 Genre Songs + Bass
+                  {dailyJam.root} {getScaleLabel(dailyJam.scale)}
                 </span>
-                <span className="inline-flex items-center gap-1 font-semibold text-white/70 group-hover:text-white transition-colors shrink-0">
+                <span className="inline-flex items-center gap-1 font-semibold text-white/80 group-hover:text-white transition-colors shrink-0">
                   Jam <ArrowRightIcon />
                 </span>
               </div>

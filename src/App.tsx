@@ -33,6 +33,7 @@ import {
   guitarAudio,
   type GuitarToneId,
 } from './utils/audio'
+import { generateDailyJam, type DailyJamBundle } from './utils/dailyJam'
 import {
   generateDailyRiff,
   loadSavedRiffs,
@@ -192,6 +193,11 @@ export default function App() {
   const [drumJamPlaying, setDrumJamPlaying] = useState<boolean>(false)
   const [drumJamBpm, setDrumJamBpm] = useState<number>(120)
   const [jamDrummerOpen, setJamDrummerOpen] = useState<boolean>(false)
+  const [dailyJamRollIndex, setDailyJamRollIndex] = useState<number>(0)
+  const [activeDailyJam, setActiveDailyJam] = useState<DailyJamBundle | null>(
+    null,
+  )
+  const jamInitializedRef = useRef<boolean>(false)
   const [jamSnapshot, setJamSnapshot] = useState<JamPlaybackSnapshot>(() =>
     jamDrummer.getSnapshot(),
   )
@@ -228,6 +234,7 @@ export default function App() {
   const [btOpen, setBtOpen] = useState<boolean>(false)
 
   const todayRiff = useMemo(() => generateDailyRiff({ rollIndex: 0 }), [])
+  const todayJam = useMemo(() => generateDailyJam({ rollIndex: 0 }), [])
 
   const isDailyRiffActive =
     exerciseSelection?.kind === 'lick' &&
@@ -523,13 +530,12 @@ export default function App() {
       if (view === 'jam') {
         if (e.code === 'Space') {
           e.preventDefault()
-          if (jamDrummer.getSnapshot().status !== 'idle') {
-            jamDrummer.stop()
-          } else {
+          const st = jamDrummer.getSnapshot().status
+          if (st === 'idle' || st === 'paused') {
             setDrumJamPlaying(false)
             guitarAudio.stopAll()
-            jamDrummer.start()
           }
+          jamDrummer.togglePauseResume()
         }
         return
       }
@@ -542,13 +548,12 @@ export default function App() {
         })
       } else if (e.code === 'Space' && jamDrummerOpen && !activeExercise) {
         e.preventDefault()
-        if (jamDrummer.getSnapshot().status !== 'idle') {
-          jamDrummer.stop()
-        } else {
+        const st = jamDrummer.getSnapshot().status
+        if (st === 'idle' || st === 'paused') {
           setDrumJamPlaying(false)
           guitarAudio.stopAll()
-          jamDrummer.start()
         }
+        jamDrummer.togglePauseResume()
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault()
         if (activeExercise) {
@@ -929,12 +934,39 @@ export default function App() {
     setView('studio')
   }, [savedRiffs, handleSelectSavedRiff])
 
+  const applyDailyJamBundle = useCallback(
+    (bundle: DailyJamBundle, syncNeck: boolean) => {
+      jamInitializedRef.current = true
+      setActiveDailyJam(bundle)
+      if (syncNeck) {
+        setRoot(bundle.root)
+        setScale(bundle.scale)
+        setTuning(bundle.tuning)
+        setPatternOffset(0)
+      }
+      jamDrummer.loadSession(bundle.genreId, bundle.bpm)
+    },
+    [],
+  )
+
+  const handleRollDailyJam = useCallback(() => {
+    const nextRoll = dailyJamRollIndex + 1
+    setDailyJamRollIndex(nextRoll)
+    const nextBundle = generateDailyJam({ rollIndex: nextRoll })
+    applyDailyJamBundle(nextBundle, true)
+  }, [dailyJamRollIndex, applyDailyJamBundle])
+
   const handleOpenJamDrummer = useCallback(() => {
     setIsPlaying(false)
     setDrumJamPlaying(false)
     guitarAudio.stopAll()
     drumEngine.stop()
     void drumEngine.preloadSamples()
+    if (!jamInitializedRef.current) {
+      const freshJam = generateDailyJam({ rollIndex: 0 })
+      setDailyJamRollIndex(0)
+      applyDailyJamBundle(freshJam, false)
+    }
     setTabFullscreen(false)
     setBtOpen(false)
     setSettingsOpen(false)
@@ -942,22 +974,25 @@ export default function App() {
     setExerciseSelection(null)
     setJamDrummerOpen(true)
     setView('jam')
-  }, [])
+  }, [applyDailyJamBundle])
 
   const handleToggleJamDrummerDock = useCallback(() => {
     handleOpenJamDrummer()
   }, [handleOpenJamDrummer])
 
-  const handleToggleJamPlay = useCallback(() => {
-    if (jamDrummer.getSnapshot().status !== 'idle') {
-      jamDrummer.stop()
-      return
+  const handleToggleJamPauseResume = useCallback(() => {
+    const st = jamDrummer.getSnapshot().status
+    if (st === 'idle' || st === 'paused') {
+      setIsPlaying(false)
+      setDrumJamPlaying(false)
+      guitarAudio.stopAll()
+      drumEngine.stop()
     }
-    setIsPlaying(false)
-    setDrumJamPlaying(false)
-    guitarAudio.stopAll()
-    drumEngine.stop()
-    jamDrummer.start()
+    jamDrummer.togglePauseResume()
+  }, [])
+
+  const handleStopJamReset = useCallback(() => {
+    jamDrummer.stop()
   }, [])
 
   const handleMatchNeckToGenre = useCallback((genreId: GenreId) => {
@@ -975,6 +1010,9 @@ export default function App() {
     guitarAudio.stopAll()
     drumEngine.stop()
     void drumEngine.preloadSamples()
+    const freshJam = generateDailyJam({ rollIndex: 0 })
+    setDailyJamRollIndex(0)
+    applyDailyJamBundle(freshJam, true)
     setFocusMode(false)
     setSettingsOpen(false)
     setBtOpen(false)
@@ -983,7 +1021,7 @@ export default function App() {
     setPatternEnabled(true)
     setJamDrummerOpen(true)
     setView('jam')
-  }, [])
+  }, [applyDailyJamBundle])
 
   function onOpenBackingTrack() {
     setIsPlaying(false)
@@ -1049,9 +1087,16 @@ export default function App() {
           root={root}
           scale={scale}
           tuning={tuning}
+          activeDailyJam={activeDailyJam}
           screenAwake={wakeLock.active}
-          onTogglePlay={handleToggleJamPlay}
-          onGenreChange={(g) => jamDrummer.setGenre(g, true)}
+          onTogglePauseResume={handleToggleJamPauseResume}
+          onStopReset={handleStopJamReset}
+          onRollDailyJam={handleRollDailyJam}
+          onGenreChange={(g) => {
+            jamInitializedRef.current = true
+            setActiveDailyJam(null)
+            jamDrummer.setGenre(g, true)
+          }}
           onMatchNeckToGenre={handleMatchNeckToGenre}
           onBpmChange={(bpm) => jamDrummer.setBpm(bpm)}
           onToggleBass={() =>
@@ -1088,6 +1133,7 @@ export default function App() {
           savedScale={scale}
           savedTuning={tuning}
           dailyRiff={todayRiff}
+          dailyJam={todayJam}
           savedRiffsCount={savedRiffs.length}
           pwaInstall={pwaInstall}
           onResumeStudio={() => {
@@ -1322,8 +1368,12 @@ export default function App() {
           ) : jamDrummerOpen ? (
             <JamDrummerBar
               snapshot={jamSnapshot}
-              onTogglePlay={handleToggleJamPlay}
-              onGenreChange={(g) => jamDrummer.setGenre(g, true)}
+              onTogglePlay={handleToggleJamPauseResume}
+              onGenreChange={(g) => {
+                jamInitializedRef.current = true
+                setActiveDailyJam(null)
+                jamDrummer.setGenre(g, true)
+              }}
               onBpmChange={(bpm) => jamDrummer.setBpm(bpm)}
               onToggleBass={() =>
                 jamDrummer.setBassEnabled(!jamSnapshot.bassEnabled)

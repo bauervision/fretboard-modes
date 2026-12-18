@@ -59,7 +59,7 @@ export type JamSongDef = {
   sections: readonly JamSectionDef[]
 }
 
-export type JamPlaybackStatus = 'idle' | 'countdown' | 'playing'
+export type JamPlaybackStatus = 'idle' | 'countdown' | 'playing' | 'paused'
 
 export type JamPlaybackSnapshot = {
   status: JamPlaybackStatus
@@ -1679,10 +1679,42 @@ export class VirtualDrummerEngine {
     this.stepIdxInBar = 0
     this.queuedSectionIndex = null
 
-    if (this.status !== 'idle') {
+    if (this.status === 'playing' || this.status === 'countdown') {
       this.start()
       return
     }
+    this.status = 'idle'
+    this.emitImmediate(
+      this.buildSnapshot({
+        status: 'idle',
+        countdownNumber: null,
+        sectionIndex: 0,
+        barIdxInSection: 0,
+        beatInBar: 1,
+      }),
+    )
+  }
+
+  /**
+   * Loads a complete jam session (genre + custom varied BPM, e.g. from Daily Jam
+   * or daytime rotation) cleanly from section 0.
+   */
+  loadSession(genreId: GenreId, bpm: number): void {
+    const song = getJamSong(genreId)
+    this.genreId = song.genreId
+    drumEngine.setKitProfileForGenre(song.genreId)
+    this.bpm = Math.round(Math.max(song.minBpm, Math.min(song.maxBpm, bpm)))
+    this.sectionIndex = 0
+    this.barIdxInSection = 0
+    this.stepIdxInBar = 0
+    this.queuedSectionIndex = null
+    this.loopSection = false
+
+    if (this.status === 'playing' || this.status === 'countdown') {
+      this.start()
+      return
+    }
+    this.status = 'idle'
     this.emitImmediate(
       this.buildSnapshot({
         status: 'idle',
@@ -1708,13 +1740,13 @@ export class VirtualDrummerEngine {
 
   setHarmony(harmony: JamHarmonyConfig): void {
     this.harmony = harmony
-    if (this.status === 'idle') {
+    if (this.status === 'idle' || this.status === 'paused') {
       this.emitImmediate(
         this.buildSnapshot({
-          status: 'idle',
+          status: this.status,
           countdownNumber: null,
           sectionIndex: this.sectionIndex,
-          barIdxInSection: 0,
+          barIdxInSection: this.barIdxInSection,
           beatInBar: 1,
         }),
       )
@@ -1735,9 +1767,17 @@ export class VirtualDrummerEngine {
       this.lastSnapshot.sectionIndex,
       this.queuedSectionIndex,
     )
+    const isQueuedJump =
+      this.queuedSectionIndex !== null &&
+      this.queuedSectionIndex !== this.lastSnapshot.sectionIndex
+    const isFillBar =
+      this.lastSnapshot.status === 'playing' &&
+      this.lastSnapshot.barsRemainingInSection === 1 &&
+      (!this.loopSection || isQueuedJump)
     this.emitImmediate({
       ...this.lastSnapshot,
       loopSection: this.loopSection,
+      isFillBar,
       ...nextInfo,
     })
   }
@@ -1759,14 +1799,14 @@ export class VirtualDrummerEngine {
     const song = getJamSong(this.genreId)
     if (index < 0 || index >= song.sections.length) return
 
-    if (this.status === 'idle') {
+    if (this.status === 'idle' || this.status === 'paused') {
       this.sectionIndex = index
       this.barIdxInSection = 0
       this.stepIdxInBar = 0
       this.queuedSectionIndex = null
       this.emitImmediate(
         this.buildSnapshot({
-          status: 'idle',
+          status: this.status,
           countdownNumber: null,
           sectionIndex: index,
           barIdxInSection: 0,
@@ -1818,10 +1858,79 @@ export class VirtualDrummerEngine {
     this.schedulerTick()
   }
 
+  /**
+   * Pauses playback immediately while preserving the current section and bar
+   * so resume() picks up cleanly right where you left off.
+   */
+  pause(): void {
+    if (this.status === 'countdown') {
+      this.stop()
+      return
+    }
+    if (this.status !== 'playing') return
+
+    // Preserve the visible bar currently shown to the player (not a lookahead-ahead bar)
+    const visibleSectionIdx = this.lastSnapshot.sectionIndex
+    const visibleBarIdx = Math.max(0, this.lastSnapshot.barInSection - 1)
+
+    this.stopSchedulerOnly()
+    this.status = 'paused'
+    this.sectionIndex = visibleSectionIdx
+    this.barIdxInSection = visibleBarIdx
+    this.stepIdxInBar = 0
+
+    this.emitImmediate(
+      this.buildSnapshot({
+        status: 'paused',
+        countdownNumber: null,
+        sectionIndex: this.sectionIndex,
+        barIdxInSection: this.barIdxInSection,
+        beatInBar: 1,
+      }),
+    )
+  }
+
+  /**
+   * Resumes cleanly from beat 1 of the paused section & bar without restarting
+   * the whole song.
+   */
+  resume(): void {
+    if (this.status !== 'paused') {
+      if (this.status === 'idle') this.start()
+      return
+    }
+
+    this.stopSchedulerOnly()
+    drumEngine.stop()
+    drumEngine.setKitProfileForGenre(this.genreId)
+    void drumEngine.preloadSamples()
+
+    const ctx = drumEngine.getAudioContext()
+    if (!ctx) return
+
+    this.status = 'playing'
+    this.stepIdxInBar = 0
+    this.nextEventTime = ctx.currentTime + 0.05
+
+    this.schedulerId = window.setInterval(() => this.schedulerTick(), 25)
+    this.schedulerTick()
+  }
+
+  togglePauseResume(): void {
+    if (this.status === 'playing' || this.status === 'countdown') {
+      this.pause()
+    } else if (this.status === 'paused') {
+      this.resume()
+    } else {
+      this.start()
+    }
+  }
+
   stop(): void {
     this.stopSchedulerOnly()
     this.status = 'idle'
     this.countdownRemaining = 0
+    this.sectionIndex = 0
     this.barIdxInSection = 0
     this.stepIdxInBar = 0
     this.queuedSectionIndex = null
@@ -1830,7 +1939,7 @@ export class VirtualDrummerEngine {
       this.buildSnapshot({
         status: 'idle',
         countdownNumber: null,
-        sectionIndex: this.sectionIndex,
+        sectionIndex: 0,
         barIdxInSection: 0,
         beatInBar: 1,
       }),

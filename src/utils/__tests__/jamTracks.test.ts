@@ -123,5 +123,12 @@ describe('virtual drummer jam tracks', () => {
     engine.setLoopSection(true)
     expect(engine.getSnapshot().loopSection).toBe(true)
     expect(engine.getSnapshot().nextSectionName).toContain('(Loop)')
+
+    // Unlooping must keep the current section and flow naturally into the next (never jump immediately)
+    engine.setLoopSection(false)
+    expect(engine.getSnapshot().loopSection).toBe(false)
+    expect(engine.getSnapshot().sectionIndex).toBe(3)
+    expect(engine.getSnapshot().sectionName).toBe('Chorus')
+    expect(engine.getSnapshot().nextSectionName).toBe('Breakdown Vamp')
   })
 })

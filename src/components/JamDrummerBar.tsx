@@ -177,8 +177,8 @@ export function JamDrummerBar({
   clsBtn,
 }: JamDrummerBarProps) {
   const song = getJamSong(snapshot.genreId)
-  const isActive = snapshot.status !== 'idle'
   const isPlaying = snapshot.status === 'playing'
+  const isPaused = snapshot.status === 'paused'
   const isCountdown = snapshot.status === 'countdown'
 
   const isUrgentChange =
@@ -200,19 +200,27 @@ export function JamDrummerBar({
             type="button"
             onClick={onTogglePlay}
             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border ${
-              isActive
+              isPlaying || isCountdown
                 ? 'border-rose-400/65 bg-rose-500/24 text-rose-100'
                 : 'border-[#3ce2e8]/45 bg-gradient-to-b from-[#2cd4da] to-[#1aa3a8] text-[#041418]'
             }`}
-            title={isActive ? 'Stop Jam (Space)' : 'Start Jam (Space)'}
+            title={
+              isPlaying
+                ? 'Pause Jam (Space)'
+                : isPaused
+                  ? 'Resume Jam (Space)'
+                  : 'Start Jam (Space)'
+            }
           >
-            {isActive ? <StopIcon /> : <PlayIcon />}
+            {isPlaying || isCountdown ? <StopIcon /> : <PlayIcon />}
             <span>
               {isCountdown
                 ? `Count ${snapshot.countdownNumber}`
                 : isPlaying
-                  ? 'Stop'
-                  : 'Play'}
+                  ? 'Pause'
+                  : isPaused
+                    ? 'Resume'
+                    : 'Play'}
             </span>
           </button>
 
@@ -229,26 +237,20 @@ export function JamDrummerBar({
             ))}
           </select>
 
-          <div className="inline-flex items-center gap-1 rounded-lg border border-white/12 bg-[#070d16]/90 px-1 py-0.5">
-            <button
-              type="button"
-              onClick={() => onBpmChange(snapshot.bpm - 5)}
-              aria-label="Decrease BPM by 5"
-              className="w-5 h-5 rounded bg-white/[0.06] hover:bg-white/[0.15] text-[11px] font-bold text-white/80 cursor-pointer"
-            >
-              −
-            </button>
-            <span className="font-mono text-[11px] font-bold text-white min-w-[48px] text-center">
+          <div className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#070d16]/90 px-2 py-0.5">
+            <span className="font-mono text-[11px] font-bold text-white min-w-[46px] text-center">
               {snapshot.bpm} BPM
             </span>
-            <button
-              type="button"
-              onClick={() => onBpmChange(snapshot.bpm + 5)}
-              aria-label="Increase BPM by 5"
-              className="w-5 h-5 rounded bg-white/[0.06] hover:bg-white/[0.15] text-[11px] font-bold text-white/80 cursor-pointer"
-            >
-              +
-            </button>
+            <input
+              type="range"
+              aria-label="Virtual drummer BPM slider"
+              min={song.minBpm}
+              max={song.maxBpm}
+              step={1}
+              value={snapshot.bpm}
+              onChange={(e) => onBpmChange(Number(e.target.value))}
+              className="w-20 sm:w-24 accent-[color:var(--accent-root)] cursor-pointer"
+            />
           </div>
         </div>
 
@@ -342,11 +344,11 @@ export function JamDrummerBar({
       <div className="flex items-center gap-1">
         {song.sections.map((sec, idx) => {
           const isCurrent = idx === snapshot.sectionIndex
-          const isPast = isPlaying && idx < snapshot.sectionIndex
+          const isPast = (isPlaying || isPaused) && idx < snapshot.sectionIndex
           const isQueued = idx === snapshot.queuedSectionIndex
           const color = getRoleColor(sec.role)
           const fillPct = isCurrent
-            ? isPlaying
+            ? isPlaying || isPaused
               ? Math.min(
                   100,
                   Math.round(

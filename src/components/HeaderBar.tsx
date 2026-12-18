@@ -55,6 +55,28 @@ function iconBtnClass(base: string) {
   return `${base} inline-flex items-center justify-center px-1.5 lg:px-2.5 py-2 cursor-pointer disabled:cursor-not-allowed`
 }
 
+function StageToggleIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.1"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <path d="M15 3h6v6" />
+      <path d="M9 21H3v-6" />
+      <path d="m21 3-7 7" />
+      <path d="m3 21 7-7" />
+    </svg>
+  )
+}
+
 function HomeIcon() {
   return (
     <svg
@@ -340,6 +362,22 @@ export function HeaderBar({
               </span>
             </button>
 
+            {jamDrummerOpen && onToggleJamDrummer ? (
+              <button
+                type="button"
+                onClick={onToggleJamDrummer}
+                title="Back to Fullscreen Jam Stage"
+                className={`self-center inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap ${
+                  jamDrummerActive
+                    ? 'border-[color:var(--accent-root-glow)]/70 bg-[color:var(--accent-root)]/22 text-[#8ef5f8] shadow-[0_0_14px_rgba(40,211,217,0.28)]'
+                    : 'border-[color:var(--accent-root)]/50 bg-[color:var(--accent-root)]/14 hover:bg-[color:var(--accent-root)]/24 text-[#7ef0f4]'
+                }`}
+              >
+                <StageToggleIcon />
+                <span>Stage</span>
+              </button>
+            ) : null}
+
             <div
               data-tour="key-scale-tuning"
               className="flex items-end gap-1.5 shrink-0"
@@ -383,16 +421,14 @@ export function HeaderBar({
             data-tour="licks-and-tools"
             className="flex items-center gap-1 lg:gap-1.5 shrink-0"
           >
-            {onToggleJamDrummer ? (
+            {onToggleJamDrummer && !jamDrummerOpen ? (
               <button
                 type="button"
                 onClick={onToggleJamDrummer}
                 className={`inline-flex items-center gap-1.5 px-2 py-1.5 rounded-xl border text-[11px] lg:text-xs font-semibold transition-all duration-150 cursor-pointer whitespace-nowrap ${
                   jamDrummerActive
                     ? 'border-[color:var(--accent-root-glow)]/70 bg-[color:var(--accent-root)]/22 text-[#8ef5f8] shadow-[0_0_14px_rgba(40,211,217,0.28)]'
-                    : jamDrummerOpen
-                      ? 'border-[color:var(--accent-root)]/55 bg-[color:var(--accent-root)]/16 text-[#7ef0f4]'
-                      : 'border-white/12 bg-white/[0.06] hover:bg-white/[0.12] hover:border-white/22 text-white/90'
+                    : 'border-white/12 bg-white/[0.06] hover:bg-white/[0.12] hover:border-white/22 text-white/90'
                 }`}
                 title="Open Virtual Drummer Jam Track (Intro, Verse, Pre-Chorus, Chorus & fills)"
               >

@@ -8,6 +8,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { drumEngine } from '../utils/drums'
+import type { DailyJamBundle } from '../utils/dailyJam'
 import { GENRE_PRESETS, type GenreId } from '../utils/genres'
 import {
   getJamSong,
@@ -23,8 +24,11 @@ export type JamStageViewProps = {
   root: KeyName
   scale: ScaleKey
   tuning: TuningId
+  activeDailyJam?: DailyJamBundle | null
   screenAwake?: boolean
-  onTogglePlay: () => void
+  onTogglePauseResume: () => void
+  onStopReset: () => void
+  onRollDailyJam: () => void
   onGenreChange: (genreId: GenreId) => void
   onMatchNeckToGenre: (genreId: GenreId) => void
   onBpmChange: (bpm: number) => void
@@ -134,16 +138,31 @@ function NeckIcon() {
   )
 }
 
-function PlayIcon() {
+function PlayIcon({ size = 12 }: { size?: number }) {
   return (
     <svg
-      width="12"
-      height="12"
+      width={size}
+      height={size}
       viewBox="0 0 24 24"
       fill="currentColor"
       aria-hidden="true"
     >
       <path d="M6 4l15 8-15 8V4z" />
+    </svg>
+  )
+}
+
+function PauseIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <rect x="6" y="4" width="4" height="16" rx="1.2" />
+      <rect x="14" y="4" width="4" height="16" rx="1.2" />
     </svg>
   )
 }
@@ -162,15 +181,15 @@ function StopIcon() {
   )
 }
 
-function LoopIcon() {
+function LoopIcon({ size = 14 }: { size?: number }) {
   return (
     <svg
-      width="12"
-      height="12"
+      width={size}
+      height={size}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2.2"
+      strokeWidth="2.1"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -303,10 +322,11 @@ function DrumReactiveCanvas({
       const cx = w * 0.5
       const cy = h * 0.48
       const minDim = Math.min(w, h)
-      const idleBreath =
-        statusRef.current === 'idle'
-          ? 0.06 + 0.03 * Math.sin(nowMs * 0.0018)
-          : 0.08
+      const isQuietState =
+        statusRef.current === 'idle' || statusRef.current === 'paused'
+      const idleBreath = isQuietState
+        ? 0.06 + 0.03 * Math.sin(nowMs * 0.0018)
+        : 0.08
       const energy = Math.max(idleBreath, pulse.energy)
 
       // 1. Center ambient stage radial glow (breathes & thumps with kick + snare)
@@ -355,7 +375,7 @@ function DrumReactiveCanvas({
         const normPos = i / halfCount // 0 = center (sub/kick), 1 = outer edge (cymbals)
         let targetVal = 0
 
-        if (freqData && statusRef.current !== 'idle') {
+        if (freqData && !isQuietState) {
           // Map log-ish bins across 2..78 so low kick sits center and crisp cymbals shimmer outside
           const binIdx = Math.min(
             freqData.length - 1,
@@ -380,10 +400,9 @@ function DrumReactiveCanvas({
             cymShape * 0.8,
         )
 
-        const idleWave =
-          statusRef.current === 'idle'
-            ? 0.04 + 0.03 * Math.sin(phase * 0.35 + i * 0.35)
-            : 0.035
+        const idleWave = isQuietState
+          ? 0.04 + 0.03 * Math.sin(phase * 0.35 + i * 0.35)
+          : 0.035
 
         const combined = Math.max(
           idleWave,
@@ -439,8 +458,11 @@ export function JamStageView({
   root,
   scale,
   tuning,
+  activeDailyJam = null,
   screenAwake = false,
-  onTogglePlay,
+  onTogglePauseResume,
+  onStopReset,
+  onRollDailyJam,
   onGenreChange,
   onMatchNeckToGenre,
   onBpmChange,
@@ -461,6 +483,7 @@ export function JamStageView({
 
   const isActive = snapshot.status !== 'idle'
   const isPlaying = snapshot.status === 'playing'
+  const isPaused = snapshot.status === 'paused'
   const isCountdown = snapshot.status === 'countdown'
 
   const neckMatchesGenre =
@@ -537,13 +560,13 @@ export function JamStageView({
           </button>
         </div>
 
-        {/* Center: Genre + BPM + Bass (compact single row, zero wrap!) */}
+        {/* Center: Genre + Inline BPM Slider + Tap + Bass (compact single row, zero wrap!) */}
         <div className="flex items-center gap-1.5 min-w-0">
           <select
             aria-label="Virtual drummer genre"
             value={snapshot.genreId}
             onChange={(e) => onGenreChange(e.target.value as GenreId)}
-            className="rounded-xl border border-white/14 bg-[#070d16]/80 px-2.5 py-1.5 text-xs font-bold text-white backdrop-blur-md focus:outline-none focus:ring-1 focus:ring-[color:var(--accent-root)] cursor-pointer"
+            className="rounded-xl border border-white/14 bg-[#070d16]/80 px-2 py-1.5 text-xs font-bold text-white backdrop-blur-md focus:outline-none focus:ring-1 focus:ring-[color:var(--accent-root)] cursor-pointer"
           >
             {GENRE_PRESETS.map((g) => (
               <option key={g.id} value={g.id} className="bg-[#0b1320]">
@@ -552,27 +575,32 @@ export function JamStageView({
             ))}
           </select>
 
-          <div className="inline-flex items-center gap-1 rounded-xl border border-white/14 bg-[#070d16]/80 px-1.5 py-1 backdrop-blur-md">
-            <button
-              type="button"
-              onClick={() => onBpmChange(snapshot.bpm - 5)}
-              aria-label="Decrease BPM by 5"
-              className="w-6 h-6 rounded-lg bg-white/[0.06] hover:bg-white/[0.15] text-xs font-bold text-white/85 inline-flex items-center justify-center cursor-pointer"
-            >
-              −
-            </button>
-            <span className="font-mono text-xs font-bold text-white min-w-[54px] text-center">
+          <button
+            type="button"
+            onClick={onRollDailyJam}
+            title="Roll a fresh Daily Jam (new genre, key, scale & BPM)"
+            aria-label="Roll new jam"
+            className="inline-flex items-center gap-1 rounded-xl border border-[color:var(--accent-character)]/40 bg-[color:var(--accent-character)]/12 hover:bg-[color:var(--accent-character)]/22 px-2 py-1.5 text-xs font-bold text-[color:var(--accent-character-glow)] backdrop-blur-md transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+          >
+            <span aria-hidden="true">↻</span>
+            <span className="hidden lg:inline">New Jam</span>
+          </button>
+
+          <div className="inline-flex items-center gap-2 rounded-xl border border-white/14 bg-[#070d16]/80 px-2.5 py-1 backdrop-blur-md">
+            <span className="font-mono text-xs font-bold text-white whitespace-nowrap min-w-[52px]">
               {snapshot.bpm}{' '}
               <span className="text-[10px] text-white/45">BPM</span>
             </span>
-            <button
-              type="button"
-              onClick={() => onBpmChange(snapshot.bpm + 5)}
-              aria-label="Increase BPM by 5"
-              className="w-6 h-6 rounded-lg bg-white/[0.06] hover:bg-white/[0.15] text-xs font-bold text-white/85 inline-flex items-center justify-center cursor-pointer"
-            >
-              +
-            </button>
+            <input
+              type="range"
+              aria-label="Virtual drummer BPM slider"
+              min={song.minBpm}
+              max={song.maxBpm}
+              step={1}
+              value={snapshot.bpm}
+              onChange={(e) => onBpmChange(Number(e.target.value))}
+              className="w-24 sm:w-32 md:w-40 h-5 accent-[color:var(--accent-root)] cursor-pointer"
+            />
             <button
               type="button"
               onClick={handleTapTempo}
@@ -603,54 +631,21 @@ export function JamStageView({
           </button>
         </div>
 
-        {/* Right: Loop Part + Options Drawer + Play/Stop */}
+        {/* Right: Options Drawer (Reset lives cleanly inside popover when active) */}
         <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={onToggleLoopSection}
-            aria-pressed={snapshot.loopSection}
-            title="Lock & loop the current section"
-            className={`inline-flex items-center gap-1 rounded-xl border px-2 py-1.5 text-xs font-semibold backdrop-blur-md transition-colors cursor-pointer whitespace-nowrap ${
-              snapshot.loopSection
-                ? 'border-[color:var(--accent-character)]/65 bg-[color:var(--accent-character)]/22 text-[color:var(--accent-character-glow)]'
-                : 'border-white/12 bg-[#070d16]/75 text-white/65 hover:text-white'
-            }`}
-          >
-            <LoopIcon />
-            <span className="hidden md:inline">Loop Part</span>
-          </button>
-
           <button
             type="button"
             onClick={() => setOptionsOpen((v) => !v)}
             aria-expanded={optionsOpen}
             aria-label="Jam stage options"
-            title="Fine BPM slider, Neck Sync, Repeat Song & YouTube Tracks"
-            className={`inline-flex items-center justify-center rounded-xl border px-2 py-1.5 text-xs font-semibold backdrop-blur-md transition-colors cursor-pointer ${
+            title="Fine Tempo, Repeat Song, Stop & Reset, Neck Sync & YouTube Tracks"
+            className={`inline-flex items-center justify-center rounded-xl border px-2.5 py-1.5 text-xs font-semibold backdrop-blur-md transition-colors cursor-pointer ${
               optionsOpen
                 ? 'border-[color:var(--accent-root)]/60 bg-[color:var(--accent-root)]/20 text-[#8ef5f8]'
                 : 'border-white/12 bg-[#070d16]/75 text-white/75 hover:text-white'
             }`}
           >
             <SlidersIcon />
-          </button>
-
-          <button
-            type="button"
-            onClick={onTogglePlay}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-              isActive
-                ? 'border-rose-400/70 bg-rose-500/26 text-rose-100 hover:bg-rose-500/35 shadow-[0_0_18px_rgba(244,63,94,0.28)]'
-                : 'border-[#3ce2e8]/50 bg-gradient-to-b from-[#2cd4da] to-[#1aa3a8] text-[#041418] hover:brightness-105 shadow-[0_4px_18px_rgba(31,164,169,0.34)]'
-            }`}
-            title={
-              isActive
-                ? 'Stop Virtual Drummer (Space)'
-                : 'Start 5-4-3-2-1 countdown & jam track (Space)'
-            }
-          >
-            {isActive ? <StopIcon /> : <PlayIcon />}
-            <span>{isActive ? 'Stop' : 'Play'}</span>
           </button>
         </div>
       </header>
@@ -676,24 +671,53 @@ export function JamStageView({
             </button>
           </div>
 
-          <label className="flex flex-col gap-1 text-xs text-white/75">
-            <div className="flex items-center justify-between">
-              <span>Tempo</span>
-              <span className="font-mono font-bold text-white">
+          <div className="flex items-center justify-between gap-2 text-xs text-white/75">
+            <span>Fine Tempo</span>
+            <div className="inline-flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => onBpmChange(snapshot.bpm - 5)}
+                className="px-2 py-1 rounded-lg border border-white/12 bg-white/[0.06] hover:bg-white/[0.14] font-mono text-[11px] font-bold text-white cursor-pointer"
+              >
+                −5
+              </button>
+              <span className="font-mono font-bold text-white min-w-[56px] text-center">
                 {snapshot.bpm} BPM
               </span>
+              <button
+                type="button"
+                onClick={() => onBpmChange(snapshot.bpm + 5)}
+                className="px-2 py-1 rounded-lg border border-white/12 bg-white/[0.06] hover:bg-white/[0.14] font-mono text-[11px] font-bold text-white cursor-pointer"
+              >
+                +5
+              </button>
             </div>
-            <input
-              type="range"
-              aria-label="Virtual drummer BPM slider"
-              min={song.minBpm}
-              max={song.maxBpm}
-              step={1}
-              value={snapshot.bpm}
-              onChange={(e) => onBpmChange(Number(e.target.value))}
-              className="w-full accent-[color:var(--accent-root)] cursor-pointer"
-            />
-          </label>
+          </div>
+
+          {isActive ? (
+            <button
+              type="button"
+              onClick={() => {
+                onStopReset()
+                setOptionsOpen(false)
+              }}
+              className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-400/55 bg-rose-500/20 hover:bg-rose-500/30 px-2.5 py-1.5 text-xs font-bold text-rose-100 cursor-pointer"
+            >
+              <StopIcon />
+              <span>Stop &amp; Reset to Intro</span>
+            </button>
+          ) : null}
+
+          <button
+            type="button"
+            onClick={() => {
+              onRollDailyJam()
+              setOptionsOpen(false)
+            }}
+            className="w-full rounded-xl border border-[color:var(--accent-character)]/45 bg-[color:var(--accent-character)]/14 hover:bg-[color:var(--accent-character)]/24 px-2.5 py-1.5 text-xs font-semibold text-[color:var(--accent-character-glow)] cursor-pointer"
+          >
+            ↻ Roll New Daily Jam
+          </button>
 
           <div className="flex items-center gap-1.5 flex-wrap">
             <button
@@ -752,13 +776,112 @@ export function JamStageView({
         </div>
       ) : null}
 
-      {/* HERO CENTERPIECE STAGE (LOADED × AUDITE WORKOUT/PLAYBACK HUD) */}
+      {/* HERO CENTERPIECE STAGE (HUGE SUBTLE LEFT/RIGHT TOUCH HOTSPOTS + CENTER TAP PAUSE/RESUME) */}
       <main
         onClick={() => {
-          if (optionsOpen) setOptionsOpen(false)
+          if (optionsOpen) {
+            setOptionsOpen(false)
+            return
+          }
+          onTogglePauseResume()
         }}
-        className="relative z-10 flex-1 min-h-0 flex flex-col items-center justify-center px-4 text-center"
+        title={
+          isPlaying
+            ? 'Tap anywhere in center or left zone to pause'
+            : isPaused
+              ? 'Tap anywhere in center or left zone to resume'
+              : 'Tap anywhere in center or left zone to start jam'
+        }
+        className="relative z-10 flex-1 min-h-0 flex flex-col items-center justify-center px-24 sm:px-36 text-center cursor-pointer"
       >
+        {/* HUGE SUBTLE LEFT TOUCH HOTSPOT (~34% width, full stage height): PAUSE / RESUME / PLAY */}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation()
+            if (optionsOpen) {
+              setOptionsOpen(false)
+              return
+            }
+            onTogglePauseResume()
+          }}
+          aria-label={
+            isPlaying
+              ? 'Pause jam'
+              : isPaused
+                ? 'Resume jam'
+                : isCountdown
+                  ? 'Cancel countdown'
+                  : 'Play jam'
+          }
+          className={`group absolute left-0 inset-y-1 z-20 w-[34%] rounded-r-3xl border-r flex items-center justify-start pl-5 sm:pl-9 transition-all cursor-pointer focus-visible:outline-none ${
+            isPaused
+              ? 'border-[#3ce2e8]/30 bg-gradient-to-r from-[#1fa4a9]/18 via-[#1fa4a9]/6 to-transparent text-[#9cf7fa]'
+              : isPlaying
+                ? 'border-white/[0.04] bg-gradient-to-r from-[#070e19]/22 via-transparent to-transparent text-white/50 hover:border-white/[0.1] hover:from-[#070e19]/45 hover:text-white/90 active:from-[#1fa4a9]/15'
+                : 'border-[#3ce2e8]/15 bg-gradient-to-r from-[#1fa4a9]/10 via-transparent to-transparent text-[#8ef5f8]/80 hover:border-[#3ce2e8]/30 hover:from-[#1fa4a9]/18'
+          }`}
+        >
+          <span className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-white/[0.06] bg-[#070e19]/25 px-3.5 py-3 backdrop-blur-[2px] group-hover:border-white/15 group-hover:bg-[#070e19]/45 transition-all">
+            {isPlaying || isCountdown ? (
+              <PauseIcon size={20} />
+            ) : (
+              <PlayIcon size={19} />
+            )}
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider leading-tight">
+              {isPlaying
+                ? 'Pause'
+                : isPaused
+                  ? 'Resume'
+                  : isCountdown
+                    ? 'Cancel'
+                    : 'Play'}
+            </span>
+          </span>
+        </button>
+
+        {/* HUGE SUBTLE RIGHT TOUCH HOTSPOT (~34% width, full stage height): LOOP SECTION */}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation()
+            if (optionsOpen) setOptionsOpen(false)
+            onToggleLoopSection()
+          }}
+          aria-pressed={snapshot.loopSection}
+          aria-label={
+            snapshot.loopSection
+              ? `Unlock loop on ${snapshot.sectionName} to flow into next section`
+              : `Hold loop on ${snapshot.sectionName}`
+          }
+          title={
+            snapshot.loopSection
+              ? 'Tap right side to unloop — drummer will finish this section and flow naturally into the next'
+              : 'Tap right side to hold loop on the current section'
+          }
+          className={`group absolute right-0 inset-y-1 z-20 w-[34%] rounded-l-3xl border-l flex items-center justify-end pr-5 sm:pr-9 transition-all cursor-pointer focus-visible:outline-none ${
+            snapshot.loopSection
+              ? 'border-[color:var(--accent-character-glow)]/40 bg-gradient-to-l from-[color:var(--accent-character)]/20 via-[color:var(--accent-character)]/7 to-transparent text-[#ffe29e]'
+              : 'border-white/[0.04] bg-gradient-to-l from-[#070e19]/22 via-transparent to-transparent text-white/50 hover:border-white/[0.1] hover:from-[#070e19]/45 hover:text-white/90 active:from-[color:var(--accent-character)]/15'
+          }`}
+        >
+          <span
+            className={`flex flex-col items-center justify-center gap-1 rounded-2xl border px-3 py-3 backdrop-blur-[2px] transition-all max-w-[92px] ${
+              snapshot.loopSection
+                ? 'border-[color:var(--accent-character-glow)]/55 bg-[color:var(--accent-character)]/20 shadow-[0_0_24px_rgba(251,191,73,0.25)]'
+                : 'border-white/[0.06] bg-[#070e19]/25 group-hover:border-white/15 group-hover:bg-[#070e19]/45'
+            }`}
+          >
+            <LoopIcon size={19} />
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider leading-tight text-center">
+              {snapshot.loopSection ? 'Looping' : 'Loop'}
+            </span>
+            <span className="text-[9px] font-mono opacity-75 truncate max-w-full">
+              {snapshot.loopSection ? snapshot.sectionName : 'Section'}
+            </span>
+          </span>
+        </button>
+
         {isCountdown && snapshot.countdownNumber !== null ? (
           <div
             role="status"
@@ -792,10 +915,21 @@ export function JamStageView({
           </div>
         ) : (
           <div className="flex flex-col items-center max-w-2xl">
-            {/* Genre + Key Context Kicker */}
-            <div className="inline-flex items-center gap-2 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.22em] text-white/55">
-              <span>{genrePreset?.name ?? song.title}</span>
-              <span className="opacity-40">·</span>
+            {/* Genre + Daily Jam / Key Context Kicker */}
+            <div className="inline-flex items-center gap-2 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.2em] text-white/55 flex-wrap justify-center">
+              {activeDailyJam ? (
+                <>
+                  <span className="text-[color:var(--accent-character-glow)]">
+                    Daily Jam: {activeDailyJam.title}
+                  </span>
+                  <span className="opacity-40">·</span>
+                </>
+              ) : (
+                <>
+                  <span>{genrePreset?.name ?? song.title}</span>
+                  <span className="opacity-40">·</span>
+                </>
+              )}
               <span className="font-mono text-white/75">
                 {root} {getScaleLabel(scale)} ({tuningDef.shortLabel})
               </span>
@@ -803,7 +937,9 @@ export function JamStageView({
 
             {/* GIANT ACTIVE SECTION NAME */}
             <h1
-              className={`mt-1 text-4xl sm:text-6xl lg:text-7xl font-black uppercase tracking-tight leading-none transition-colors duration-200 ${accentText} drop-shadow-[0_4px_24px_rgba(0,0,0,0.65)]`}
+              className={`mt-1 text-4xl sm:text-6xl lg:text-7xl font-black uppercase tracking-tight leading-none transition-all duration-200 ${accentText} ${
+                isPaused ? 'opacity-65' : ''
+              } drop-shadow-[0_4px_24px_rgba(0,0,0,0.65)]`}
             >
               {snapshot.sectionName}
             </h1>
@@ -860,13 +996,16 @@ export function JamStageView({
               {snapshot.sectionCue}
             </p>
 
-            {/* UPCOMING TRANSITION / FILL ALERT OR START CTA */}
-            <div className="mt-3 sm:mt-4">
+            {/* UPCOMING TRANSITION / FILL ALERT OR START / PAUSED CTA */}
+            <div className="relative z-30 mt-3 sm:mt-4">
               {!isActive ? (
                 <div className="flex items-center justify-center gap-2 flex-wrap">
                   <button
                     type="button"
-                    onClick={onTogglePlay}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onTogglePauseResume()
+                    }}
                     className="inline-flex items-center gap-2 rounded-full border border-[#3ce2e8]/55 bg-gradient-to-b from-[#2cd4da] to-[#1aa3a8] px-5 py-2 text-xs sm:text-sm font-extrabold text-[#041418] shadow-[0_8px_28px_rgba(40,211,217,0.38)] hover:brightness-105 transition-all cursor-pointer"
                   >
                     <PlayIcon />
@@ -876,12 +1015,24 @@ export function JamStageView({
                   {!neckMatchesGenre && genrePreset ? (
                     <button
                       type="button"
-                      onClick={() => onMatchNeckToGenre(genrePreset.id)}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        onMatchNeckToGenre(genrePreset.id)
+                      }}
                       className="rounded-full border border-[color:var(--accent-character)]/50 bg-[color:var(--accent-character)]/14 hover:bg-[color:var(--accent-character)]/24 px-3.5 py-2 text-xs font-semibold text-[color:var(--accent-character-glow)] transition-colors cursor-pointer"
                     >
                       Sync Neck ({genrePreset.badge})
                     </button>
                   ) : null}
+                </div>
+              ) : isPaused ? (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="inline-flex items-center gap-2 rounded-full border border-[#3ce2e8]/60 bg-[#1fa4a9]/20 px-4 py-1.5 text-xs sm:text-sm font-bold text-[#9cf7fa] shadow-[0_0_24px_rgba(40,211,217,0.28)] backdrop-blur-md"
+                >
+                  <PlayIcon size={11} />
+                  <span>Paused · Tap center to resume</span>
                 </div>
               ) : (
                 <div
@@ -892,7 +1043,9 @@ export function JamStageView({
                       ? 'border-[color:var(--accent-character-glow)] bg-[color:var(--accent-character)]/30 text-[#ffe4a3] shadow-[0_0_24px_rgba(251,191,73,0.45)] animate-pulse'
                       : isHeadsUpChange
                         ? 'border-[color:var(--accent-character)]/65 bg-[color:var(--accent-character)]/18 text-[color:var(--accent-character-glow)]'
-                        : 'border-white/12 bg-[#070e1a]/65 text-white/75'
+                        : snapshot.loopSection
+                          ? 'border-[color:var(--accent-character)]/55 bg-[color:var(--accent-character)]/16 text-[color:var(--accent-character-glow)]'
+                          : 'border-white/12 bg-[#070e1a]/65 text-white/75'
                   }`}
                 >
                   {isUrgentChange ? (
@@ -908,6 +1061,13 @@ export function JamStageView({
                         Heads Up
                       </span>
                       <span>{snapshot.nextSectionName} in 2 bars</span>
+                    </>
+                  ) : snapshot.loopSection ? (
+                    <>
+                      <span className="text-[10px] uppercase tracking-widest opacity-85">
+                        Loop Held
+                      </span>
+                      <span>{snapshot.sectionName} · unloop to continue</span>
                     </>
                   ) : (
                     <>
@@ -937,12 +1097,13 @@ export function JamStageView({
         <div className="mx-auto max-w-5xl flex items-end gap-1.5">
           {song.sections.map((sec, idx) => {
             const isCurrent = idx === snapshot.sectionIndex
-            const isPast = isPlaying && idx < snapshot.sectionIndex
+            const isPast =
+              (isPlaying || isPaused) && idx < snapshot.sectionIndex
             const isQueued = idx === snapshot.queuedSectionIndex
             const barColor = getRoleBarColor(sec.role)
 
             const fillPct = isCurrent
-              ? isPlaying
+              ? isPlaying || isPaused
                 ? Math.min(
                     100,
                     Math.round(
