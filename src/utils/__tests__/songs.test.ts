@@ -12,12 +12,12 @@ import { layoutExerciseMeasures } from '../tabLayout'
 const VALID_FINGERS = new Set(['p', 'i', 'm', 'a'])
 
 describe('public-domain fingerstyle songbook & pattern drills', () => {
-  it('provides 8 Christmas classics, 4 Classical/Folk pieces, and 4 Fingerstyle drills with unique IDs', () => {
+  it('provides 12 Christmas classics, 4 Classical/Folk pieces, and 4 Fingerstyle drills with unique IDs', () => {
     expect(SONG_CATEGORIES).toHaveLength(3)
-    expect(getSongsForCategory('christmas')).toHaveLength(8)
+    expect(getSongsForCategory('christmas')).toHaveLength(12)
     expect(getSongsForCategory('classical')).toHaveLength(4)
     expect(getSongsForCategory('fingerstyle')).toHaveLength(4)
-    expect(RESOLVED_SONGS).toHaveLength(16)
+    expect(RESOLVED_SONGS).toHaveLength(20)
 
     const ids = new Set(RESOLVED_SONGS.map((s) => s.id))
     expect(ids.size).toBe(RESOLVED_SONGS.length)
@@ -81,6 +81,14 @@ describe('public-domain fingerstyle songbook & pattern drills', () => {
     expect(
       romanzaMeasures[0].beamGroups.filter((bg) => bg.isTriplet),
     ).toHaveLength(3)
+
+    const carol = getSongById('song-carol-of-the-bells')
+    expect(carol).toBeDefined()
+    expect(layoutExerciseMeasures(carol!).length).toBe(32)
+
+    const oHolyNight = getSongById('song-o-holy-night')
+    expect(oHolyNight).toBeDefined()
+    expect(layoutExerciseMeasures(oHolyNight!).length).toBe(24)
   })
 
   it('formats polyphonic chord-melody pinches and chord headers into valid 6-string ASCII TAB', () => {

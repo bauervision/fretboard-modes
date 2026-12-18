@@ -14,7 +14,7 @@ import type { SongCategoryId, TechniqueCategoryId } from '../utils/exercises'
 import { KEYS, type KeyName } from '../utils/keys'
 import { getTuningDef, type TuningId } from '../utils/music'
 import { getScaleLabel, type ScaleKey } from '../utils/scales'
-import { RESOLVED_SONGS } from '../utils/songs'
+import { getSongsForCategory, RESOLVED_SONGS } from '../utils/songs'
 import { PwaInstallBanner } from './PwaInstallBanner'
 
 export type HomeLaunchConfig = {
@@ -655,11 +655,11 @@ export function HomeScreen({
                     Christmas Classics
                   </span>
                   <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border border-emerald-400/40 bg-emerald-400/15 text-emerald-300 shrink-0">
-                    8 Songs
+                    {getSongsForCategory('christmas').length} Songs
                   </span>
                 </div>
                 <p className="mt-0.5 text-[11px] text-white/60 truncate">
-                  Silent Night, Greensleeves, Carol of the Bells &amp; more
+                  O Holy Night, Carol of the Bells, Silent Night &amp; more
                 </p>
               </div>
               <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-300 shrink-0">

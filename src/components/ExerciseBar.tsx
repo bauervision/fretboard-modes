@@ -154,7 +154,6 @@ export function ExerciseBar({
   onOpenFullscreen,
   onOpenLibrary,
   onCloseExercise,
-  clsBtn,
 }: ExerciseBarProps) {
   const [tabCollapsed, setTabCollapsed] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -188,6 +187,33 @@ export function ExerciseBar({
         )
       : []
 
+  const currentItemIdx = isSong
+    ? categorySongs.findIndex((s) => s.id === exercise.id)
+    : exercise.genre
+      ? genreLicks.findIndex((l) => l.id === exercise.id)
+      : categoryDrills.findIndex((d) => d.id === exercise.id)
+  const currentItemCount = isSong
+    ? categorySongs.length
+    : exercise.genre
+      ? genreLicks.length
+      : categoryDrills.length
+
+  function handleCycleItem(delta: -1 | 1) {
+    if (currentItemCount <= 1 || currentItemIdx < 0) return
+    const nextIdx =
+      (currentItemIdx + delta + currentItemCount) % currentItemCount
+    if (isSong) {
+      const next = categorySongs[nextIdx]
+      if (next) onSelectSong(next)
+    } else if (exercise.genre) {
+      const next = genreLicks[nextIdx]
+      if (next) onSelectLick(next)
+    } else {
+      const next = categoryDrills[nextIdx]
+      if (next) onSelectDrill(next)
+    }
+  }
+
   function handleCopyTab() {
     const ascii = formatExerciseAsAsciiTab(exercise)
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -202,10 +228,8 @@ export function ExerciseBar({
     <div className="shrink-0 mt-1.5 px-3 py-1.5 rounded-xl fm-glass-panel flex flex-col gap-1.5">
       {/* Row 1: Play/Loop, 1-click Genre + Lick switcher, Speed/Tone/Drums/Play-Along, Fullscreen */}
       <div className="flex items-center justify-between gap-1.5 flex-nowrap overflow-x-auto">
-        {/* Left: Play + Loop + Genre switcher + Lick switcher */}
-        <div
-          className={`flex items-center gap-1 ${isDailyRiff ? 'shrink-0' : 'min-w-0'}`}
-        >
+        {/* Left: Play + Loop + Genre/Category switcher + Song/Lick picker */}
+        <div className="flex items-center gap-1 shrink-0">
           <div
             data-tour="play-controls"
             className="flex items-center gap-1 shrink-0"
@@ -283,7 +307,7 @@ export function ExerciseBar({
                   value={`song:${cat.id}`}
                   className="bg-[#0b1320] text-white font-semibold normal-case"
                 >
-                  {cat.name}
+                  {cat.shortName}
                 </option>
               ))}
             </optgroup>
@@ -352,10 +376,21 @@ export function ExerciseBar({
               </button>
             </div>
           ) : (
-            <div className="flex items-center gap-1 min-w-0">
-              {/* 1-click Lick / Exercise Switcher within Category */}
+            <div className="flex items-center gap-1 shrink-0">
+              {/* 1-click Song / Lick / Exercise Switcher with prev/next arrows */}
+              {currentItemCount > 1 ? (
+                <button
+                  type="button"
+                  onClick={() => handleCycleItem(-1)}
+                  aria-label={isSong ? 'Previous song' : 'Previous exercise'}
+                  title={isSong ? 'Previous song' : 'Previous exercise'}
+                  className="w-6 h-7 inline-flex items-center justify-center rounded-lg border border-white/14 bg-[#070d16] hover:bg-white/10 text-white/80 hover:text-white text-xs font-bold cursor-pointer shrink-0 transition-colors"
+                >
+                  ‹
+                </button>
+              ) : null}
               <select
-                aria-label="Select lick or drill"
+                aria-label={isSong ? 'Select song' : 'Select lick or drill'}
                 title={exercise.whyItSounds}
                 value={exercise.id}
                 onChange={(e) => {
@@ -378,7 +413,7 @@ export function ExerciseBar({
                     if (found) onSelectDrill(found)
                   }
                 }}
-                className="min-w-0 max-w-[165px] xl:max-w-[240px] bg-[#070d16] text-white border border-white/14 hover:border-white/25 rounded-lg px-2 py-1 text-xs font-semibold cursor-pointer focus:outline-none focus:ring-1 focus:ring-[color:var(--accent-root)] truncate"
+                className="min-w-[155px] sm:min-w-[190px] max-w-[215px] xl:max-w-[260px] bg-[#070d16] text-white border border-[color:var(--accent-root)]/40 hover:border-[color:var(--accent-root)]/70 rounded-lg px-2 py-1 text-xs font-semibold cursor-pointer focus:outline-none focus:ring-1 focus:ring-[color:var(--accent-root)] truncate shrink-0"
               >
                 {isSong
                   ? categorySongs.map((song, idx) => (
@@ -387,7 +422,7 @@ export function ExerciseBar({
                         value={song.id}
                         className="bg-[#0b1320] text-white"
                       >
-                        {idx + 1}/{categorySongs.length} · {song.title}
+                        {song.title} ({idx + 1}/{categorySongs.length})
                       </option>
                     ))
                   : exercise.genre
@@ -397,7 +432,7 @@ export function ExerciseBar({
                           value={lick.id}
                           className="bg-[#0b1320] text-white"
                         >
-                          {idx + 1}/{genreLicks.length} · {lick.title}
+                          {lick.title} ({idx + 1}/{genreLicks.length})
                         </option>
                       ))
                     : categoryDrills.map((drill, idx) => (
@@ -406,10 +441,34 @@ export function ExerciseBar({
                           value={drill.id}
                           className="bg-[#0b1320] text-white"
                         >
-                          {idx + 1}/{categoryDrills.length} · {drill.title}
+                          {drill.title} ({idx + 1}/{categoryDrills.length})
                         </option>
                       ))}
               </select>
+              {currentItemCount > 1 ? (
+                <button
+                  type="button"
+                  onClick={() => handleCycleItem(1)}
+                  aria-label={isSong ? 'Next song' : 'Next exercise'}
+                  title={isSong ? 'Next song' : 'Next exercise'}
+                  className="w-6 h-7 inline-flex items-center justify-center rounded-lg border border-white/14 bg-[#070d16] hover:bg-white/10 text-white/80 hover:text-white text-xs font-bold cursor-pointer shrink-0 transition-colors"
+                >
+                  ›
+                </button>
+              ) : null}
+
+              <button
+                type="button"
+                onClick={onOpenLibrary}
+                title={
+                  isSong
+                    ? 'Open full Songbook library'
+                    : 'Browse all songs, licks & drills'
+                }
+                className="px-2 py-1 rounded-lg border border-white/14 bg-white/[0.06] hover:bg-white/14 text-[11px] font-semibold text-white/85 hover:text-white cursor-pointer shrink-0 whitespace-nowrap transition-colors"
+              >
+                {isSong ? 'All Songs' : 'Browse'}
+              </button>
 
               {exercise.kind === 'lick' ? (
                 <button
@@ -595,14 +654,6 @@ export function ExerciseBar({
             className="hidden lg:inline-flex px-2 py-1 rounded-lg border border-white/12 bg-white/[0.05] hover:bg-white/12 text-[11px] font-semibold text-white/80 cursor-pointer transition-colors"
           >
             {tabCollapsed ? 'Show TAB' : 'TAB ▾'}
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenLibrary}
-            className={`${clsBtn} hidden 2xl:inline-flex text-[11px] py-1 px-2 cursor-pointer`}
-          >
-            Browse
           </button>
 
           <button
