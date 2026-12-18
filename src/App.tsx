@@ -18,6 +18,7 @@ import { ChordsView } from './components/ChordsView'
 import { OnboardingModal } from './components/OnboardingModal'
 import { StudioTourOverlay } from './components/StudioTourOverlay'
 import { usePwaInstall } from './hooks/usePwaInstall'
+import { useWakeLock } from './hooks/useWakeLock'
 import {
   BEGINNER_START_PRESET,
   hasSeenOnboarding,
@@ -338,6 +339,11 @@ export default function App() {
   }, [view])
 
   const jamDrummerActive = jamSnapshot.status !== 'idle'
+
+  // Keep the screen awake throughout Jam Stage sessions and during any active playback
+  const wakeLock = useWakeLock(
+    view === 'jam' || jamDrummerActive || isPlaying || drumJamPlaying,
+  )
 
   // Synced Studio Drum Kit + Standalone Free-Explore Drum Jam lifecycle
   useEffect(() => {
@@ -1043,6 +1049,7 @@ export default function App() {
           root={root}
           scale={scale}
           tuning={tuning}
+          screenAwake={wakeLock.active}
           onTogglePlay={handleToggleJamPlay}
           onGenreChange={(g) => jamDrummer.setGenre(g, true)}
           onMatchNeckToGenre={handleMatchNeckToGenre}

@@ -23,6 +23,7 @@ export type JamStageViewProps = {
   root: KeyName
   scale: ScaleKey
   tuning: TuningId
+  screenAwake?: boolean
   onTogglePlay: () => void
   onGenreChange: (genreId: GenreId) => void
   onMatchNeckToGenre: (genreId: GenreId) => void
@@ -438,6 +439,7 @@ export function JamStageView({
   root,
   scale,
   tuning,
+  screenAwake = false,
   onTogglePlay,
   onGenreChange,
   onMatchNeckToGenre,
@@ -736,6 +738,17 @@ export function JamStageView({
           >
             Curated YouTube Backing Tracks ↗
           </button>
+
+          <div className="flex items-center justify-between border-t border-white/10 pt-2 text-[11px] text-white/60">
+            <span>Screen Wake Lock</span>
+            <span
+              className={`font-mono font-semibold ${
+                screenAwake ? 'text-[#7ef0f4]' : 'text-white/45'
+              }`}
+            >
+              {screenAwake ? '● Keeping Awake' : 'Standby'}
+            </span>
+          </div>
         </div>
       ) : null}
 
