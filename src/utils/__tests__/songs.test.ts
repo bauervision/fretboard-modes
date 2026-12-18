@@ -12,12 +12,12 @@ import { layoutExerciseMeasures } from '../tabLayout'
 const VALID_FINGERS = new Set(['p', 'i', 'm', 'a'])
 
 describe('public-domain fingerstyle songbook & pattern drills', () => {
-  it('provides 20 Christmas classics, 4 Classical/Folk pieces, and 4 Fingerstyle drills with unique IDs', () => {
+  it('provides 20 Christmas classics, 5 Classical/Folk pieces, and 4 Fingerstyle drills with unique IDs', () => {
     expect(SONG_CATEGORIES).toHaveLength(3)
     expect(getSongsForCategory('christmas')).toHaveLength(20)
-    expect(getSongsForCategory('classical')).toHaveLength(4)
+    expect(getSongsForCategory('classical')).toHaveLength(5)
     expect(getSongsForCategory('fingerstyle')).toHaveLength(4)
-    expect(RESOLVED_SONGS).toHaveLength(28)
+    expect(RESOLVED_SONGS).toHaveLength(29)
 
     const ids = new Set(RESOLVED_SONGS.map((s) => s.id))
     expect(ids.size).toBe(RESOLVED_SONGS.length)
@@ -89,6 +89,10 @@ describe('public-domain fingerstyle songbook & pattern drills', () => {
     const oHolyNight = getSongById('song-o-holy-night')
     expect(oHolyNight).toBeDefined()
     expect(layoutExerciseMeasures(oHolyNight!).length).toBe(24)
+
+    const furElise = getSongById('song-fur-elise')
+    expect(furElise).toBeDefined()
+    expect(layoutExerciseMeasures(furElise!).length).toBe(16)
   })
 
   it('formats polyphonic chord-melody pinches and chord headers into valid 6-string ASCII TAB', () => {

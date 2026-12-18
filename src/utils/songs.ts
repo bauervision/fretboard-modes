@@ -1841,6 +1841,154 @@ export const SONGBOOK_DEFS: readonly SongDef[] = [
     ],
   },
 
+  {
+    id: 'song-fur-elise',
+    title: 'Für Elise (WoO 59)',
+    composer: 'Ludwig van Beethoven (1810)',
+    songCategory: 'classical',
+    difficulty: 'intermediate',
+    bpm: 132,
+    timeSignature: '3/4',
+    root: 'A',
+    scale: 'aeolian',
+    tuning: 'standard',
+    defaultTone: 'acoustic',
+    whyItSounds:
+      'Classic open-position A-minor guitar arrangement: alternates open high e (a) and B-string fret 4 (m) for the iconic E–D#–E motif, rolls open Am/E7 arpeggios, and brightens into the C → G → Am → E7 middle section.',
+    steps: [
+      // === SECTION A: Iconic Opening Theme (Bars 1–8) ===
+      // Bar 1: E-D#-E-D#-E-B (opening motif)
+      n(0, 0, 'a', 0.5, 'Am'),
+      n(1, 4, 'm', 0.5),
+      n(0, 0, 'a', 0.5),
+      n(1, 4, 'm', 0.5),
+      n(0, 0, 'a', 0.5),
+      n(1, 0, 'm', 0.5),
+      // Bar 2: D-C-A + Am arpeggio lead-in (C-E-A)
+      n(1, 3, 'm', 0.5),
+      n(1, 1, 'm', 0.5),
+      p2(2, 2, 'i', 4, 0, 0.5, 'Am', 1.5),
+      n(4, 3, 'p', 0.5),
+      n(3, 2, 'p', 0.5),
+      n(2, 2, 'i', 0.5),
+      // Bar 3: E7 — B + E-G#-B climb
+      p2(1, 0, 'm', 5, 0, 0.5, 'E7', 2),
+      n(3, 2, 'p', 0.5),
+      n(2, 1, 'i', 0.5),
+      n(3, 2, 'p', 0.5),
+      n(2, 1, 'i', 0.5),
+      n(1, 0, 'm', 0.5),
+      // Bar 4: Am — C + turnaround pickup (E-D#)
+      p2(1, 1, 'm', 4, 0, 0.5, 'Am', 2),
+      n(3, 2, 'p', 0.5),
+      n(2, 2, 'i', 0.5),
+      n(3, 2, 'p', 0.5),
+      n(0, 0, 'a', 0.5),
+      n(1, 4, 'm', 0.5),
+      // Bar 5: Repeat motif (E-D#-E-B-D-C)
+      n(0, 0, 'a', 0.5, 'Am'),
+      n(1, 4, 'm', 0.5),
+      n(0, 0, 'a', 0.5),
+      n(1, 0, 'm', 0.5),
+      n(1, 3, 'm', 0.5),
+      n(1, 1, 'm', 0.5),
+      // Bar 6: Am arpeggio (A + C-E-A)
+      p2(2, 2, 'i', 4, 0, 0.5, 'Am', 1.5),
+      n(3, 2, 'p', 0.5),
+      n(2, 2, 'i', 0.5),
+      n(4, 3, 'p', 0.5),
+      n(3, 2, 'p', 0.5),
+      n(2, 2, 'i', 0.5),
+      // Bar 7: E7 — 2nd ending (B + E-C-B)
+      p2(1, 0, 'm', 5, 0, 0.5, 'E7', 2),
+      n(3, 2, 'p', 0.5),
+      n(2, 1, 'i', 0.5),
+      n(3, 2, 'p', 0.5),
+      n(1, 1, 'm', 0.5),
+      n(1, 0, 'm', 0.5),
+      // Bar 8: Am resolve + rising B-C-D bridge pickup
+      p2(2, 2, 'i', 4, 0, 1.5, 'Am', 2),
+      n(1, 0, 'm', 0.5),
+      n(1, 1, 'm', 0.5),
+      n(1, 3, 'm', 0.5),
+
+      // === SECTION B: Bright C → G → Am → E7 Bridge (Bars 9–12) ===
+      // Bar 9: C (E4 ringing + G-F-E)
+      st(
+        0.5,
+        [
+          [0, 0, 'a', 1.5],
+          [4, 3, 'p', 2.5],
+        ],
+        'C',
+      ),
+      n(2, 0, 'i', 0.5),
+      n(1, 1, 'm', 0.5),
+      n(2, 0, 'i', 0.5),
+      n(0, 1, 'a', 0.5),
+      n(0, 0, 'a', 0.5),
+      // Bar 10: G (D4 ringing + F-E-D)
+      st(
+        0.5,
+        [
+          [1, 3, 'm', 1.5],
+          [5, 3, 'p', 2.5],
+        ],
+        'G',
+      ),
+      n(2, 0, 'i', 0.5),
+      n(1, 0, 'm', 0.5),
+      n(3, 3, 'p', 0.5),
+      n(0, 0, 'a', 0.5),
+      n(1, 3, 'm', 0.5),
+      // Bar 11: Am (C4 ringing + E-D-C)
+      st(
+        0.5,
+        [
+          [1, 1, 'm', 1.5],
+          [4, 0, 'p', 2.5],
+        ],
+        'Am',
+      ),
+      n(3, 2, 'p', 0.5),
+      n(2, 2, 'i', 0.5),
+      n(3, 2, 'p', 0.5),
+      n(1, 3, 'm', 0.5),
+      n(1, 1, 'm', 0.5),
+      // Bar 12: E7 turnaround back into main motif (E-D#)
+      p2(1, 0, 'm', 5, 0, 1, 'E7', 2.5),
+      n(3, 2, 'p', 0.5),
+      n(0, 0, 'a', 0.5),
+      n(0, 0, 'a', 0.5),
+      n(1, 4, 'm', 0.5),
+
+      // === SECTION A RETURN & FINALE (Bars 13–16) ===
+      // Bar 13: E-D#-E-B-D-C
+      n(0, 0, 'a', 0.5, 'Am'),
+      n(1, 4, 'm', 0.5),
+      n(0, 0, 'a', 0.5),
+      n(1, 0, 'm', 0.5),
+      n(1, 3, 'm', 0.5),
+      n(1, 1, 'm', 0.5),
+      // Bar 14: Am arpeggio (A + C-E-A)
+      p2(2, 2, 'i', 4, 0, 0.5, 'Am', 1.5),
+      n(3, 2, 'p', 0.5),
+      n(2, 2, 'i', 0.5),
+      n(4, 3, 'p', 0.5),
+      n(3, 2, 'p', 0.5),
+      n(2, 2, 'i', 0.5),
+      // Bar 15: E7 cadence (B + E-C-B)
+      p2(1, 0, 'm', 5, 0, 0.5, 'E7', 2),
+      n(3, 2, 'p', 0.5),
+      n(2, 1, 'i', 0.5),
+      n(3, 2, 'p', 0.5),
+      n(1, 1, 'm', 0.5),
+      n(1, 0, 'm', 0.5),
+      // Bar 16: Final resonant Am chord
+      p3([2, 2, 'i', 3], [1, 1, 'm', 3], [4, 0, 'p', 3], 3, 'Am'),
+    ],
+  },
+
   // =========================================================================
   // FINGERSTYLE RIGHT-HAND PATTERN DRILLS (4 Essential Workouts)
   // =========================================================================

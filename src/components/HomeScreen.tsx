@@ -678,11 +678,11 @@ export function HomeScreen({
                     Classical &amp; Folk
                   </span>
                   <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border border-[color:var(--accent-character)]/40 bg-[color:var(--accent-character)]/15 text-[color:var(--accent-character-glow)] shrink-0">
-                    4 Pieces
+                    {getSongsForCategory('classical').length} Pieces
                   </span>
                 </div>
                 <p className="mt-0.5 text-[11px] text-white/60 truncate">
-                  Spanish Romance, Bach Bourrée, Ode to Joy &amp; Rising Sun
+                  Für Elise, Spanish Romance, Bach Bourrée &amp; Ode to Joy
                 </p>
               </div>
               <span className="inline-flex items-center gap-1 text-xs font-semibold text-[color:var(--accent-character-glow)] shrink-0">
