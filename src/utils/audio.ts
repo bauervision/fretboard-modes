@@ -18,7 +18,8 @@ import type {
 } from './exercises'
 import type { GenreId } from './genres'
 
-export type GuitarToneId = 'metal' | 'lead' | 'crunch' | 'jazz' | 'funk'
+export type GuitarToneId =
+  'metal' | 'lead' | 'crunch' | 'jazz' | 'funk' | 'acoustic'
 
 export type GuitarToneDef = {
   id: GuitarToneId
@@ -31,6 +32,7 @@ export const GUITAR_TONES: readonly GuitarToneDef[] = [
   { id: 'crunch', label: 'Crunch' },
   { id: 'jazz', label: 'Jazz' },
   { id: 'funk', label: 'Funk' },
+  { id: 'acoustic', label: 'Acoustic' },
 ] as const
 
 export function getDefaultToneForGenre(genre?: GenreId): GuitarToneId {
@@ -176,7 +178,14 @@ function applyBiquadInPlace(
 }
 
 export type StringVoiceProfile =
-  'bridge' | 'lead' | 'crunch' | 'neck' | 'funk' | 'pm_bridge' | 'pm_crunch'
+  | 'bridge'
+  | 'lead'
+  | 'crunch'
+  | 'neck'
+  | 'funk'
+  | 'acoustic'
+  | 'pm_bridge'
+  | 'pm_crunch'
 
 /**
  * Synthesizes an authentic dry electric-guitar DI note using hybrid
@@ -213,26 +222,31 @@ export function synthesizeGuitarStringSamples(
   const pickupPos =
     profile === 'neck'
       ? 0.265
-      : profile === 'funk'
-        ? 0.195
-        : profile === 'crunch' || profile === 'pm_crunch'
-          ? 0.155
-          : profile === 'lead'
-            ? 0.145
-            : 0.118 // Bridge humbucker bite
-  const pluckPos = profile === 'neck' ? 0.24 : 0.19
+      : profile === 'acoustic'
+        ? 0.21
+        : profile === 'funk'
+          ? 0.195
+          : profile === 'crunch' || profile === 'pm_crunch'
+            ? 0.155
+            : profile === 'lead'
+              ? 0.145
+              : 0.118 // Bridge humbucker bite
+  const pluckPos =
+    profile === 'neck' ? 0.24 : profile === 'acoustic' ? 0.22 : 0.19
 
   // Spectral tilt & decay calibrated per pickup/playing style
   const spectralTilt =
     profile === 'neck'
       ? 1.42
-      : isPalmMute
-        ? 1.55
-        : profile === 'funk'
-          ? 0.98
-          : profile === 'lead'
-            ? 1.12
-            : 1.06
+      : profile === 'acoustic'
+        ? 1.32
+        : isPalmMute
+          ? 1.55
+          : profile === 'funk'
+            ? 0.98
+            : profile === 'lead'
+              ? 1.12
+              : 1.06
 
   // Fundamental decay rate (1/sec); lower values = longer natural sustain
   const baseDecay = isPalmMute
@@ -241,18 +255,22 @@ export function synthesizeGuitarStringSamples(
       ? 0.62
       : profile === 'bridge'
         ? 0.72
-        : profile === 'crunch'
-          ? 0.85
-          : profile === 'neck'
-            ? 1.05
-            : 1.25
+        : profile === 'acoustic'
+          ? 0.78
+          : profile === 'crunch'
+            ? 0.85
+            : profile === 'neck'
+              ? 1.05
+              : 1.25
   const harmonicDamp = isPalmMute
     ? 0.55
     : profile === 'neck'
       ? 0.24
-      : profile === 'funk'
-        ? 0.09
-        : 0.13
+      : profile === 'acoustic'
+        ? 0.21
+        : profile === 'funk'
+          ? 0.09
+          : 0.13
 
   const maxFreq = Math.min(sampleRate * 0.42, isPalmMute ? 2800 : 7200)
   const maxHarmonics = Math.min(
@@ -335,11 +353,13 @@ export function synthesizeGuitarStringSamples(
   const pickLen = Math.min(totalSamples, Math.floor(sampleRate * 0.018))
   const pickAmp = isPalmMute
     ? 0.42
-    : profile === 'neck'
-      ? 0.14
-      : profile === 'funk'
-        ? 0.34
-        : 0.28
+    : profile === 'acoustic'
+      ? 0.08
+      : profile === 'neck'
+        ? 0.14
+        : profile === 'funk'
+          ? 0.34
+          : 0.28
   let pickLp = 0
   for (let i = 0; i < pickLen; i++) {
     const t = i / pickLen
@@ -350,8 +370,14 @@ export function synthesizeGuitarStringSamples(
     out[i] += pickLp * env * pickAmp
   }
 
-  // Magnetic Pickup RLC Resonance + Electric Body EQ (BEFORE tube distortion!)
-  if (profile === 'neck') {
+  // Magnetic Pickup RLC Resonance + Electric/Acoustic Body EQ (BEFORE tube distortion!)
+  if (profile === 'acoustic') {
+    // Spruce-top nylon/steel fingerstyle body resonances (Helmholtz air + main top plate)
+    applyBiquadInPlace(out, sampleRate, 'peaking', 112, 1.5, 4.0)
+    applyBiquadInPlace(out, sampleRate, 'peaking', 235, 1.2, 2.8)
+    applyBiquadInPlace(out, sampleRate, 'peaking', 680, 1.4, -2.5)
+    applyBiquadInPlace(out, sampleRate, 'lowpass', 3600, 0.85)
+  } else if (profile === 'neck') {
     applyBiquadInPlace(out, sampleRate, 'peaking', 195, 1.1, 3.5)
     applyBiquadInPlace(out, sampleRate, 'lowpass', 1850, 1.35)
   } else if (profile === 'funk') {
@@ -466,11 +492,18 @@ export function createCabinetIRSamples(
             [0.0052, -0.09],
             [0.0092, 0.055],
           ]
-        : [
-            [0.0011, 0.15],
-            [0.003, -0.1],
-            [0.0063, 0.06],
-          ]
+        : tone === 'acoustic'
+          ? [
+              [0.0008, 0.14],
+              [0.0022, -0.09],
+              [0.0048, 0.06],
+              [0.0085, -0.04],
+            ]
+          : [
+              [0.0011, 0.15],
+              [0.003, -0.1],
+              [0.0063, 0.06],
+            ]
 
   for (const [sec, amp] of taps) {
     const pos = Math.min(len - 1, baseOffset + Math.floor(sec * sampleRate))
@@ -527,6 +560,29 @@ export function createCabinetIRSamples(
     const lpCut = mic === 'r121' ? 3700 : 4250
     applyBiquadInPlace(ir, sampleRate, 'lowpass', lpCut, 0.78)
     applyBiquadInPlace(ir, sampleRate, 'lowpass', lpCut + 550, 0.7)
+  } else if (tone === 'acoustic') {
+    // Stereo Close-Mic Acoustic Body IR (12th-fret condenser Left + warm bridge/body Right)
+    applyBiquadInPlace(ir, sampleRate, 'highpass', 62, 0.72)
+    applyBiquadInPlace(
+      ir,
+      sampleRate,
+      'peaking',
+      118,
+      1.6,
+      mic === 'r121' ? 3.8 : 2.0,
+    )
+    applyBiquadInPlace(ir, sampleRate, 'peaking', 240, 1.3, 2.2)
+    applyBiquadInPlace(ir, sampleRate, 'peaking', 460, 1.5, -2.4)
+    applyBiquadInPlace(
+      ir,
+      sampleRate,
+      'peaking',
+      3400,
+      1.2,
+      mic === 'sm57' ? 2.6 : 0.9,
+    )
+    const lpCut = mic === 'r121' ? 6000 : 7200
+    applyBiquadInPlace(ir, sampleRate, 'lowpass', lpCut, 0.72)
   } else if (tone === 'jazz') {
     // 1x12 Warm Open-Back Jazz Combo
     applyBiquadInPlace(ir, sampleRate, 'highpass', 68, 0.7)
@@ -854,6 +910,34 @@ class GuitarAudioEngine {
       sparkle.connect(warmth)
       warmth.connect(outGain)
       node = outGain
+    } else if (tone === 'acoustic') {
+      // Warm Nylon / Fingerstyle Acoustic Preamp (clean headroom, spruce body warmth)
+      const gentleComp = ctx.createDynamicsCompressor()
+      gentleComp.threshold.value = -16
+      gentleComp.knee.value = 12
+      gentleComp.ratio.value = 2.2
+      gentleComp.attack.value = 0.012
+      gentleComp.release.value = 0.18
+
+      const bodyWarmth = ctx.createBiquadFilter()
+      bodyWarmth.type = 'lowshelf'
+      bodyWarmth.frequency.value = 135
+      bodyWarmth.gain.value = 2.4
+
+      const stringAir = ctx.createBiquadFilter()
+      stringAir.type = 'peaking'
+      stringAir.frequency.value = 3150
+      stringAir.Q.value = 1.0
+      stringAir.gain.value = 1.8
+
+      const outGain = ctx.createGain()
+      outGain.gain.value = 0.88
+
+      node.connect(gentleComp)
+      gentleComp.connect(bodyWarmth)
+      bodyWarmth.connect(stringAir)
+      stringAir.connect(outGain)
+      node = outGain
     } else {
       // Warm Jazz Hollowbody Clean
       const warmth = ctx.createWaveShaper()
@@ -1034,11 +1118,13 @@ class GuitarAudioEngine {
         ? 'bridge'
         : tone === 'lead'
           ? 'lead'
-          : tone === 'jazz'
-            ? 'neck'
-            : tone === 'funk'
-              ? 'funk'
-              : 'crunch'
+          : tone === 'acoustic'
+            ? 'acoustic'
+            : tone === 'jazz'
+              ? 'neck'
+              : tone === 'funk'
+                ? 'funk'
+                : 'crunch'
 
     const rig = this.getOrBuildRig(ctx, tone)
     const stringBuf = this.getStringBuffer(ctx, midi, profile)
@@ -1046,9 +1132,15 @@ class GuitarAudioEngine {
     const src = ctx.createBufferSource()
     src.buffer = stringBuf
 
-    // Authentic string-pluck sharpness (picked strings deflect ~12-18 cents sharp!)
+    // Authentic string-pluck sharpness (picked strings deflect ~12-18 cents sharp; fingertip pluck is gentler)
     if (!isLegato && !isSlide && !isRelease) {
-      const pluckCents = isPalmMute ? 20 : isSweep ? 6 : 12
+      const pluckCents = isPalmMute
+        ? 20
+        : tone === 'acoustic'
+          ? 4
+          : isSweep
+            ? 6
+            : 12
       src.detune.setValueAtTime(pluckCents, now)
       src.detune.linearRampToValueAtTime(0, now + 0.022)
     }
@@ -1103,9 +1195,9 @@ class GuitarAudioEngine {
           : isSweep
             ? 0.94
             : 0.98
-    const attackSec = isLegato ? 0.008 : 0.002
+    const attackSec = isLegato ? 0.008 : tone === 'acoustic' ? 0.004 : 0.002
     const holdDur = isPalmMute ? Math.min(0.125, clampedDur * 0.72) : clampedDur
-    const releaseSec = isPalmMute ? 0.042 : 0.1
+    const releaseSec = isPalmMute ? 0.042 : tone === 'acoustic' ? 0.18 : 0.1
     const stopAt = now + holdDur + releaseSec + 0.02
 
     voiceGain.gain.setValueAtTime(0.0001, now)
@@ -1150,23 +1242,27 @@ class GuitarAudioEngine {
         pickFilter.type = 'bandpass'
         pickFilter.frequency.value = isLegato
           ? 880
-          : tone === 'jazz'
-            ? 1400
-            : isPalmMute
-              ? 1750
-              : 2850
+          : tone === 'acoustic'
+            ? 1250
+            : tone === 'jazz'
+              ? 1400
+              : isPalmMute
+                ? 1750
+                : 2850
         pickFilter.Q.value = isLegato ? 2.4 : 1.5
 
         const pickGain = ctx.createGain()
         const pickAmp = isLegato
           ? 0.06
-          : isSweep
-            ? 0.09
-            : isPalmMute
-              ? 0.24
-              : tone === 'jazz'
-                ? 0.08
-                : 0.16
+          : tone === 'acoustic'
+            ? 0.04
+            : isSweep
+              ? 0.09
+              : isPalmMute
+                ? 0.24
+                : tone === 'jazz'
+                  ? 0.08
+                  : 0.16
         const pickDur = isLegato ? 0.005 : isPalmMute ? 0.011 : 0.008
 
         pickGain.gain.setValueAtTime(pickAmp, now)

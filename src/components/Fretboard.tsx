@@ -73,17 +73,57 @@ export default function Fretboard({
   const exerciseMeta = useMemo(() => {
     if (!activeExercise) return null
     const map = new Map<string, number[]>()
+    const noteByKey = new Map<
+      string,
+      {
+        note: string
+        interval: string
+        isRoot: boolean
+        isCharacteristic: boolean
+      }
+    >()
     const playedFrets = new Set<number>()
     const playedStrings = new Set<number>()
-    activeExercise.steps.forEach((step, idx) => {
-      const k = `${step.stringIdx}-${step.fret}`
+
+    const registerCell = (
+      sIdx: number,
+      fret: number,
+      stepIdx: number,
+      meta: {
+        note: string
+        interval: string
+        isRoot: boolean
+        isCharacteristic: boolean
+      },
+    ) => {
+      const k = `${sIdx}-${fret}`
       const existing = map.get(k)
-      if (existing) existing.push(idx)
-      else map.set(k, [idx])
-      playedFrets.add(step.fret)
-      playedStrings.add(step.stringIdx)
+      if (existing) existing.push(stepIdx)
+      else map.set(k, [stepIdx])
+      if (!noteByKey.has(k)) noteByKey.set(k, meta)
+      playedFrets.add(fret)
+      playedStrings.add(sIdx)
+    }
+
+    activeExercise.steps.forEach((step, idx) => {
+      registerCell(step.stringIdx, step.fret, idx, {
+        note: step.note,
+        interval: step.interval,
+        isRoot: step.isRoot,
+        isCharacteristic: step.isCharacteristic,
+      })
+      if (step.extraNotes) {
+        for (const extra of step.extraNotes) {
+          registerCell(extra.stringIdx, extra.fret, idx, {
+            note: extra.note,
+            interval: extra.interval,
+            isRoot: extra.isRoot,
+            isCharacteristic: extra.isCharacteristic,
+          })
+        }
+      }
     })
-    return { map, playedFrets, playedStrings }
+    return { map, noteByKey, playedFrets, playedStrings }
   }, [activeExercise])
 
   const exerciseLookup = exerciseMeta?.map ?? null
@@ -94,6 +134,21 @@ export default function Fretboard({
         Math.max(0, Math.min(activeExercise.steps.length - 1, activeStepIndex))
       ] ?? null)
     : null
+
+  const activeStepFingerMap = useMemo(() => {
+    const fm = new Map<string, string>()
+    if (!activeStep) return fm
+    fm.set(
+      `${activeStep.stringIdx}-${activeStep.fret}`,
+      activeStep.finger ?? TECHNIQUE_BADGE[activeStep.technique],
+    )
+    if (activeStep.extraNotes) {
+      for (const extra of activeStep.extraNotes) {
+        fm.set(`${extra.stringIdx}-${extra.fret}`, extra.finger ?? '')
+      }
+    }
+    return fm
+  }, [activeStep])
 
   const pattern = useMemo(() => {
     if (!patternEnabled) return null
@@ -345,21 +400,22 @@ export default function Fretboard({
 
               return Array.from({ length: colCount }, (_, fret) => {
                 const cellChroma = (openMidi + fret) % 12
-                const tone = scaleData.byChroma.get(cellChroma)
-
-                if (!tone) {
-                  return <div key={`${sIdx}-${fret}`} />
-                }
-
                 const cellKey = `${sIdx}-${fret}`
                 const exerciseStepIndices = exerciseLookup?.get(cellKey)
-                const isExerciseActiveCell =
-                  activeStep !== null &&
-                  activeStep.stringIdx === sIdx &&
-                  activeStep.fret === fret
                 const isExercisePathCell =
                   exerciseStepIndices !== undefined &&
                   exerciseStepIndices.length > 0
+                const scaleTone = scaleData.byChroma.get(cellChroma)
+                const fallbackTone = isExercisePathCell
+                  ? exerciseMeta?.noteByKey.get(cellKey)
+                  : undefined
+                const tone = scaleTone ?? fallbackTone
+
+                if (!tone) {
+                  return <div key={cellKey} />
+                }
+
+                const isExerciseActiveCell = activeStepFingerMap.has(cellKey)
                 const isRecentTrailCell =
                   !isExerciseActiveCell &&
                   activeStep !== null &&
@@ -452,10 +508,9 @@ export default function Fretboard({
                   }
                 }
 
-                const activeTechBadge =
-                  isExerciseActiveCell && activeStep
-                    ? TECHNIQUE_BADGE[activeStep.technique]
-                    : ''
+                const activeTechBadge = isExerciseActiveCell
+                  ? (activeStepFingerMap.get(cellKey) ?? '')
+                  : ''
 
                 const fretDesc = fret === 0 ? 'open' : `fret ${fret}`
                 const titleText = `${tone.note} (${tone.interval}) · ${stringLabel} string, ${fretDesc}`

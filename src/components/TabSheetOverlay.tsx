@@ -14,6 +14,7 @@ import { getLicksForGenre } from '../utils/licks'
 import { getTuningDef } from '../utils/music'
 import { POSITION_SPAN_OPTIONS, type PositionSpan } from '../utils/patterns'
 import { getScaleLabel } from '../utils/scales'
+import { getSongsForCategory, SONG_CATEGORIES } from '../utils/songs'
 import { formatExerciseAsAsciiTab } from '../utils/tab'
 import {
   layoutExerciseMeasures,
@@ -53,6 +54,7 @@ export type TabSheetOverlayProps = {
   onSwitchGroup: (group: ExerciseGroupKey) => void
   onSelectLick: (lick: CuratedLickDef) => void
   onSelectDrill: (drill: ResolvedExercise) => void
+  onSelectSong: (song: ResolvedExercise) => void
   onSelectSavedRiff: (record: SavedRiffRecord) => void
   onRollDailyRiff: () => void
   onToggleSaveRiff: () => void
@@ -93,6 +95,7 @@ export function TabSheetOverlay({
   onSwitchGroup,
   onSelectLick,
   onSelectDrill,
+  onSelectSong,
   onSelectSavedRiff,
   onRollDailyRiff,
   onToggleSaveRiff,
@@ -147,13 +150,22 @@ export function TabSheetOverlay({
 
   const currentGroupKey: ExerciseGroupKey = isDailyRiff
     ? 'daily'
-    : exercise.genre
-      ? `genre:${exercise.genre}`
-      : `tech:${exercise.techniqueCategory ?? 'sweep_picking'}`
+    : exercise.kind === 'song' && exercise.songCategory
+      ? `song:${exercise.songCategory}`
+      : exercise.genre
+        ? `genre:${exercise.genre}`
+        : `tech:${exercise.techniqueCategory ?? 'sweep_picking'}`
+  const isSong = exercise.kind === 'song' && Boolean(exercise.songCategory)
+  const categorySongs =
+    isSong && exercise.songCategory
+      ? getSongsForCategory(exercise.songCategory)
+      : []
   const genreLicks =
-    !isDailyRiff && exercise.genre ? getLicksForGenre(exercise.genre) : []
+    !isDailyRiff && !isSong && exercise.genre
+      ? getLicksForGenre(exercise.genre)
+      : []
   const categoryDrills =
-    !isDailyRiff && !exercise.genre
+    !isDailyRiff && !isSong && !exercise.genre
       ? proceduralDrills.filter(
           (d) =>
             d.techniqueCategory ===
@@ -250,6 +262,20 @@ export function TabSheetOverlay({
                 ) : null}
               </optgroup>
               <optgroup
+                label="Songbook & Fingerstyle"
+                className="bg-[#0b1320] text-white/60"
+              >
+                {SONG_CATEGORIES.map((cat) => (
+                  <option
+                    key={cat.id}
+                    value={`song:${cat.id}`}
+                    className="bg-[#0b1320] text-white font-semibold normal-case"
+                  >
+                    {cat.name}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup
                 label="Genre Licks"
                 className="bg-[#0b1320] text-white/60"
               >
@@ -319,6 +345,11 @@ export function TabSheetOverlay({
                   value={exercise.id}
                   onChange={(e) => {
                     const id = e.target.value
+                    if (isSong) {
+                      const found = categorySongs.find((s) => s.id === id)
+                      if (found) onSelectSong(found)
+                      return
+                    }
                     const savedMatch = savedRiffs.find((r) => r.lick.id === id)
                     if (savedMatch && !genreLicks.some((l) => l.id === id)) {
                       onSelectSavedRiff(savedMatch)
@@ -334,25 +365,35 @@ export function TabSheetOverlay({
                   }}
                   className="h-7 min-w-[100px] flex-1 max-w-[220px] bg-[#070d16] text-white border border-white/14 rounded-lg px-1.5 text-[11px] font-semibold cursor-pointer truncate"
                 >
-                  {exercise.genre
-                    ? genreLicks.map((lick, idx) => (
+                  {isSong
+                    ? categorySongs.map((song, idx) => (
                         <option
-                          key={lick.id}
-                          value={lick.id}
+                          key={song.id}
+                          value={song.id}
                           className="bg-[#0b1320] text-white"
                         >
-                          {idx + 1}/{genreLicks.length} · {lick.title}
+                          {idx + 1}/{categorySongs.length} · {song.title}
                         </option>
                       ))
-                    : categoryDrills.map((drill, idx) => (
-                        <option
-                          key={drill.id}
-                          value={drill.id}
-                          className="bg-[#0b1320] text-white"
-                        >
-                          {idx + 1}/{categoryDrills.length} · {drill.title}
-                        </option>
-                      ))}
+                    : exercise.genre
+                      ? genreLicks.map((lick, idx) => (
+                          <option
+                            key={lick.id}
+                            value={lick.id}
+                            className="bg-[#0b1320] text-white"
+                          >
+                            {idx + 1}/{genreLicks.length} · {lick.title}
+                          </option>
+                        ))
+                      : categoryDrills.map((drill, idx) => (
+                          <option
+                            key={drill.id}
+                            value={drill.id}
+                            className="bg-[#0b1320] text-white"
+                          >
+                            {idx + 1}/{categoryDrills.length} · {drill.title}
+                          </option>
+                        ))}
                 </select>
                 {exercise.kind === 'lick' ? (
                   <button
@@ -531,25 +572,36 @@ export function TabSheetOverlay({
               >
                 {tuningDef.shortLabel}
               </span>
-              <select
-                aria-label="Position span in fullscreen sheet"
-                title="Stay in 1 shape, connect 2–4 positions, or span the full neck"
-                value={positionSpan}
-                onChange={(e) =>
-                  onPositionSpanChange(e.target.value as PositionSpan)
-                }
-                className="bg-[#0b1320] text-[#7ef0f4] border border-white/14 rounded px-1.5 py-0.5 text-[11px] font-semibold cursor-pointer focus:outline-none focus:ring-1 focus:ring-[color:var(--accent-root)]"
-              >
-                {POSITION_SPAN_OPTIONS.map((opt) => (
-                  <option
-                    key={opt.id}
-                    value={opt.id}
-                    className="bg-[#0b1320] text-white"
-                  >
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+              {exercise.timeSignature ? (
+                <span className="font-semibold px-1.5 py-0.5 rounded bg-[color:var(--accent-character)]/16 text-[color:var(--accent-character-glow)] border border-[color:var(--accent-character)]/35">
+                  {exercise.timeSignature}
+                </span>
+              ) : null}
+              {!isSong ? (
+                <select
+                  aria-label="Position span in fullscreen sheet"
+                  title="Stay in 1 shape, connect 2–4 positions, or span the full neck"
+                  value={positionSpan}
+                  onChange={(e) =>
+                    onPositionSpanChange(e.target.value as PositionSpan)
+                  }
+                  className="bg-[#0b1320] text-[#7ef0f4] border border-white/14 rounded px-1.5 py-0.5 text-[11px] font-semibold cursor-pointer focus:outline-none focus:ring-1 focus:ring-[color:var(--accent-root)]"
+                >
+                  {POSITION_SPAN_OPTIONS.map((opt) => (
+                    <option
+                      key={opt.id}
+                      value={opt.id}
+                      className="bg-[#0b1320] text-white"
+                    >
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              ) : exercise.composer ? (
+                <span className="text-white/65 font-sans">
+                  {exercise.composer}
+                </span>
+              ) : null}
               <span className="text-white/60">
                 ♩ = <strong className="text-white/90">{effectiveBpm}</strong> ·{' '}
                 {exercise.feel === 'swing' ? 'Swing' : 'Straight'}
@@ -596,29 +648,53 @@ export function TabSheetOverlay({
           {/* Compact notation key at bottom of sheet */}
           <div className="mt-3 pt-2 border-t border-white/8 flex items-center justify-between gap-3 flex-wrap text-[11px] text-white/50 font-mono">
             <div className="flex items-center gap-3.5 flex-wrap">
-              <span>
-                <strong className="text-[#7ef0f4]">H / P</strong> Hammer / Pull
-              </span>
-              <span>
-                <strong className="text-[#f8bc54]">/ \</strong> Slide
-              </span>
-              <span>
-                <strong className="text-[#fcc558]">⤴ full / ½</strong> Bend
-              </span>
-              <span>
-                <strong className="text-[#7ef0f4]">〰</strong> Vibrato
-              </span>
-              <span>
-                <strong className="text-[#f8bc54] italic">P.M.</strong> Palm
-                Mute
-              </span>
-              <span>
-                <strong className="text-[#fcc558]">↓</strong> /{' '}
-                <strong className="text-[#7ef0f4]">↑</strong> Sweep
-              </span>
-              <span>
-                <strong className="text-white/80">⊓ / ∨</strong> Down / Up
-              </span>
+              {exercise.polyphonic ? (
+                <>
+                  <span>
+                    <strong className="text-[#f8bc54]">p</strong> Thumb (bass)
+                  </span>
+                  <span>
+                    <strong className="text-[#7ef0f4]">i</strong> Index
+                  </span>
+                  <span>
+                    <strong className="text-[#7ef0f4]">m</strong> Middle
+                  </span>
+                  <span>
+                    <strong className="text-[#7ef0f4]">a</strong> Ring
+                  </span>
+                  <span>
+                    <strong className="text-[#f8bc54]">p+a / p+m</strong>{' '}
+                    Simultaneous Pinch
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span>
+                    <strong className="text-[#7ef0f4]">H / P</strong> Hammer /
+                    Pull
+                  </span>
+                  <span>
+                    <strong className="text-[#f8bc54]">/ \</strong> Slide
+                  </span>
+                  <span>
+                    <strong className="text-[#fcc558]">⤴ full / ½</strong> Bend
+                  </span>
+                  <span>
+                    <strong className="text-[#7ef0f4]">〰</strong> Vibrato
+                  </span>
+                  <span>
+                    <strong className="text-[#f8bc54] italic">P.M.</strong> Palm
+                    Mute
+                  </span>
+                  <span>
+                    <strong className="text-[#fcc558]">↓</strong> /{' '}
+                    <strong className="text-[#7ef0f4]">↑</strong> Sweep
+                  </span>
+                  <span>
+                    <strong className="text-white/80">⊓ / ∨</strong> Down / Up
+                  </span>
+                </>
+              )}
             </div>
           </div>
         </div>

@@ -1,6 +1,6 @@
 // src/components/SettingsDialog.tsx
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Modal } from './Modal'
 import type { SavedRiffRecord } from '../utils/dailyRiff'
 import {
@@ -8,6 +8,7 @@ import {
   type CuratedLickDef,
   type ExerciseDifficulty,
   type ResolvedExercise,
+  type SongCategoryId,
   type TechniqueCategoryId,
 } from '../utils/exercises'
 import { GENRE_PRESETS, type GenreId } from '../utils/genres'
@@ -19,6 +20,7 @@ import {
   getScaleLabel,
   type ScaleKey,
 } from '../utils/scales'
+import { RESOLVED_SONGS, SONG_CATEGORIES } from '../utils/songs'
 import {
   clampFrets,
   MAX_FRETS,
@@ -28,11 +30,13 @@ import {
 import { miniInputClass } from '../utils/ui'
 
 export type SettingsTab = 'settings' | 'exercises'
+export type LibraryKindFilter = 'all' | 'song' | 'lick' | 'drill' | 'saved'
 
 export type SettingsDialogProps = {
   open: boolean
   activeTab: SettingsTab
   onTabChange: (tab: SettingsTab) => void
+  initialLibraryKind?: LibraryKindFilter
 
   root: KeyName
   scale: ScaleKey
@@ -56,6 +60,7 @@ export type SettingsDialogProps = {
   activeExerciseId: string | null
   onSelectLick: (lick: CuratedLickDef) => void
   onSelectDrill: (drill: ResolvedExercise) => void
+  onSelectSong: (song: ResolvedExercise) => void
   onLaunchDailyRiff: () => void
   onSelectSavedRiff: (record: SavedRiffRecord) => void
   onDeleteSavedRiff: (id: string) => void
@@ -87,10 +92,17 @@ const TECH_NAME_BY_ID: Readonly<Record<TechniqueCategoryId, string>> =
     TECHNIQUE_CATEGORIES.map((c) => [c.id, c.shortName]),
   ) as Record<TechniqueCategoryId, string>
 
+const SONG_CAT_NAME_BY_ID: Readonly<Record<SongCategoryId, string>> =
+  Object.fromEntries(SONG_CATEGORIES.map((c) => [c.id, c.shortName])) as Record<
+    SongCategoryId,
+    string
+  >
+
 export function SettingsDialog({
   open,
   activeTab,
   onTabChange,
+  initialLibraryKind = 'all',
   root,
   scale,
   tuning,
@@ -108,6 +120,7 @@ export function SettingsDialog({
   activeExerciseId,
   onSelectLick,
   onSelectDrill,
+  onSelectSong,
   onLaunchDailyRiff,
   onSelectSavedRiff,
   onDeleteSavedRiff,
@@ -118,11 +131,13 @@ export function SettingsDialog({
   clsChip,
 }: SettingsDialogProps) {
   const [fretsDraft, setFretsDraft] = useState<string | null>(null)
-  const [kindFilter, setKindFilter] = useState<
-    'all' | 'lick' | 'drill' | 'saved'
-  >('all')
+  const [kindFilter, setKindFilter] =
+    useState<LibraryKindFilter>(initialLibraryKind)
   const [genreFilter, setGenreFilter] = useState<GenreId | 'all'>('all')
   const [techFilter, setTechFilter] = useState<TechniqueCategoryId | 'all'>(
+    'all',
+  )
+  const [songCatFilter, setSongCatFilter] = useState<SongCategoryId | 'all'>(
     'all',
   )
   const [difficultyFilter, setDifficultyFilter] = useState<
@@ -130,14 +145,47 @@ export function SettingsDialog({
   >('all')
   const [matchModeOnly, setMatchModeOnly] = useState<boolean>(false)
 
+  useEffect(() => {
+    if (open) {
+      setKindFilter(initialLibraryKind)
+      if (initialLibraryKind === 'song') {
+        setGenreFilter('all')
+        setTechFilter('all')
+      }
+    }
+  }, [open, initialLibraryKind])
+
   const displayFrets = fretsDraft ?? String(fretsCount)
   const patternModeLabel = getPatternModeLabel(scale)
 
-  const filteredLicks = useMemo(() => {
+  const filteredSongs = useMemo(() => {
     if (
+      kindFilter === 'lick' ||
       kindFilter === 'drill' ||
       kindFilter === 'saved' ||
+      genreFilter !== 'all' ||
       techFilter !== 'all'
+    ) {
+      return []
+    }
+    return RESOLVED_SONGS.filter((song) => {
+      if (songCatFilter !== 'all' && song.songCategory !== songCatFilter) {
+        return false
+      }
+      if (difficultyFilter !== 'all' && song.difficulty !== difficultyFilter) {
+        return false
+      }
+      return true
+    })
+  }, [kindFilter, genreFilter, techFilter, songCatFilter, difficultyFilter])
+
+  const filteredLicks = useMemo(() => {
+    if (
+      kindFilter === 'song' ||
+      kindFilter === 'drill' ||
+      kindFilter === 'saved' ||
+      techFilter !== 'all' ||
+      songCatFilter !== 'all'
     )
       return []
     return CURATED_LICKS.filter((lick) => {
@@ -151,6 +199,7 @@ export function SettingsDialog({
     kindFilter,
     genreFilter,
     techFilter,
+    songCatFilter,
     difficultyFilter,
     matchModeOnly,
     scale,
@@ -158,9 +207,11 @@ export function SettingsDialog({
 
   const filteredDrills = useMemo(() => {
     if (
+      kindFilter === 'song' ||
       kindFilter === 'lick' ||
       kindFilter === 'saved' ||
-      genreFilter !== 'all'
+      genreFilter !== 'all' ||
+      songCatFilter !== 'all'
     )
       return []
     return proceduralDrills.filter((drill) => {
@@ -170,11 +221,18 @@ export function SettingsDialog({
         return false
       return true
     })
-  }, [kindFilter, genreFilter, techFilter, difficultyFilter, proceduralDrills])
+  }, [
+    kindFilter,
+    genreFilter,
+    techFilter,
+    songCatFilter,
+    difficultyFilter,
+    proceduralDrills,
+  ])
 
   const filteredSaved = useMemo(() => {
     if (kindFilter !== 'saved' && kindFilter !== 'all') return []
-    if (techFilter !== 'all') return []
+    if (techFilter !== 'all' || songCatFilter !== 'all') return []
     return savedRiffs.filter((rec) => {
       if (genreFilter !== 'all' && rec.lick.genre !== genreFilter) return false
       if (
@@ -184,7 +242,14 @@ export function SettingsDialog({
         return false
       return true
     })
-  }, [kindFilter, genreFilter, techFilter, difficultyFilter, savedRiffs])
+  }, [
+    kindFilter,
+    genreFilter,
+    techFilter,
+    songCatFilter,
+    difficultyFilter,
+    savedRiffs,
+  ])
 
   function handleFretsChange(raw: string) {
     setFretsDraft(raw)
@@ -222,7 +287,7 @@ export function SettingsDialog({
   return (
     <Modal
       open={open}
-      title={isExercisesTab ? 'Licks & Mode Drills' : 'Settings'}
+      title={isExercisesTab ? 'Songbook, Licks & Drills' : 'Settings'}
       size={isExercisesTab ? 'xl' : 'md'}
       compact
       headerContent={
@@ -257,7 +322,7 @@ export function SettingsDialog({
                     : 'text-white/60 hover:text-white border border-transparent'
                 }`}
               >
-                Licks &amp; Drills
+                Songs, Licks &amp; Drills
               </button>
             </div>
 
@@ -291,7 +356,7 @@ export function SettingsDialog({
         <>
           <span>
             {isExercisesTab
-              ? `${filteredLicks.length} genre licks · ${filteredDrills.length} technique drills${savedRiffs.length > 0 ? ` · ${savedRiffs.length} saved` : ''}`
+              ? `${filteredSongs.length} songs & fingerstyle · ${filteredLicks.length} genre licks · ${filteredDrills.length} drills${savedRiffs.length > 0 ? ` · ${savedRiffs.length} saved` : ''}`
               : 'Preferences save automatically.'}
           </span>
           <span>Press Esc to close</span>
@@ -443,6 +508,7 @@ export function SettingsDialog({
                 {(
                   [
                     ['all', 'All'],
+                    ['song', `Songbook (${RESOLVED_SONGS.length})`],
                     ['lick', 'Genre Licks'],
                     ['drill', 'Techniques'],
                     ['saved', `Saved (${savedRiffs.length})`],
@@ -453,13 +519,24 @@ export function SettingsDialog({
                     type="button"
                     onClick={() => {
                       setKindFilter(val)
-                      if (val === 'lick' || val === 'saved')
+                      if (val === 'song') {
+                        setGenreFilter('all')
                         setTechFilter('all')
-                      if (val === 'drill') setGenreFilter('all')
+                      }
+                      if (val === 'lick' || val === 'saved') {
+                        setTechFilter('all')
+                        setSongCatFilter('all')
+                      }
+                      if (val === 'drill') {
+                        setGenreFilter('all')
+                        setSongCatFilter('all')
+                      }
                     }}
                     className={`px-2 py-0.5 rounded-md font-medium transition-colors cursor-pointer ${
                       kindFilter === val
-                        ? 'bg-white/12 text-white'
+                        ? val === 'song'
+                          ? 'bg-[color:var(--accent-root)]/22 text-[#7ef0f4]'
+                          : 'bg-white/12 text-white'
                         : 'text-white/55 hover:text-white/85'
                     }`}
                   >
@@ -477,14 +554,42 @@ export function SettingsDialog({
                 ★ Daily Riff
               </button>
 
-              {kindFilter !== 'drill' ? (
+              {kindFilter === 'song' || kindFilter === 'all' ? (
+                <select
+                  aria-label="Filter by songbook category"
+                  value={songCatFilter}
+                  onChange={(e) => {
+                    const v = e.target.value as SongCategoryId | 'all'
+                    setSongCatFilter(v)
+                    if (v !== 'all') {
+                      setGenreFilter('all')
+                      setTechFilter('all')
+                    }
+                  }}
+                  className="bg-[#070d16] text-white text-[11px] font-medium border border-white/14 rounded-lg px-2 py-1 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[color:var(--accent-root)]/50"
+                >
+                  <option value="all" className="bg-[#0b1320]">
+                    All Songbook
+                  </option>
+                  {SONG_CATEGORIES.map((c) => (
+                    <option key={c.id} value={c.id} className="bg-[#0b1320]">
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
+
+              {kindFilter !== 'drill' && kindFilter !== 'song' ? (
                 <select
                   aria-label="Filter by genre"
                   value={genreFilter}
                   onChange={(e) => {
                     const v = e.target.value as GenreId | 'all'
                     setGenreFilter(v)
-                    if (v !== 'all') setTechFilter('all')
+                    if (v !== 'all') {
+                      setTechFilter('all')
+                      setSongCatFilter('all')
+                    }
                   }}
                   className="bg-[#070d16] text-white text-[11px] font-medium border border-white/14 rounded-lg px-2 py-1 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[color:var(--accent-root)]/50"
                 >
@@ -499,14 +604,19 @@ export function SettingsDialog({
                 </select>
               ) : null}
 
-              {kindFilter !== 'lick' ? (
+              {kindFilter !== 'lick' &&
+              kindFilter !== 'song' &&
+              kindFilter !== 'saved' ? (
                 <select
                   aria-label="Filter by technique"
                   value={techFilter}
                   onChange={(e) => {
                     const v = e.target.value as TechniqueCategoryId | 'all'
                     setTechFilter(v)
-                    if (v !== 'all') setGenreFilter('all')
+                    if (v !== 'all') {
+                      setGenreFilter('all')
+                      setSongCatFilter('all')
+                    }
                   }}
                   className="bg-[#070d16] text-white text-[11px] font-medium border border-white/14 rounded-lg px-2 py-1 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[color:var(--accent-root)]/50"
                 >
@@ -546,19 +656,96 @@ export function SettingsDialog({
               </select>
             </div>
 
-            <label className="inline-flex items-center gap-1.5 text-[11px] text-white/70 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={matchModeOnly}
-                onChange={(e) => setMatchModeOnly(e.target.checked)}
-                className="accent-[color:var(--accent-root)]"
-              />
-              Current mode only
-            </label>
+            {kindFilter !== 'song' ? (
+              <label className="inline-flex items-center gap-1.5 text-[11px] text-white/70 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={matchModeOnly}
+                  onChange={(e) => setMatchModeOnly(e.target.checked)}
+                  className="accent-[color:var(--accent-root)]"
+                />
+                Current mode only
+              </label>
+            ) : null}
           </div>
 
           {/* Compact scrollable library grid — fits multiple full rows even on short screens */}
           <div className="flex-1 min-h-0 overflow-y-auto pr-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 content-start">
+            {filteredSongs.map((song) => {
+              const isActive = activeExerciseId === song.id
+              const cat = song.songCategory ?? 'christmas'
+              const isChristmas = cat === 'christmas'
+              return (
+                <button
+                  key={song.id}
+                  type="button"
+                  title={song.whyItSounds}
+                  onClick={() => onSelectSong(song)}
+                  className={`group text-left rounded-lg border px-2.5 py-2 flex flex-col gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent-root)] ${
+                    isActive
+                      ? 'border-[color:var(--accent-root)]/75 bg-[color:var(--accent-root)]/16'
+                      : isChristmas
+                        ? 'border-emerald-400/25 bg-emerald-400/[0.04] hover:border-emerald-400/55 hover:bg-emerald-400/[0.08]'
+                        : 'border-[color:var(--accent-root)]/24 bg-[color:var(--accent-root)]/[0.04] hover:border-[color:var(--accent-root)]/55 hover:bg-[color:var(--accent-root)]/[0.08]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 w-full">
+                    <span className="font-semibold text-[12.5px] text-white leading-tight truncate">
+                      {song.title}
+                    </span>
+                    <span
+                      className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border shrink-0 ${DIFFICULTY_STYLES[song.difficulty]}`}
+                    >
+                      {song.difficulty}
+                    </span>
+                  </div>
+
+                  {song.composer ? (
+                    <span className="text-[10.5px] text-white/50 truncate leading-none">
+                      {song.composer}
+                    </span>
+                  ) : null}
+
+                  <div className="flex items-center justify-between gap-1.5 w-full">
+                    <div className="flex items-center gap-1 flex-wrap text-[10px] font-semibold min-w-0">
+                      <span
+                        className={`px-1.5 py-0.5 rounded ${
+                          isChristmas
+                            ? 'bg-emerald-400/18 text-emerald-300'
+                            : cat === 'classical'
+                              ? 'bg-[color:var(--accent-character)]/18 text-[color:var(--accent-character-glow)]'
+                              : 'bg-[color:var(--accent-root)]/18 text-[#7ef0f4]'
+                        }`}
+                      >
+                        {SONG_CAT_NAME_BY_ID[cat]}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-white/6 text-[#7ef0f4] font-mono">
+                        {song.root} {song.scale === 'major' ? 'Maj' : 'Min'}
+                      </span>
+                      {song.timeSignature ? (
+                        <span className="px-1.5 py-0.5 rounded bg-white/8 text-white/75 font-mono">
+                          {song.timeSignature}
+                        </span>
+                      ) : null}
+                      <span className="text-white/50 font-mono">
+                        {song.bpm} BPM
+                      </span>
+                    </div>
+
+                    <span
+                      className={`shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded ${
+                        isActive
+                          ? 'bg-[color:var(--accent-root)]/25 text-[#7ef0f4]'
+                          : 'text-[color:var(--accent-root)] group-hover:bg-[color:var(--accent-root)]/18'
+                      }`}
+                    >
+                      {isActive ? 'Loaded ✓' : 'Play →'}
+                    </span>
+                  </div>
+                </button>
+              )
+            })}
+
             {filteredSaved.map((rec) => {
               const isActive = activeExerciseId === rec.lick.id
               const isDropD = rec.tuning === 'drop_d'
@@ -737,7 +924,8 @@ export function SettingsDialog({
               )
             })}
 
-            {filteredSaved.length === 0 &&
+            {filteredSongs.length === 0 &&
+            filteredSaved.length === 0 &&
             filteredLicks.length === 0 &&
             filteredDrills.length === 0 ? (
               <div className="col-span-full rounded-xl border border-white/12 bg-white/[0.03] p-4 text-center text-xs text-white/65">

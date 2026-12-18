@@ -452,9 +452,9 @@ export function HeaderBar({
                   ? 'border-[color:var(--accent-character)]/55 bg-[color:var(--accent-character)]/18 text-[color:var(--accent-character-glow)] hover:bg-[color:var(--accent-character)]/26'
                   : 'border-white/12 bg-white/[0.06] hover:bg-white/[0.12] hover:border-white/22 text-white/90'
               }`}
-              title="Browse genre licks and mode drills"
+              title="Browse Songbook, Fingerstyle, Genre Licks & Drills"
             >
-              Licks &amp; Drills
+              Songs &amp; Licks
             </button>
 
             <button

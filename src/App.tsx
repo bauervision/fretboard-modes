@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Fretboard from './components/Fretboard'
-import { SettingsDialog, type SettingsTab } from './components/SettingsDialog'
+import {
+  SettingsDialog,
+  type LibraryKindFilter,
+  type SettingsTab,
+} from './components/SettingsDialog'
 import { HeaderBar } from './components/HeaderBar'
 import { BackingTrackDialog } from './components/BackingTrackDialog'
 import { AppSplashScreen } from './components/AppSplashScreen'
@@ -51,8 +55,14 @@ import {
   resolveCuratedLick,
   type CuratedLickDef,
   type ResolvedExercise,
+  type SongCategoryId,
 } from './utils/exercises'
 import { getFeaturedLickForGenre } from './utils/licks'
+import {
+  getBeatsPerMeasure,
+  getSongById,
+  getSongsForCategory,
+} from './utils/songs'
 import { GENRE_PRESETS, type GenreId } from './utils/genres'
 import type { ScaleKey } from './utils/scales'
 import { getScaleLabel } from './utils/scales'
@@ -87,6 +97,7 @@ type AppView = 'splash' | 'home' | 'studio' | 'chords' | 'jam'
 type ActiveExerciseSelection =
   | { kind: 'lick'; lick: CuratedLickDef }
   | { kind: 'drill'; drillId: string }
+  | { kind: 'song'; songId: string }
   | null
 
 function computeStepDurationSec(
@@ -228,6 +239,7 @@ export default function App() {
   // Settings + Focus + Backing tracks dialogs
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false)
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('settings')
+  const [libraryKind, setLibraryKind] = useState<LibraryKindFilter>('all')
   const [focusMode, setFocusMode] = useState<boolean>(false)
   const [btOpen, setBtOpen] = useState<boolean>(false)
 
@@ -275,6 +287,9 @@ export default function App() {
   // Active exercise auto-transposes whenever root, tuning, frets, position, or span changes
   const activeExercise: ResolvedExercise | null = useMemo(() => {
     if (!exerciseSelection) return null
+    if (exerciseSelection.kind === 'song') {
+      return getSongById(exerciseSelection.songId) ?? null
+    }
     if (exerciseSelection.kind === 'lick') {
       return resolveCuratedLick(exerciseSelection.lick, {
         root,
@@ -305,16 +320,43 @@ export default function App() {
       if (!step) return
       const prevStep = idx > 0 ? exercise.steps[idx - 1] : undefined
       const { stepSec } = computeStepDurationSec(exercise, idx, currentSpeed)
+      const effectiveBpm = Math.max(30, exercise.bpm * currentSpeed)
+      const beatSec = 60 / effectiveBpm
+      const isPoly = Boolean(
+        exercise.polyphonic || (step.extraNotes && step.extraNotes.length > 0),
+      )
+
+      const primaryDur = step.sustainBeats
+        ? Math.min(2.5, Math.max(0.18, step.sustainBeats * beatSec))
+        : Math.min(2.5, Math.max(0.18, stepSec * (isPoly ? 1.35 : 1.15)))
+
       guitarAudio.playNote({
         midi: step.midi,
-        durationSec: Math.max(0.18, stepSec * 1.15),
+        durationSec: primaryDur,
         technique: step.technique,
         bendSemitones: step.bendSemitones,
         tone,
         fromMidi: prevStep?.midi,
         stringIdx: step.stringIdx,
         pickStroke: step.pickStroke,
+        polyphonic: isPoly,
       })
+
+      if (step.extraNotes) {
+        for (const extra of step.extraNotes) {
+          const extraDur = extra.sustainBeats
+            ? Math.min(2.5, Math.max(0.18, extra.sustainBeats * beatSec))
+            : primaryDur
+          guitarAudio.playNote({
+            midi: extra.midi,
+            durationSec: extraDur,
+            technique: step.technique,
+            tone,
+            stringIdx: extra.stringIdx,
+            polyphonic: true,
+          })
+        }
+      }
     },
     [tone],
   )
@@ -413,10 +455,11 @@ export default function App() {
       )
 
       if (clickEnabled) {
+        const beatsPerBar = getBeatsPerMeasure(activeExercise.timeSignature)
         const beatFloor = Math.floor(beatBefore + 0.001)
         const isOnBeat = Math.abs(beatBefore - beatFloor) < 0.05
         if (isOnBeat) {
-          guitarAudio.playClick(beatFloor % 4 === 0)
+          guitarAudio.playClick(beatFloor % beatsPerBar === 0)
         }
       }
 
@@ -685,6 +728,49 @@ export default function App() {
     setSettingsOpen(false)
   }, [])
 
+  const handleSelectSong = useCallback((song: ResolvedExercise) => {
+    setIsPlaying(false)
+    setDrumJamPlaying(false)
+    jamDrummer.stop()
+    drumEngine.stop()
+    guitarAudio.stopAll()
+    setJamDrummerOpen(false)
+    setRoot(song.root as KeyName)
+    setScale(song.scale)
+    setTuning(song.tuning)
+    setPatternOffset(0)
+    setPositionSpan('full')
+    setSpeed(1)
+    setTone(song.defaultTone ?? 'acoustic')
+    setDrumsEnabled(false)
+    setExerciseSelection({ kind: 'song', songId: song.id })
+    setActiveStepIndex(0)
+    setSettingsOpen(false)
+    setFocusMode(false)
+    setView('studio')
+  }, [])
+
+  const handleLaunchSongCategoryFromHome = useCallback(
+    (category: SongCategoryId) => {
+      const songs = getSongsForCategory(category)
+      if (songs.length > 0) {
+        handleSelectSong(songs[0])
+      }
+    },
+    [handleSelectSong],
+  )
+
+  const handleOpenSongbookFromHome = useCallback(() => {
+    setIsPlaying(false)
+    guitarAudio.stopAll()
+    setFocusMode(false)
+    setBtOpen(false)
+    setLibraryKind('song')
+    setSettingsTab('exercises')
+    setSettingsOpen(true)
+    setView('studio')
+  }, [])
+
   const handleLaunchDailyRiff = useCallback(() => {
     setIsPlaying(false)
     jamDrummer.stop()
@@ -781,6 +867,14 @@ export default function App() {
         }
         return
       }
+      if (group.startsWith('song:')) {
+        const songCat = group.slice(5) as SongCategoryId
+        const firstInCat = getSongsForCategory(songCat)[0]
+        if (firstInCat) {
+          handleSelectSong(firstInCat)
+        }
+        return
+      }
       if (group.startsWith('tech:')) {
         const techCat = group.slice(5)
         const firstInCat =
@@ -806,6 +900,7 @@ export default function App() {
       savedRiffs,
       handleLaunchDailyRiff,
       handleSelectSavedRiff,
+      handleSelectSong,
     ],
   )
 
@@ -912,6 +1007,7 @@ export default function App() {
     guitarAudio.stopAll()
     setFocusMode(false)
     setBtOpen(false)
+    setLibraryKind('all')
     setSettingsTab('exercises')
     setSettingsOpen(true)
     setView('studio')
@@ -1165,6 +1261,8 @@ export default function App() {
           onStartBeginner={handleStartBeginner}
           onOpenChords={handleOpenChordsFromHome}
           onOpenLessons={handleOpenLessonsFromHome}
+          onOpenSongbook={handleOpenSongbookFromHome}
+          onLaunchSongCategory={handleLaunchSongCategoryFromHome}
           onStartJamOut={handleStartJamOutFromHome}
           onOpenSavedRiffs={handleOpenSavedRiffsFromHome}
           onOpenGuide={handleOpenGuide}
@@ -1210,7 +1308,7 @@ export default function App() {
               Rotate your device
             </div>
             <div className="text-white/70">
-              Fretboard Modes runs in landscape only.
+              Fretboard Studio runs in landscape only.
             </div>
           </div>
         </div>
@@ -1227,6 +1325,9 @@ export default function App() {
             setRoot(newRoot)
             setPatternOffset(0)
             setActiveStepIndex(0)
+            if (exerciseSelection?.kind === 'song') {
+              setExerciseSelection(null)
+            }
           }}
           onScaleChange={(newScale) => {
             setIsPlaying(false)
@@ -1234,8 +1335,9 @@ export default function App() {
             setPatternOffset(0)
             setActiveStepIndex(0)
             if (
-              exerciseSelection?.kind === 'lick' &&
-              exerciseSelection.lick.scale !== newScale
+              exerciseSelection?.kind === 'song' ||
+              (exerciseSelection?.kind === 'lick' &&
+                exerciseSelection.lick.scale !== newScale)
             ) {
               setExerciseSelection(null)
             }
@@ -1273,6 +1375,7 @@ export default function App() {
           }}
           onOpenExercises={() => {
             setIsPlaying(false)
+            setLibraryKind(exerciseSelection?.kind === 'song' ? 'song' : 'all')
             setSettingsTab('exercises')
             setSettingsOpen(true)
           }}
@@ -1365,6 +1468,7 @@ export default function App() {
               onSwitchGroup={handleSwitchGroup}
               onSelectLick={handleSelectLick}
               onSelectDrill={handleSelectDrill}
+              onSelectSong={handleSelectSong}
               onSelectSavedRiff={handleSelectSavedRiff}
               onRollDailyRiff={handleRollDailyRiff}
               onToggleSaveRiff={handleToggleSaveRiff}
@@ -1378,6 +1482,9 @@ export default function App() {
               onOpenFullscreen={() => setTabFullscreen(true)}
               onOpenLibrary={() => {
                 setIsPlaying(false)
+                setLibraryKind(
+                  exerciseSelection?.kind === 'song' ? 'song' : 'all',
+                )
                 setSettingsTab('exercises')
                 setSettingsOpen(true)
               }}
@@ -1457,6 +1564,7 @@ export default function App() {
           onSwitchGroup={handleSwitchGroup}
           onSelectLick={handleSelectLick}
           onSelectDrill={handleSelectDrill}
+          onSelectSong={handleSelectSong}
           onSelectSavedRiff={handleSelectSavedRiff}
           onRollDailyRiff={handleRollDailyRiff}
           onToggleSaveRiff={handleToggleSaveRiff}
@@ -1465,6 +1573,7 @@ export default function App() {
           onNextStep={() => handleSelectStepAndAudition(activeStepIndex + 1)}
           onOpenLibrary={() => {
             setIsPlaying(false)
+            setLibraryKind(exerciseSelection?.kind === 'song' ? 'song' : 'all')
             setSettingsTab('exercises')
             setSettingsOpen(true)
           }}
@@ -1477,6 +1586,7 @@ export default function App() {
         open={settingsOpen}
         activeTab={settingsTab}
         onTabChange={setSettingsTab}
+        initialLibraryKind={libraryKind}
         root={root}
         scale={scale}
         tuning={tuning}
@@ -1494,6 +1604,7 @@ export default function App() {
         activeExerciseId={activeExercise?.id ?? null}
         onSelectLick={handleSelectLick}
         onSelectDrill={handleSelectDrill}
+        onSelectSong={handleSelectSong}
         onLaunchDailyRiff={handleLaunchDailyRiff}
         onSelectSavedRiff={handleSelectSavedRiff}
         onDeleteSavedRiff={handleDeleteSavedRiff}

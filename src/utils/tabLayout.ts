@@ -1,6 +1,7 @@
 // src/utils/tabLayout.ts
 
 import type { ResolvedExercise, ResolvedExerciseStep } from './exercises'
+import { getBeatsPerMeasure } from './songs'
 
 export type TabNoteNode = {
   step: ResolvedExerciseStep
@@ -61,7 +62,7 @@ export function getSlotWidthForStep(step: ResolvedExerciseStep): number {
  */
 export function layoutExerciseMeasures(
   exercise: ResolvedExercise,
-  beatsPerMeasure = 4,
+  beatsPerMeasure = getBeatsPerMeasure(exercise.timeSignature),
 ): TabMeasureLayout[] {
   if (exercise.steps.length === 0) return []
 

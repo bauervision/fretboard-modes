@@ -10,10 +10,11 @@ import {
   type GenreId,
   type GenrePreset,
 } from '../utils/genres'
-import type { TechniqueCategoryId } from '../utils/exercises'
+import type { SongCategoryId, TechniqueCategoryId } from '../utils/exercises'
 import { KEYS, type KeyName } from '../utils/keys'
 import { getTuningDef, type TuningId } from '../utils/music'
 import { getScaleLabel, type ScaleKey } from '../utils/scales'
+import { RESOLVED_SONGS } from '../utils/songs'
 import { PwaInstallBanner } from './PwaInstallBanner'
 
 export type HomeLaunchConfig = {
@@ -38,6 +39,8 @@ export type HomeScreenProps = {
   onStartBeginner: () => void
   onOpenChords: () => void
   onOpenLessons: () => void
+  onOpenSongbook: () => void
+  onLaunchSongCategory: (category: SongCategoryId) => void
   onStartJamOut: () => void
   onOpenSavedRiffs: () => void
   onOpenGuide: () => void
@@ -217,6 +220,8 @@ export function HomeScreen({
   onStartBeginner,
   onOpenChords,
   onOpenLessons,
+  onOpenSongbook,
+  onLaunchSongCategory,
   onStartJamOut,
   onOpenSavedRiffs,
   onOpenGuide,
@@ -273,8 +278,8 @@ export function HomeScreen({
                   </span>
                 </div>
                 <p className="mt-0.5 text-xs text-white/60 truncate">
-                  Interactive guitar neck, 12-key chords, TAB lessons, daily
-                  riffs &amp; fullscreen virtual drummer.
+                  Interactive guitar neck, 12-key chords, fingerstyle songbook,
+                  daily riffs &amp; fullscreen virtual drummer.
                 </p>
               </div>
             </div>
@@ -608,6 +613,104 @@ export function HomeScreen({
                   Open <ArrowRightIcon />
                 </span>
               </div>
+            </button>
+          </div>
+        </section>
+
+        {/* FINGERSTYLE & PUBLIC-DOMAIN SONGBOOK SPOTLIGHT */}
+        <section className="shrink-0" aria-labelledby="home-songbook-heading">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-baseline gap-2 min-w-0">
+              <h2
+                id="home-songbook-heading"
+                className="text-xs font-semibold uppercase tracking-widest text-emerald-300/90 shrink-0"
+              >
+                Fingerstyle &amp; Songbook
+              </h2>
+              <span className="hidden md:inline text-[11px] text-white/50 truncate">
+                Polyphonic chord-melody with p·i·m·a finger guides &amp; warm
+                Acoustic tone
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={onOpenSongbook}
+              className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-400/12 hover:bg-emerald-400/22 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+            >
+              <span>Browse All {RESOLVED_SONGS.length}</span>
+              <ArrowRightIcon />
+            </button>
+          </div>
+
+          <div className="mt-1.5 grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={() => onLaunchSongCategory('christmas')}
+              className="group text-left rounded-xl border border-emerald-400/35 bg-gradient-to-r from-emerald-500/12 via-[#0e1b29]/95 to-[#0b1320]/95 hover:border-emerald-400/65 hover:-translate-y-0.5 px-3 py-2 flex items-center justify-between gap-2.5 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 cursor-pointer"
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs sm:text-sm font-bold text-white group-hover:text-emerald-300 transition-colors truncate">
+                    Christmas Classics
+                  </span>
+                  <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border border-emerald-400/40 bg-emerald-400/15 text-emerald-300 shrink-0">
+                    8 Songs
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[11px] text-white/60 truncate">
+                  Silent Night, Greensleeves, Carol of the Bells &amp; more
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-300 shrink-0">
+                Play <ArrowRightIcon />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onLaunchSongCategory('classical')}
+              className="group text-left rounded-xl border border-[color:var(--accent-character)]/35 bg-gradient-to-r from-[color:var(--accent-character)]/11 via-[#0f1929]/95 to-[#0b1320]/95 hover:border-[color:var(--accent-character)]/65 hover:-translate-y-0.5 px-3 py-2 flex items-center justify-between gap-2.5 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent-character)] cursor-pointer"
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs sm:text-sm font-bold text-white group-hover:text-[color:var(--accent-character-glow)] transition-colors truncate">
+                    Classical &amp; Folk
+                  </span>
+                  <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border border-[color:var(--accent-character)]/40 bg-[color:var(--accent-character)]/15 text-[color:var(--accent-character-glow)] shrink-0">
+                    4 Pieces
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[11px] text-white/60 truncate">
+                  Spanish Romance, Bach Bourrée, Ode to Joy &amp; Rising Sun
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-[color:var(--accent-character-glow)] shrink-0">
+                Play <ArrowRightIcon />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onLaunchSongCategory('fingerstyle')}
+              className="group text-left rounded-xl border border-[color:var(--accent-root)]/35 bg-gradient-to-r from-[color:var(--accent-root)]/11 via-[#0e192a]/95 to-[#0b1320]/95 hover:border-[color:var(--accent-root)]/65 hover:-translate-y-0.5 px-3 py-2 flex items-center justify-between gap-2.5 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent-root)] cursor-pointer"
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs sm:text-sm font-bold text-white group-hover:text-[#7ef0f4] transition-colors truncate">
+                    Fingerstyle Drills
+                  </span>
+                  <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border border-[color:var(--accent-root)]/40 bg-[color:var(--accent-root)]/15 text-[#7ef0f4] shrink-0">
+                    p · i · m · a
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[11px] text-white/60 truncate">
+                  P-I-M-A Flow, Travis Picking, Pinch &amp; Roll, Waltz
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#7ef0f4] shrink-0">
+                Drill <ArrowRightIcon />
+              </span>
             </button>
           </div>
         </section>

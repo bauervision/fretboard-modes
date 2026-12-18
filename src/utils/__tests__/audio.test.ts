@@ -41,6 +41,7 @@ describe('studio electric guitar audio DSP', () => {
       'crunch',
       'neck',
       'funk',
+      'acoustic',
       'pm_bridge',
       'pm_crunch',
     ]
@@ -96,8 +97,8 @@ describe('studio electric guitar audio DSP', () => {
     expect(curve[0]).toBeLessThan(-0.75)
   })
 
-  it('generates distinct, normalized stereo dual-mic cabinet IRs (SM57 & R121) for all 5 tones', () => {
-    expect(GUITAR_TONES).toHaveLength(5)
+  it('generates distinct, normalized stereo dual-mic cabinet IRs (SM57 & R121) for all 6 tones', () => {
+    expect(GUITAR_TONES).toHaveLength(6)
     for (const tone of GUITAR_TONES) {
       const sm57 = createCabinetIRSamples(tone.id, SAMPLE_RATE, 'sm57')
       const r121 = createCabinetIRSamples(tone.id, SAMPLE_RATE, 'r121')

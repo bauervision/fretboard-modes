@@ -1,9 +1,41 @@
 // src/components/EngravedTabRow.tsx
 
 import { useEffect, useRef } from 'react'
-import { TECHNIQUE_LABEL } from '../utils/exercises'
+import {
+  TECHNIQUE_LABEL,
+  type PickingFinger,
+  type ResolvedExerciseStep,
+} from '../utils/exercises'
 import { getTuningDef, type TuningId } from '../utils/music'
-import type { TabMeasureLayout, TabNoteNode } from '../utils/tabLayout'
+import type { TabMeasureLayout } from '../utils/tabLayout'
+
+const FINGER_SORT_ORDER: Readonly<Record<PickingFinger, number>> = {
+  p: 0,
+  i: 1,
+  m: 2,
+  a: 3,
+}
+
+function getStepFingerBadge(step: ResolvedExerciseStep): {
+  label: string
+  hasThumb: boolean
+} | null {
+  const fingers = new Set<PickingFinger>()
+  if (step.finger) fingers.add(step.finger)
+  if (step.extraNotes) {
+    for (const extra of step.extraNotes) {
+      if (extra.finger) fingers.add(extra.finger)
+    }
+  }
+  if (fingers.size === 0) return null
+  const ordered = Array.from(fingers).sort(
+    (a, b) => FINGER_SORT_ORDER[a] - FINGER_SORT_ORDER[b],
+  )
+  return {
+    label: ordered.join('+'),
+    hasThumb: fingers.has('p'),
+  }
+}
 
 export type EngravedTabRowProps = {
   measures: readonly TabMeasureLayout[]
@@ -51,15 +83,19 @@ export function EngravedTabRow({
   const isDropD = tuning === 'drop_d'
   const isSheet = variant === 'sheet'
 
+  const hasChordLabels = measures.some((m) =>
+    m.nodes.some((n) => Boolean(n.step.chordLabel)),
+  )
+
   const CLEF_WIDTH = isSheet ? 62 : 52
-  const TOP_MARGIN = isSheet ? 30 : 21
+  const TOP_MARGIN = hasChordLabels ? (isSheet ? 36 : 26) : isSheet ? 30 : 21
   const STRING_GAP = isSheet ? 17 : 12.5
   const STAFF_HEIGHT = STRING_GAP * 5
   const STAFF_BOTTOM = TOP_MARGIN + STAFF_HEIGHT
   const STEM_TOP = STAFF_BOTTOM + (isSheet ? 7 : 5)
   const STEM_BOTTOM = STEM_TOP + (isSheet ? 21 : 14)
   const PICK_ROW_Y = STEM_BOTTOM + (isSheet ? 12 : 9.5)
-  const TOTAL_HEIGHT = PICK_ROW_Y + (isSheet ? 10 : 7)
+  const TOTAL_HEIGHT = PICK_ROW_Y + (isSheet ? 11 : 8)
   const NOTE_FONT_SIZE = isSheet ? 13 : 11
 
   const naturalMeasuresWidth = measures.reduce((sum, m) => sum + m.width, 0)
@@ -101,20 +137,21 @@ export function EngravedTabRow({
   const getAbsX = (measureIdx: number, localX: number) =>
     measureOffsets[measureIdx] + Math.round(localX * scaleX)
 
-  const renderNodeColor = (
-    node: TabNoteNode,
+  const renderNoteColor = (
+    isRoot: boolean,
+    isCharacteristic: boolean,
     isActive: boolean,
   ): { text: string; bg: string } => {
     if (isActive) {
-      if (node.step.isCharacteristic) {
+      if (isCharacteristic) {
         return { text: '#071019', bg: '#fcc558' }
       }
       return { text: '#041418', bg: '#35dfe5' }
     }
-    if (node.step.isCharacteristic) {
+    if (isCharacteristic) {
       return { text: '#fccb78', bg: '#070d16' }
     }
-    if (node.step.isRoot) {
+    if (isRoot) {
       return { text: '#7ef0f4', bg: '#070d16' }
     }
     return { text: '#edf4f8', bg: '#070d16' }
@@ -239,12 +276,15 @@ export function EngravedTabRow({
           <g key={`measure-${measure.measureNumber}`}>
             {/* Measure number */}
             <text
-              x={mStartX + 4}
-              y={TOP_MARGIN - (isSheet ? 16 : 12)}
-              fill="rgba(154, 184, 204, 0.52)"
+              x={mStartX + 3}
+              y={
+                TOP_MARGIN -
+                (hasChordLabels ? (isSheet ? 25 : 17.5) : isSheet ? 16 : 12)
+              }
+              fill="rgba(154, 184, 204, 0.5)"
               fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
               fontWeight="600"
-              fontSize={isSheet ? 10 : 9}
+              fontSize={isSheet ? 9.5 : 8.5}
             >
               {measure.measureNumber}
             </text>
@@ -368,19 +408,24 @@ export function EngravedTabRow({
               )
             })}
 
-            {/* Notes, playhead, slurs, slides, bends, vibrato, and stems */}
+            {/* Notes, playhead, slurs, slides, bends, vibrato, chords, fingers, and stems */}
             {measure.nodes.map((node) => {
               const x = getAbsX(mIdx, node.localX)
               const y = stringY(node.step.stringIdx)
               const isActive = node.step.index === activeStepIndex
               const tech = node.step.technique
-              const colors = renderNodeColor(node, isActive)
+              const colors = renderNoteColor(
+                node.step.isRoot,
+                node.step.isCharacteristic,
+                isActive,
+              )
               const fretText = String(node.step.fret)
               const pillW =
                 fretText.length >= 2 ? (isSheet ? 22 : 19) : isSheet ? 16 : 14
               const pillH = isSheet ? 16 : 13
               const hitW = Math.max(24, Math.round(node.slotWidth * scaleX))
               const hitX = x - Math.round(hitW * 0.36)
+              const fingerBadge = getStepFingerBadge(node.step)
 
               const isBeamed = beamedStepSet.has(node.step.index)
               const isHalfNote = node.step.durationBeats >= 1.5
@@ -395,6 +440,22 @@ export function EngravedTabRow({
 
               return (
                 <g key={`note-${node.step.index}`}>
+                  {/* Chord symbol above staff on chord changes */}
+                  {node.step.chordLabel ? (
+                    <text
+                      x={x}
+                      y={TOP_MARGIN - (isSheet ? 12 : 9.5)}
+                      textAnchor="middle"
+                      fill={isActive ? '#ffe08a' : '#f8bc54'}
+                      fontFamily="Inter, system-ui, sans-serif"
+                      fontWeight="800"
+                      fontSize={isSheet ? 11.5 : 9.5}
+                      letterSpacing="0.01em"
+                    >
+                      {node.step.chordLabel}
+                    </text>
+                  ) : null}
+
                   {/* Active playhead vertical glow band */}
                   {isActive ? (
                     <rect
@@ -574,8 +635,35 @@ export function EngravedTabRow({
                     />
                   ) : null}
 
-                  {/* Authentic picking direction & sweep-picking arrows below beam */}
-                  {node.step.pickStroke === 'sweep_down' ? (
+                  {/* Right-hand p-i-m-a finger guide OR electric picking arrows below beam */}
+                  {fingerBadge ? (
+                    <text
+                      x={x}
+                      y={PICK_ROW_Y}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fill={
+                        isActive
+                          ? '#7ef0f4'
+                          : fingerBadge.hasThumb
+                            ? '#f8bc54'
+                            : 'rgba(155, 224, 232, 0.82)'
+                      }
+                      fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                      fontWeight="700"
+                      fontSize={
+                        fingerBadge.label.length >= 3
+                          ? isSheet
+                            ? 9.5
+                            : 8
+                          : isSheet
+                            ? 10.5
+                            : 9
+                      }
+                    >
+                      {fingerBadge.label}
+                    </text>
+                  ) : node.step.pickStroke === 'sweep_down' ? (
                     <text
                       x={x}
                       y={PICK_ROW_Y}
@@ -617,7 +705,7 @@ export function EngravedTabRow({
                     />
                   ) : null}
 
-                  {/* Fret number knockout pill + crisp digit */}
+                  {/* Primary fret number knockout pill + crisp digit */}
                   <rect
                     x={x - pillW / 2}
                     y={y - pillH / 2}
@@ -638,6 +726,49 @@ export function EngravedTabRow({
                   >
                     {fretText}
                   </text>
+
+                  {/* Polyphonic simultaneous notes (fingerstyle pinches / chord-melody bass) */}
+                  {node.step.extraNotes?.map((extra, extraIdx) => {
+                    const ey = stringY(extra.stringIdx)
+                    const eColors = renderNoteColor(
+                      extra.isRoot,
+                      extra.isCharacteristic,
+                      isActive,
+                    )
+                    const eText = String(extra.fret)
+                    const ePillW =
+                      eText.length >= 2
+                        ? isSheet
+                          ? 22
+                          : 19
+                        : isSheet
+                          ? 16
+                          : 14
+                    return (
+                      <g key={`extra-${node.step.index}-${extraIdx}`}>
+                        <rect
+                          x={x - ePillW / 2}
+                          y={ey - pillH / 2}
+                          width={ePillW}
+                          height={pillH}
+                          rx={isActive ? 4 : 2.5}
+                          fill={eColors.bg}
+                        />
+                        <text
+                          x={x}
+                          y={ey + 0.5}
+                          textAnchor="middle"
+                          dominantBaseline="central"
+                          fill={eColors.text}
+                          fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                          fontWeight="800"
+                          fontSize={NOTE_FONT_SIZE}
+                        >
+                          {eText}
+                        </text>
+                      </g>
+                    )
+                  })}
 
                   {/* Full-height interactive click target */}
                   <rect

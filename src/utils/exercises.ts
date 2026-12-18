@@ -1,5 +1,6 @@
 // src/utils/exercises.ts
 
+import type { GuitarToneId } from './audio'
 import type { GenreId } from './genres'
 import { getScaleData, getTuningDef, type TuningId } from './music'
 import {
@@ -9,9 +10,12 @@ import {
 } from './patterns'
 import type { ScaleKey } from './scales'
 
-export type ExerciseKind = 'drill' | 'lick'
+export type ExerciseKind = 'drill' | 'lick' | 'song'
 export type ExerciseDifficulty = 'beginner' | 'intermediate' | 'shred'
 export type ExerciseFeel = 'straight' | 'swing'
+export type PickingFinger = 'p' | 'i' | 'm' | 'a'
+export type SongCategoryId = 'christmas' | 'classical' | 'fingerstyle'
+export type TimeSignatureId = '4/4' | '3/4' | '6/8'
 
 export type TechniqueCategoryId =
   | 'sweep_picking'
@@ -58,6 +62,20 @@ export type GuitarTechnique =
   | 'vibrato'
   | 'palm_mute'
 
+export type PolyphonicStepNote = {
+  /** Display string index: 0 = high e (1st), 5 = low 6th (E or D) */
+  stringIdx: number
+  fret: number
+  midi: number
+  note: string
+  interval: string
+  isRoot: boolean
+  isCharacteristic: boolean
+  finger?: PickingFinger
+  /** Optional sustain override in beats (e.g. let thumb bass ring under melody) */
+  sustainBeats?: number
+}
+
 export type ResolvedExerciseStep = {
   index: number
   /** Display string index: 0 = high e (1st), 5 = low 6th (E or D) */
@@ -72,6 +90,14 @@ export type ResolvedExerciseStep = {
   technique: GuitarTechnique
   bendSemitones?: number
   pickStroke?: PickStroke
+  /** Right-hand fingerstyle picking finger (p = thumb, i = index, m = middle, a = ring) */
+  finger?: PickingFinger
+  /** Optional sustain override in beats for ringing open/bass fingerstyle notes */
+  sustainBeats?: number
+  /** Chord name displayed above the TAB staff on chord changes (e.g. "Em", "G", "D7") */
+  chordLabel?: string
+  /** Additional simultaneous notes plucked on the same beat (fingerstyle pinches / chord-melody) */
+  extraNotes?: readonly PolyphonicStepNote[]
 }
 
 export type ResolvedExercise = {
@@ -80,6 +106,11 @@ export type ResolvedExercise = {
   kind: ExerciseKind
   genre?: GenreId
   techniqueCategory?: TechniqueCategoryId
+  songCategory?: SongCategoryId
+  composer?: string
+  timeSignature?: TimeSignatureId
+  polyphonic?: boolean
+  defaultTone?: GuitarToneId
   difficulty: ExerciseDifficulty
   bpm: number
   feel: ExerciseFeel

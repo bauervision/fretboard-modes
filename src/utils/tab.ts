@@ -2,6 +2,7 @@
 
 import type { ResolvedExercise, ResolvedExerciseStep } from './exercises'
 import { getTuningDef } from './music'
+import { getBeatsPerMeasure } from './songs'
 
 export type TabColumn = {
   step: ResolvedExerciseStep
@@ -39,12 +40,13 @@ export function formatTabToken(step: ResolvedExerciseStep): string {
 
 export function buildTabColumns(exercise: ResolvedExercise): TabColumn[] {
   const cols: TabColumn[] = []
+  const beatsPerMeasure = getBeatsPerMeasure(exercise.timeSignature)
   let beat = 0
   let lastBar = 0
 
   for (let i = 0; i < exercise.steps.length; i++) {
     const step = exercise.steps[i]
-    const barIndex = Math.floor((beat + 0.001) / 4)
+    const barIndex = Math.floor((beat + 0.001) / beatsPerMeasure)
     const isBarStart = i > 0 && barIndex > lastBar
     lastBar = barIndex
 
@@ -64,6 +66,7 @@ export function buildTabColumns(exercise: ResolvedExercise): TabColumn[] {
 
 /**
  * Generates plain-text 6-string ASCII guitar TAB for copying/printing/testing.
+ * Supports both single-note lines and polyphonic fingerstyle pinches/chords.
  */
 export function formatExerciseAsAsciiTab(exercise: ResolvedExercise): string {
   const tuningDef = getTuningDef(exercise.tuning)
@@ -73,31 +76,57 @@ export function formatExerciseAsAsciiTab(exercise: ResolvedExercise): string {
     (label) => `${label}|-`,
   )
   let pmLine = '   '
+  let chordLine = '   '
 
   for (const col of cols) {
     if (col.isBarStart) {
       for (let s = 0; s < 6; s++) lines[s] += '|-'
       pmLine += '  '
+      chordLine += '  '
     }
 
-    const width = Math.max(col.token.length + 1, col.palmMuted ? 3 : 2)
+    const tokenByString = new Map<number, string>()
+    tokenByString.set(col.step.stringIdx, col.token)
+    if (col.step.extraNotes) {
+      for (const extra of col.step.extraNotes) {
+        tokenByString.set(extra.stringIdx, String(extra.fret))
+      }
+    }
+
+    let maxTokLen = col.token.length
+    for (const tok of tokenByString.values()) {
+      if (tok.length > maxTokLen) maxTokLen = tok.length
+    }
+    const chordText = col.step.chordLabel ?? ''
+    const width = Math.max(
+      maxTokLen + 1,
+      col.palmMuted ? 3 : 2,
+      chordText.length > 0 ? chordText.length + 1 : 0,
+    )
+
     for (let s = 0; s < 6; s++) {
-      if (s === col.step.stringIdx) {
-        lines[s] += col.token.padEnd(width, '-')
+      const tok = tokenByString.get(s)
+      if (tok !== undefined) {
+        lines[s] += tok.padEnd(width, '-')
       } else {
         lines[s] += '-'.repeat(width)
       }
     }
     pmLine += (col.palmMuted ? 'PM' : '').padEnd(width, ' ')
+    chordLine += chordText.padEnd(width, ' ')
   }
 
   for (let s = 0; s < 6; s++) {
     lines[s] += '|'
   }
 
-  const header = `${exercise.title} (${exercise.root} ${exercise.scale} · ${tuningDef.shortLabel} · ${exercise.bpm} BPM)`
+  const timeTag = exercise.timeSignature ? ` · ${exercise.timeSignature}` : ''
+  const header = `${exercise.title} (${exercise.root} ${exercise.scale} · ${tuningDef.shortLabel}${timeTag} · ${exercise.bpm} BPM)`
   const hasPm = cols.some((c) => c.palmMuted)
-  return hasPm
-    ? [header, pmLine.trimEnd(), ...lines].join('\n')
-    : [header, ...lines].join('\n')
+  const hasChords = cols.some((c) => Boolean(c.step.chordLabel))
+  const out = [header]
+  if (hasChords) out.push(chordLine.trimEnd())
+  if (hasPm) out.push(pmLine.trimEnd())
+  out.push(...lines)
+  return out.join('\n')
 }

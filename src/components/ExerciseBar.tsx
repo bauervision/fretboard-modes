@@ -8,16 +8,22 @@ import {
   TECHNIQUE_CATEGORIES,
   type CuratedLickDef,
   type ResolvedExercise,
+  type SongCategoryId,
   type TechniqueCategoryId,
 } from '../utils/exercises'
 import { GENRE_PRESETS, type GenreId } from '../utils/genres'
 import { getLicksForGenre } from '../utils/licks'
+import { getSongsForCategory, SONG_CATEGORIES } from '../utils/songs'
 import { formatExerciseAsAsciiTab } from '../utils/tab'
 import { TabViewer } from './TabViewer'
 
 export type SpeedOption = 0.5 | 0.75 | 1 | 1.25
 export type ExerciseGroupKey =
-  `genre:${GenreId}` | `tech:${TechniqueCategoryId}` | 'daily' | 'saved'
+  | `genre:${GenreId}`
+  | `tech:${TechniqueCategoryId}`
+  | `song:${SongCategoryId}`
+  | 'daily'
+  | 'saved'
 
 const SPEED_OPTIONS: readonly SpeedOption[] = [0.5, 0.75, 1, 1.25] as const
 
@@ -48,6 +54,7 @@ export type ExerciseBarProps = {
   onSwitchGroup: (group: ExerciseGroupKey) => void
   onSelectLick: (lick: CuratedLickDef) => void
   onSelectDrill: (drill: ResolvedExercise) => void
+  onSelectSong: (song: ResolvedExercise) => void
   onSelectSavedRiff: (record: SavedRiffRecord) => void
   onRollDailyRiff: () => void
   onToggleSaveRiff: () => void
@@ -137,6 +144,7 @@ export function ExerciseBar({
   onSwitchGroup,
   onSelectLick,
   onSelectDrill,
+  onSelectSong,
   onSelectSavedRiff,
   onRollDailyRiff,
   onToggleSaveRiff,
@@ -157,13 +165,22 @@ export function ExerciseBar({
 
   const currentGroupKey: ExerciseGroupKey = isDailyRiff
     ? 'daily'
-    : exercise.genre
-      ? `genre:${exercise.genre}`
-      : `tech:${exercise.techniqueCategory ?? 'sweep_picking'}`
+    : exercise.kind === 'song' && exercise.songCategory
+      ? `song:${exercise.songCategory}`
+      : exercise.genre
+        ? `genre:${exercise.genre}`
+        : `tech:${exercise.techniqueCategory ?? 'sweep_picking'}`
+  const isSong = exercise.kind === 'song' && Boolean(exercise.songCategory)
+  const categorySongs =
+    isSong && exercise.songCategory
+      ? getSongsForCategory(exercise.songCategory)
+      : []
   const genreLicks =
-    !isDailyRiff && exercise.genre ? getLicksForGenre(exercise.genre) : []
+    !isDailyRiff && !isSong && exercise.genre
+      ? getLicksForGenre(exercise.genre)
+      : []
   const categoryDrills =
-    !isDailyRiff && !exercise.genre
+    !isDailyRiff && !isSong && !exercise.genre
       ? proceduralDrills.filter(
           (d) =>
             d.techniqueCategory ===
@@ -257,6 +274,20 @@ export function ExerciseBar({
               ) : null}
             </optgroup>
             <optgroup
+              label="Songbook & Fingerstyle"
+              className="bg-[#0b1320] text-white/60"
+            >
+              {SONG_CATEGORIES.map((cat) => (
+                <option
+                  key={cat.id}
+                  value={`song:${cat.id}`}
+                  className="bg-[#0b1320] text-white font-semibold normal-case"
+                >
+                  {cat.name}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup
               label="Genre Licks"
               className="bg-[#0b1320] text-white/60"
             >
@@ -329,6 +360,11 @@ export function ExerciseBar({
                 value={exercise.id}
                 onChange={(e) => {
                   const id = e.target.value
+                  if (isSong) {
+                    const found = categorySongs.find((s) => s.id === id)
+                    if (found) onSelectSong(found)
+                    return
+                  }
                   const savedMatch = savedRiffs.find((r) => r.lick.id === id)
                   if (savedMatch && !genreLicks.some((l) => l.id === id)) {
                     onSelectSavedRiff(savedMatch)
@@ -344,25 +380,35 @@ export function ExerciseBar({
                 }}
                 className="min-w-0 max-w-[165px] xl:max-w-[240px] bg-[#070d16] text-white border border-white/14 hover:border-white/25 rounded-lg px-2 py-1 text-xs font-semibold cursor-pointer focus:outline-none focus:ring-1 focus:ring-[color:var(--accent-root)] truncate"
               >
-                {exercise.genre
-                  ? genreLicks.map((lick, idx) => (
+                {isSong
+                  ? categorySongs.map((song, idx) => (
                       <option
-                        key={lick.id}
-                        value={lick.id}
+                        key={song.id}
+                        value={song.id}
                         className="bg-[#0b1320] text-white"
                       >
-                        {idx + 1}/{genreLicks.length} · {lick.title}
+                        {idx + 1}/{categorySongs.length} · {song.title}
                       </option>
                     ))
-                  : categoryDrills.map((drill, idx) => (
-                      <option
-                        key={drill.id}
-                        value={drill.id}
-                        className="bg-[#0b1320] text-white"
-                      >
-                        {idx + 1}/{categoryDrills.length} · {drill.title}
-                      </option>
-                    ))}
+                  : exercise.genre
+                    ? genreLicks.map((lick, idx) => (
+                        <option
+                          key={lick.id}
+                          value={lick.id}
+                          className="bg-[#0b1320] text-white"
+                        >
+                          {idx + 1}/{genreLicks.length} · {lick.title}
+                        </option>
+                      ))
+                    : categoryDrills.map((drill, idx) => (
+                        <option
+                          key={drill.id}
+                          value={drill.id}
+                          className="bg-[#0b1320] text-white"
+                        >
+                          {idx + 1}/{categoryDrills.length} · {drill.title}
+                        </option>
+                      ))}
               </select>
 
               {exercise.kind === 'lick' ? (
