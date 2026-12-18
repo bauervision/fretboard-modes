@@ -20,8 +20,11 @@ import { TabSheetOverlay } from './components/TabSheetOverlay'
 import { JamCountdownOverlay, JamDrummerBar } from './components/JamDrummerBar'
 import { JamStageView } from './components/JamStageView'
 import { ChordsView } from './components/ChordsView'
+import { DesktopLibrarySidebar } from './components/DesktopLibrarySidebar'
+import { DesktopStudioDeck } from './components/DesktopStudioDeck'
 import { OnboardingModal } from './components/OnboardingModal'
 import { StudioTourOverlay } from './components/StudioTourOverlay'
+import { useIsDesktopStudio } from './hooks/useIsDesktopStudio'
 import { usePwaInstall } from './hooks/usePwaInstall'
 import { useWakeLock } from './hooks/useWakeLock'
 import {
@@ -135,6 +138,9 @@ export default function App() {
   const [isLandscape, setIsLandscape] = useState<boolean>(true)
   const [guideOpen, setGuideOpen] = useState<boolean>(false)
   const [studioTourOpen, setStudioTourOpen] = useState<boolean>(false)
+  const [desktopSidebarCollapsed, setDesktopSidebarCollapsed] =
+    useState<boolean>(false)
+  const isDesktopStudio = useIsDesktopStudio()
   const pwaInstall = usePwaInstall()
 
   useEffect(() => {
@@ -1314,7 +1320,11 @@ export default function App() {
         </div>
       )}
 
-      <div className="flex-1 min-h-0 flex flex-col px-3.5 pt-2.5 pb-2.5">
+      <div
+        className={`flex-1 min-h-0 flex flex-col w-full ${
+          isDesktopStudio ? 'px-3 pt-2.5 pb-2.5' : 'px-3.5 pt-2.5 pb-2.5'
+        }`}
+      >
         <HeaderBar
           focusMode={focusMode}
           root={root}
@@ -1409,110 +1419,230 @@ export default function App() {
           clsBtnPrimary={clsBtnPrimary}
         />
 
-        <div className="flex-1 min-h-0 mt-2 flex flex-col">
-          <div className="flex-1 min-h-0">
-            <Fretboard
-              root={root}
-              scale={scale}
-              tuning={tuning}
-              frets={fretsCount}
-              labelType={labelType}
-              theme={theme}
-              patternEnabled={patternEnabled}
-              patternOffset={patternOffset}
-              patternSpan={positionSpan}
-              showCharacteristic={showCharacteristic}
+        <div
+          className={`flex-1 min-h-0 flex ${
+            isDesktopStudio ? 'mt-2.5 gap-3' : 'mt-2 flex-col'
+          }`}
+        >
+          {isDesktopStudio && !focusMode ? (
+            <DesktopLibrarySidebar
+              collapsed={desktopSidebarCollapsed}
+              onToggleCollapse={() => setDesktopSidebarCollapsed((c) => !c)}
               activeExercise={activeExercise}
-              activeStepIndex={activeStepIndex}
-              onSelectExerciseStep={handleSelectStepAndAudition}
-              onPlayFretNote={handlePlayFretNote}
-              hideLegend={activeExercise !== null || jamDrummerOpen}
-              height="100%"
-            />
-          </div>
-
-          {activeExercise ? (
-            <ExerciseBar
-              exercise={activeExercise}
+              isPlaying={isPlaying}
               proceduralDrills={proceduralDrills}
               savedRiffs={savedRiffs}
-              isDailyRiff={isDailyRiffActive}
-              isSavedRiff={isCurrentRiffSaved}
-              activeStepIndex={activeStepIndex}
-              isPlaying={isPlaying}
-              loopEnabled={loopEnabled}
-              clickEnabled={clickEnabled}
-              drumsEnabled={drumsEnabled}
-              drumGroove={drumGroove}
-              guitarMuted={guitarMuted}
-              countInBeats={countInBeats}
-              speed={speed}
-              tone={tone}
-              onTogglePlay={() => {
-                setDrumJamPlaying(false)
-                setIsPlaying((p) => {
-                  if (p) {
-                    guitarAudio.stopAll()
-                    drumEngine.stop()
-                  }
-                  return !p
-                })
-              }}
-              onToggleLoop={() => setLoopEnabled((l) => !l)}
-              onToggleClick={() => setClickEnabled((c) => !c)}
-              onToggleDrums={() => setDrumsEnabled((d) => !d)}
-              onDrumGrooveChange={setDrumGroove}
-              onToggleGuitarMuted={() => setGuitarMuted((m) => !m)}
-              onSpeedChange={setSpeed}
-              onToneChange={setTone}
-              onSwitchGroup={handleSwitchGroup}
+              onSelectSong={handleSelectSong}
               onSelectLick={handleSelectLick}
               onSelectDrill={handleSelectDrill}
-              onSelectSong={handleSelectSong}
               onSelectSavedRiff={handleSelectSavedRiff}
-              onRollDailyRiff={handleRollDailyRiff}
-              onToggleSaveRiff={handleToggleSaveRiff}
-              onSelectStep={handleSelectStepAndAudition}
-              onPrevStep={() =>
-                handleSelectStepAndAudition(activeStepIndex - 1)
-              }
-              onNextStep={() =>
-                handleSelectStepAndAudition(activeStepIndex + 1)
-              }
-              onOpenFullscreen={() => setTabFullscreen(true)}
-              onOpenLibrary={() => {
-                setIsPlaying(false)
-                setLibraryKind(
-                  exerciseSelection?.kind === 'song' ? 'song' : 'all',
-                )
-                setSettingsTab('exercises')
-                setSettingsOpen(true)
-              }}
-              onCloseExercise={handleClearExercise}
-              clsBtn={clsBtn}
-            />
-          ) : jamDrummerOpen ? (
-            <JamDrummerBar
-              snapshot={jamSnapshot}
-              onTogglePlay={handleToggleJamPauseResume}
-              onGenreChange={(g) => {
-                jamInitializedRef.current = true
-                setActiveDailyJam(null)
-                jamDrummer.setGenre(g, true)
-              }}
-              onBpmChange={(bpm) => jamDrummer.setBpm(bpm)}
-              onToggleBass={() =>
-                jamDrummer.setBassEnabled(!jamSnapshot.bassEnabled)
-              }
-              onSelectSection={(idx) => jamDrummer.selectSection(idx)}
-              onOpenStage={() => setView('jam')}
-              onClose={() => {
-                jamDrummer.stop()
-                setJamDrummerOpen(false)
-              }}
-              clsBtn={clsBtn}
+              onLaunchDailyRiff={handleLaunchDailyRiff}
+              onDeleteSavedRiff={handleDeleteSavedRiff}
             />
           ) : null}
+
+          <div className="flex-1 min-w-0 min-h-0 flex flex-col">
+            <div
+              className={
+                isDesktopStudio
+                  ? focusMode
+                    ? 'flex-1 min-h-0 flex items-center'
+                    : activeExercise
+                      ? 'h-[235px] xl:h-[260px] 2xl:h-[290px] shrink-0'
+                      : jamDrummerOpen
+                        ? 'h-[235px] xl:h-[265px] 2xl:h-[295px] shrink-0'
+                        : 'h-[265px] xl:h-[300px] 2xl:h-[330px] shrink-0'
+                  : 'flex-1 min-h-0'
+              }
+            >
+              <div
+                className={
+                  isDesktopStudio && focusMode
+                    ? 'w-full h-full max-h-[440px]'
+                    : 'w-full h-full'
+                }
+              >
+                <Fretboard
+                  root={root}
+                  scale={scale}
+                  tuning={tuning}
+                  frets={fretsCount}
+                  labelType={labelType}
+                  theme={theme}
+                  patternEnabled={patternEnabled}
+                  patternOffset={patternOffset}
+                  patternSpan={positionSpan}
+                  showCharacteristic={showCharacteristic}
+                  activeExercise={activeExercise}
+                  activeStepIndex={activeStepIndex}
+                  onSelectExerciseStep={handleSelectStepAndAudition}
+                  onPlayFretNote={handlePlayFretNote}
+                  hideLegend={
+                    activeExercise !== null ||
+                    jamDrummerOpen ||
+                    (isDesktopStudio && !focusMode)
+                  }
+                  height="100%"
+                />
+              </div>
+            </div>
+
+            {activeExercise ? (
+              <ExerciseBar
+                exercise={activeExercise}
+                proceduralDrills={proceduralDrills}
+                savedRiffs={savedRiffs}
+                isDailyRiff={isDailyRiffActive}
+                isSavedRiff={isCurrentRiffSaved}
+                activeStepIndex={activeStepIndex}
+                isPlaying={isPlaying}
+                loopEnabled={loopEnabled}
+                clickEnabled={clickEnabled}
+                drumsEnabled={drumsEnabled}
+                drumGroove={drumGroove}
+                guitarMuted={guitarMuted}
+                countInBeats={countInBeats}
+                speed={speed}
+                tone={tone}
+                isDesktopWorkspace={isDesktopStudio && !focusMode}
+                onTogglePlay={() => {
+                  setDrumJamPlaying(false)
+                  setIsPlaying((p) => {
+                    if (p) {
+                      guitarAudio.stopAll()
+                      drumEngine.stop()
+                    }
+                    return !p
+                  })
+                }}
+                onToggleLoop={() => setLoopEnabled((l) => !l)}
+                onToggleClick={() => setClickEnabled((c) => !c)}
+                onToggleDrums={() => setDrumsEnabled((d) => !d)}
+                onDrumGrooveChange={setDrumGroove}
+                onToggleGuitarMuted={() => setGuitarMuted((m) => !m)}
+                onSpeedChange={setSpeed}
+                onToneChange={setTone}
+                onSwitchGroup={handleSwitchGroup}
+                onSelectLick={handleSelectLick}
+                onSelectDrill={handleSelectDrill}
+                onSelectSong={handleSelectSong}
+                onSelectSavedRiff={handleSelectSavedRiff}
+                onRollDailyRiff={handleRollDailyRiff}
+                onToggleSaveRiff={handleToggleSaveRiff}
+                onSelectStep={handleSelectStepAndAudition}
+                onPrevStep={() =>
+                  handleSelectStepAndAudition(activeStepIndex - 1)
+                }
+                onNextStep={() =>
+                  handleSelectStepAndAudition(activeStepIndex + 1)
+                }
+                onOpenFullscreen={() => setTabFullscreen(true)}
+                onOpenLibrary={() => {
+                  setIsPlaying(false)
+                  setLibraryKind(
+                    exerciseSelection?.kind === 'song' ? 'song' : 'all',
+                  )
+                  setSettingsTab('exercises')
+                  setSettingsOpen(true)
+                }}
+                onCloseExercise={handleClearExercise}
+                clsBtn={clsBtn}
+              />
+            ) : jamDrummerOpen ? (
+              <>
+                <JamDrummerBar
+                  snapshot={jamSnapshot}
+                  isDesktopWorkspace={isDesktopStudio && !focusMode}
+                  onTogglePlay={handleToggleJamPauseResume}
+                  onGenreChange={(g) => {
+                    jamInitializedRef.current = true
+                    setActiveDailyJam(null)
+                    jamDrummer.setGenre(g, true)
+                  }}
+                  onBpmChange={(bpm) => jamDrummer.setBpm(bpm)}
+                  onToggleBass={() =>
+                    jamDrummer.setBassEnabled(!jamSnapshot.bassEnabled)
+                  }
+                  onToggleLoopSection={() =>
+                    jamDrummer.setLoopSection(!jamSnapshot.loopSection)
+                  }
+                  onMatchNeckToGenre={handleMatchNeckToGenre}
+                  onSelectSection={(idx) => jamDrummer.selectSection(idx)}
+                  onOpenStage={() => setView('jam')}
+                  onClose={() => {
+                    jamDrummer.stop()
+                    setJamDrummerOpen(false)
+                  }}
+                  clsBtn={clsBtn}
+                />
+                {isDesktopStudio && !focusMode ? (
+                  <DesktopStudioDeck
+                    root={root}
+                    scale={scale}
+                    showCharacteristic={showCharacteristic}
+                    patternEnabled={patternEnabled}
+                    tone={tone}
+                    onToneChange={setTone}
+                    onSelectScale={(newScale) => {
+                      setIsPlaying(false)
+                      setScale(newScale)
+                      setPatternOffset(0)
+                    }}
+                    onPlayNote={handlePlayFretNote}
+                    dailyRiff={todayRiff}
+                    dailyJam={todayJam}
+                    drumJamPlaying={drumJamPlaying}
+                    drumGroove={drumGroove}
+                    drumJamBpm={drumJamBpm}
+                    onToggleDrumJam={() => {
+                      setIsPlaying(false)
+                      jamDrummer.stop()
+                      guitarAudio.stopAll()
+                      setDrumJamPlaying((p) => !p)
+                    }}
+                    onDrumGrooveChange={setDrumGroove}
+                    onDrumJamBpmChange={setDrumJamBpm}
+                    onLaunchDailyRiff={handleLaunchDailyRiff}
+                    onSelectSong={handleSelectSong}
+                    onOpenJamStage={handleStartJamOutFromHome}
+                    onOpenChords={handleOpenChordsFromHome}
+                  />
+                ) : null}
+              </>
+            ) : isDesktopStudio && !focusMode ? (
+              <DesktopStudioDeck
+                root={root}
+                scale={scale}
+                showCharacteristic={showCharacteristic}
+                patternEnabled={patternEnabled}
+                tone={tone}
+                onToneChange={setTone}
+                onSelectScale={(newScale) => {
+                  setIsPlaying(false)
+                  setScale(newScale)
+                  setPatternOffset(0)
+                }}
+                onPlayNote={handlePlayFretNote}
+                dailyRiff={todayRiff}
+                dailyJam={todayJam}
+                drumJamPlaying={drumJamPlaying}
+                drumGroove={drumGroove}
+                drumJamBpm={drumJamBpm}
+                onToggleDrumJam={() => {
+                  setIsPlaying(false)
+                  jamDrummer.stop()
+                  guitarAudio.stopAll()
+                  setDrumJamPlaying((p) => !p)
+                }}
+                onDrumGrooveChange={setDrumGroove}
+                onDrumJamBpmChange={setDrumJamBpm}
+                onLaunchDailyRiff={handleLaunchDailyRiff}
+                onSelectSong={handleSelectSong}
+                onOpenJamStage={handleStartJamOutFromHome}
+                onOpenChords={handleOpenChordsFromHome}
+              />
+            ) : null}
+          </div>
         </div>
       </div>
 

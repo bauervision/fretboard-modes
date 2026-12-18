@@ -64,6 +64,7 @@ export type ExerciseBarProps = {
   onOpenFullscreen: () => void
   onOpenLibrary: () => void
   onCloseExercise: () => void
+  isDesktopWorkspace?: boolean
   clsBtn: string
 }
 
@@ -154,6 +155,7 @@ export function ExerciseBar({
   onOpenFullscreen,
   onOpenLibrary,
   onCloseExercise,
+  isDesktopWorkspace = false,
 }: ExerciseBarProps) {
   const [tabCollapsed, setTabCollapsed] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -225,11 +227,19 @@ export function ExerciseBar({
   }
 
   return (
-    <div className="shrink-0 mt-1.5 px-3 py-1.5 rounded-xl fm-glass-panel flex flex-col gap-1.5">
-      {/* Row 1: Play/Loop, 1-click Genre + Lick switcher, Speed/Tone/Drums/Play-Along, Fullscreen */}
-      <div className="flex items-center justify-between gap-1.5 flex-nowrap overflow-x-auto">
-        {/* Left: Play + Loop + Genre/Category switcher + Song/Lick picker */}
-        <div className="flex items-center gap-1 shrink-0">
+    <div
+      className={
+        isDesktopWorkspace
+          ? 'flex-1 min-h-0 mt-2.5 px-3.5 py-2.5 rounded-2xl fm-glass-panel flex flex-col gap-2'
+          : 'shrink-0 mt-1.5 px-3 py-1.5 rounded-xl fm-glass-panel flex flex-col gap-1.5'
+      }
+    >
+      {/* Row 1: Play/Loop, Song/Exercise Switcher (compact on desktop since Left Sidebar browses library), Speed/Tone/Drums/Fullscreen/Close */}
+      <div className="shrink-0 flex items-center justify-between gap-1.5 flex-nowrap overflow-x-auto">
+        {/* Left: Play + Loop + Title/Switcher */}
+        <div
+          className={`flex items-center gap-1.5 ${isDesktopWorkspace ? 'min-w-0 flex-1' : 'shrink-0'}`}
+        >
           <div
             data-tour="play-controls"
             className="flex items-center gap-1 shrink-0"
@@ -266,209 +276,49 @@ export function ExerciseBar({
             </button>
           </div>
 
-          {/* 1-click Daily / Genre / Technique Category Switcher */}
-          <select
-            aria-label="Switch genre or technique category"
-            title="Switch between Daily Riff, Genre Licks, and Technique Exercises"
-            value={currentGroupKey}
-            onChange={(e) => onSwitchGroup(e.target.value as ExerciseGroupKey)}
-            className={`border rounded-lg px-2 py-1 text-[11px] font-bold uppercase tracking-wide cursor-pointer focus:outline-none focus:ring-1 shrink-0 ${
-              isDailyRiff || exercise.genre
-                ? 'bg-[color:var(--accent-character)]/16 text-[color:var(--accent-character-glow)] border-[color:var(--accent-character)]/45 hover:border-[color:var(--accent-character)]/70 focus:ring-[color:var(--accent-character)]'
-                : 'bg-[color:var(--accent-root)]/18 text-[#7ef0f4] border-[color:var(--accent-root)]/45 hover:border-[color:var(--accent-root)]/70 focus:ring-[color:var(--accent-root)]'
-            }`}
-          >
-            <optgroup
-              label="Daily & Saved"
-              className="bg-[#0b1320] text-white/60"
-            >
-              <option
-                value="daily"
-                className="bg-[#0b1320] text-white font-semibold normal-case"
-              >
-                ★ Daily Riff
-              </option>
-              {savedRiffs.length > 0 ? (
-                <option
-                  value="saved"
-                  className="bg-[#0b1320] text-white font-semibold normal-case"
-                >
-                  Saved Riffs ({savedRiffs.length})
-                </option>
+          {isDesktopWorkspace ? (
+            /* Clean Desktop Header: Prev/Next + Readable Title (Full Library lives in Left Sidebar) */
+            <div className="flex items-center gap-1.5 min-w-0 flex-1">
+              {!isDailyRiff && currentItemCount > 1 ? (
+                <div className="inline-flex items-center rounded-lg border border-white/12 bg-[#070d16] p-0.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleCycleItem(-1)}
+                    aria-label={isSong ? 'Previous song' : 'Previous exercise'}
+                    title={isSong ? 'Previous song' : 'Previous exercise'}
+                    className="w-5 h-5 inline-flex items-center justify-center rounded text-white/80 hover:text-white hover:bg-white/10 text-xs font-bold cursor-pointer"
+                  >
+                    ‹
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCycleItem(1)}
+                    aria-label={isSong ? 'Next song' : 'Next exercise'}
+                    title={isSong ? 'Next song' : 'Next exercise'}
+                    className="w-5 h-5 inline-flex items-center justify-center rounded text-white/80 hover:text-white hover:bg-white/10 text-xs font-bold cursor-pointer"
+                  >
+                    ›
+                  </button>
+                </div>
               ) : null}
-            </optgroup>
-            <optgroup
-              label="Songbook & Fingerstyle"
-              className="bg-[#0b1320] text-white/60"
-            >
-              {SONG_CATEGORIES.map((cat) => (
-                <option
-                  key={cat.id}
-                  value={`song:${cat.id}`}
-                  className="bg-[#0b1320] text-white font-semibold normal-case"
-                >
-                  {cat.shortName}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup
-              label="Genre Licks"
-              className="bg-[#0b1320] text-white/60"
-            >
-              {GENRE_PRESETS.map((g) => (
-                <option
-                  key={g.id}
-                  value={`genre:${g.id}`}
-                  className="bg-[#0b1320] text-white font-semibold normal-case"
-                >
-                  {g.name}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup
-              label="Technique Lab"
-              className="bg-[#0b1320] text-white/60"
-            >
-              {TECHNIQUE_CATEGORIES.map((cat) => (
-                <option
-                  key={cat.id}
-                  value={`tech:${cat.id}`}
-                  className="bg-[#0b1320] text-white font-semibold normal-case"
-                >
-                  {cat.shortName}
-                </option>
-              ))}
-            </optgroup>
-          </select>
 
-          {isDailyRiff ? (
-            <div className="flex items-center gap-1 min-w-0">
-              <span
+              <h2
                 title={exercise.whyItSounds}
-                className="hidden xl:inline text-xs font-semibold text-white truncate max-w-[180px]"
+                className="text-sm font-bold text-white truncate min-w-0"
               >
                 {exercise.title}
-              </span>
-              <button
-                type="button"
-                onClick={onRollDailyRiff}
-                title="Generate a fresh playable riff"
-                className="px-2 py-1 rounded-lg border border-[color:var(--accent-root)]/45 bg-[color:var(--accent-root)]/15 hover:bg-[color:var(--accent-root)]/25 text-[11px] font-semibold text-[#7ef0f4] cursor-pointer shrink-0 whitespace-nowrap"
-              >
-                🎲 New
-              </button>
-              <button
-                type="button"
-                onClick={onToggleSaveRiff}
-                aria-pressed={isSavedRiff}
-                title={
-                  isSavedRiff
-                    ? 'Remove from Saved Riffs'
-                    : 'Save this riff to Favorites'
-                }
-                className={`px-2 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer shrink-0 whitespace-nowrap transition-colors ${
-                  isSavedRiff
-                    ? 'border-[color:var(--accent-character)]/55 bg-[color:var(--accent-character)]/22 text-[color:var(--accent-character-glow)]'
-                    : 'border-white/16 bg-white/[0.06] text-white/85 hover:text-white hover:border-white/30'
-                }`}
-              >
-                {isSavedRiff ? '★ Saved' : '☆ Save'}
-              </button>
-            </div>
-          ) : (
-            <div className="flex items-center gap-1 shrink-0">
-              {/* 1-click Song / Lick / Exercise Switcher with prev/next arrows */}
-              {currentItemCount > 1 ? (
-                <button
-                  type="button"
-                  onClick={() => handleCycleItem(-1)}
-                  aria-label={isSong ? 'Previous song' : 'Previous exercise'}
-                  title={isSong ? 'Previous song' : 'Previous exercise'}
-                  className="w-6 h-7 inline-flex items-center justify-center rounded-lg border border-white/14 bg-[#070d16] hover:bg-white/10 text-white/80 hover:text-white text-xs font-bold cursor-pointer shrink-0 transition-colors"
-                >
-                  ‹
-                </button>
-              ) : null}
-              <select
-                aria-label={isSong ? 'Select song' : 'Select lick or drill'}
-                title={exercise.whyItSounds}
-                value={exercise.id}
-                onChange={(e) => {
-                  const id = e.target.value
-                  if (isSong) {
-                    const found = categorySongs.find((s) => s.id === id)
-                    if (found) onSelectSong(found)
-                    return
-                  }
-                  const savedMatch = savedRiffs.find((r) => r.lick.id === id)
-                  if (savedMatch && !genreLicks.some((l) => l.id === id)) {
-                    onSelectSavedRiff(savedMatch)
-                    return
-                  }
-                  if (exercise.genre) {
-                    const found = genreLicks.find((l) => l.id === id)
-                    if (found) onSelectLick(found)
-                  } else {
-                    const found = categoryDrills.find((d) => d.id === id)
-                    if (found) onSelectDrill(found)
-                  }
-                }}
-                className="min-w-[155px] sm:min-w-[190px] max-w-[215px] xl:max-w-[260px] bg-[#070d16] text-white border border-[color:var(--accent-root)]/40 hover:border-[color:var(--accent-root)]/70 rounded-lg px-2 py-1 text-xs font-semibold cursor-pointer focus:outline-none focus:ring-1 focus:ring-[color:var(--accent-root)] truncate shrink-0"
-              >
-                {isSong
-                  ? categorySongs.map((song, idx) => (
-                      <option
-                        key={song.id}
-                        value={song.id}
-                        className="bg-[#0b1320] text-white"
-                      >
-                        {song.title} ({idx + 1}/{categorySongs.length})
-                      </option>
-                    ))
-                  : exercise.genre
-                    ? genreLicks.map((lick, idx) => (
-                        <option
-                          key={lick.id}
-                          value={lick.id}
-                          className="bg-[#0b1320] text-white"
-                        >
-                          {lick.title} ({idx + 1}/{genreLicks.length})
-                        </option>
-                      ))
-                    : categoryDrills.map((drill, idx) => (
-                        <option
-                          key={drill.id}
-                          value={drill.id}
-                          className="bg-[#0b1320] text-white"
-                        >
-                          {drill.title} ({idx + 1}/{categoryDrills.length})
-                        </option>
-                      ))}
-              </select>
-              {currentItemCount > 1 ? (
-                <button
-                  type="button"
-                  onClick={() => handleCycleItem(1)}
-                  aria-label={isSong ? 'Next song' : 'Next exercise'}
-                  title={isSong ? 'Next song' : 'Next exercise'}
-                  className="w-6 h-7 inline-flex items-center justify-center rounded-lg border border-white/14 bg-[#070d16] hover:bg-white/10 text-white/80 hover:text-white text-xs font-bold cursor-pointer shrink-0 transition-colors"
-                >
-                  ›
-                </button>
-              ) : null}
+              </h2>
 
-              <button
-                type="button"
-                onClick={onOpenLibrary}
-                title={
-                  isSong
-                    ? 'Open full Songbook library'
-                    : 'Browse all songs, licks & drills'
-                }
-                className="px-2 py-1 rounded-lg border border-white/14 bg-white/[0.06] hover:bg-white/14 text-[11px] font-semibold text-white/85 hover:text-white cursor-pointer shrink-0 whitespace-nowrap transition-colors"
-              >
-                {isSong ? 'All Songs' : 'Browse'}
-              </button>
+              {isDailyRiff ? (
+                <button
+                  type="button"
+                  onClick={onRollDailyRiff}
+                  title="Generate a fresh playable riff"
+                  className="px-2 py-0.5 rounded-lg border border-[color:var(--accent-root)]/45 bg-[color:var(--accent-root)]/15 hover:bg-[color:var(--accent-root)]/25 text-[11px] font-semibold text-[#7ef0f4] cursor-pointer shrink-0 whitespace-nowrap"
+                >
+                  🎲 New
+                </button>
+              ) : null}
 
               {exercise.kind === 'lick' ? (
                 <button
@@ -480,7 +330,7 @@ export function ExerciseBar({
                       ? 'Remove from Saved Riffs'
                       : 'Save this riff to Favorites'
                   }
-                  className={`px-2 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer shrink-0 whitespace-nowrap transition-colors ${
+                  className={`px-2 py-0.5 rounded-lg border text-[11px] font-semibold cursor-pointer shrink-0 whitespace-nowrap transition-colors ${
                     isSavedRiff
                       ? 'border-[color:var(--accent-character)]/55 bg-[color:var(--accent-character)]/22 text-[color:var(--accent-character-glow)]'
                       : 'border-white/14 bg-white/[0.05] text-white/75 hover:text-white'
@@ -490,6 +340,239 @@ export function ExerciseBar({
                 </button>
               ) : null}
             </div>
+          ) : (
+            <>
+              {/* Mobile/Compact: 1-click Daily / Genre / Songbook / Technique Switcher */}
+              <select
+                aria-label="Switch genre or technique category"
+                title="Switch between Daily Riff, Songbook, Genre Licks, and Technique Exercises"
+                value={currentGroupKey}
+                onChange={(e) =>
+                  onSwitchGroup(e.target.value as ExerciseGroupKey)
+                }
+                className={`border rounded-lg px-2 py-1 text-[11px] font-bold uppercase tracking-wide cursor-pointer focus:outline-none focus:ring-1 shrink-0 ${
+                  isDailyRiff || exercise.genre
+                    ? 'bg-[color:var(--accent-character)]/16 text-[color:var(--accent-character-glow)] border-[color:var(--accent-character)]/45 hover:border-[color:var(--accent-character)]/70 focus:ring-[color:var(--accent-character)]'
+                    : 'bg-[color:var(--accent-root)]/18 text-[#7ef0f4] border-[color:var(--accent-root)]/45 hover:border-[color:var(--accent-root)]/70 focus:ring-[color:var(--accent-root)]'
+                }`}
+              >
+                <optgroup
+                  label="Daily & Saved"
+                  className="bg-[#0b1320] text-white/60"
+                >
+                  <option
+                    value="daily"
+                    className="bg-[#0b1320] text-white font-semibold normal-case"
+                  >
+                    ★ Daily Riff
+                  </option>
+                  {savedRiffs.length > 0 ? (
+                    <option
+                      value="saved"
+                      className="bg-[#0b1320] text-white font-semibold normal-case"
+                    >
+                      Saved Riffs ({savedRiffs.length})
+                    </option>
+                  ) : null}
+                </optgroup>
+                <optgroup
+                  label="Songbook & Fingerstyle"
+                  className="bg-[#0b1320] text-white/60"
+                >
+                  {SONG_CATEGORIES.map((cat) => (
+                    <option
+                      key={cat.id}
+                      value={`song:${cat.id}`}
+                      className="bg-[#0b1320] text-white font-semibold normal-case"
+                    >
+                      {cat.shortName}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup
+                  label="Genre Licks"
+                  className="bg-[#0b1320] text-white/60"
+                >
+                  {GENRE_PRESETS.map((g) => (
+                    <option
+                      key={g.id}
+                      value={`genre:${g.id}`}
+                      className="bg-[#0b1320] text-white font-semibold normal-case"
+                    >
+                      {g.name}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup
+                  label="Technique Lab"
+                  className="bg-[#0b1320] text-white/60"
+                >
+                  {TECHNIQUE_CATEGORIES.map((cat) => (
+                    <option
+                      key={cat.id}
+                      value={`tech:${cat.id}`}
+                      className="bg-[#0b1320] text-white font-semibold normal-case"
+                    >
+                      {cat.shortName}
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
+
+              {isDailyRiff ? (
+                <div className="flex items-center gap-1 min-w-0">
+                  <span
+                    title={exercise.whyItSounds}
+                    className="hidden xl:inline text-xs font-semibold text-white truncate max-w-[180px]"
+                  >
+                    {exercise.title}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onRollDailyRiff}
+                    title="Generate a fresh playable riff"
+                    className="px-2 py-1 rounded-lg border border-[color:var(--accent-root)]/45 bg-[color:var(--accent-root)]/15 hover:bg-[color:var(--accent-root)]/25 text-[11px] font-semibold text-[#7ef0f4] cursor-pointer shrink-0 whitespace-nowrap"
+                  >
+                    🎲 New
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onToggleSaveRiff}
+                    aria-pressed={isSavedRiff}
+                    title={
+                      isSavedRiff
+                        ? 'Remove from Saved Riffs'
+                        : 'Save this riff to Favorites'
+                    }
+                    className={`px-2 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer shrink-0 whitespace-nowrap transition-colors ${
+                      isSavedRiff
+                        ? 'border-[color:var(--accent-character)]/55 bg-[color:var(--accent-character)]/22 text-[color:var(--accent-character-glow)]'
+                        : 'border-white/16 bg-white/[0.06] text-white/85 hover:text-white hover:border-white/30'
+                    }`}
+                  >
+                    {isSavedRiff ? '★ Saved' : '☆ Save'}
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-1 shrink-0">
+                  {currentItemCount > 1 ? (
+                    <button
+                      type="button"
+                      onClick={() => handleCycleItem(-1)}
+                      aria-label={
+                        isSong ? 'Previous song' : 'Previous exercise'
+                      }
+                      title={isSong ? 'Previous song' : 'Previous exercise'}
+                      className="w-6 h-7 inline-flex items-center justify-center rounded-lg border border-white/14 bg-[#070d16] hover:bg-white/10 text-white/80 hover:text-white text-xs font-bold cursor-pointer shrink-0 transition-colors"
+                    >
+                      ‹
+                    </button>
+                  ) : null}
+                  <select
+                    aria-label={isSong ? 'Select song' : 'Select lick or drill'}
+                    title={exercise.whyItSounds}
+                    value={exercise.id}
+                    onChange={(e) => {
+                      const id = e.target.value
+                      if (isSong) {
+                        const found = categorySongs.find((s) => s.id === id)
+                        if (found) onSelectSong(found)
+                        return
+                      }
+                      const savedMatch = savedRiffs.find(
+                        (r) => r.lick.id === id,
+                      )
+                      if (savedMatch && !genreLicks.some((l) => l.id === id)) {
+                        onSelectSavedRiff(savedMatch)
+                        return
+                      }
+                      if (exercise.genre) {
+                        const found = genreLicks.find((l) => l.id === id)
+                        if (found) onSelectLick(found)
+                      } else {
+                        const found = categoryDrills.find((d) => d.id === id)
+                        if (found) onSelectDrill(found)
+                      }
+                    }}
+                    className="min-w-[155px] sm:min-w-[190px] max-w-[215px] xl:max-w-[260px] bg-[#070d16] text-white border border-[color:var(--accent-root)]/40 hover:border-[color:var(--accent-root)]/70 rounded-lg px-2 py-1 text-xs font-semibold cursor-pointer focus:outline-none focus:ring-1 focus:ring-[color:var(--accent-root)] truncate shrink-0"
+                  >
+                    {isSong
+                      ? categorySongs.map((song, idx) => (
+                          <option
+                            key={song.id}
+                            value={song.id}
+                            className="bg-[#0b1320] text-white"
+                          >
+                            {song.title} ({idx + 1}/{categorySongs.length})
+                          </option>
+                        ))
+                      : exercise.genre
+                        ? genreLicks.map((lick, idx) => (
+                            <option
+                              key={lick.id}
+                              value={lick.id}
+                              className="bg-[#0b1320] text-white"
+                            >
+                              {lick.title} ({idx + 1}/{genreLicks.length})
+                            </option>
+                          ))
+                        : categoryDrills.map((drill, idx) => (
+                            <option
+                              key={drill.id}
+                              value={drill.id}
+                              className="bg-[#0b1320] text-white"
+                            >
+                              {drill.title} ({idx + 1}/{categoryDrills.length})
+                            </option>
+                          ))}
+                  </select>
+                  {currentItemCount > 1 ? (
+                    <button
+                      type="button"
+                      onClick={() => handleCycleItem(1)}
+                      aria-label={isSong ? 'Next song' : 'Next exercise'}
+                      title={isSong ? 'Next song' : 'Next exercise'}
+                      className="w-6 h-7 inline-flex items-center justify-center rounded-lg border border-white/14 bg-[#070d16] hover:bg-white/10 text-white/80 hover:text-white text-xs font-bold cursor-pointer shrink-0 transition-colors"
+                    >
+                      ›
+                    </button>
+                  ) : null}
+
+                  <button
+                    type="button"
+                    onClick={onOpenLibrary}
+                    title={
+                      isSong
+                        ? 'Open full Songbook library'
+                        : 'Browse all songs, licks & drills'
+                    }
+                    className="px-2 py-1 rounded-lg border border-white/14 bg-white/[0.06] hover:bg-white/14 text-[11px] font-semibold text-white/85 hover:text-white cursor-pointer shrink-0 whitespace-nowrap transition-colors"
+                  >
+                    {isSong ? 'All Songs' : 'Browse'}
+                  </button>
+
+                  {exercise.kind === 'lick' ? (
+                    <button
+                      type="button"
+                      onClick={onToggleSaveRiff}
+                      aria-pressed={isSavedRiff}
+                      title={
+                        isSavedRiff
+                          ? 'Remove from Saved Riffs'
+                          : 'Save this riff to Favorites'
+                      }
+                      className={`px-2 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer shrink-0 whitespace-nowrap transition-colors ${
+                        isSavedRiff
+                          ? 'border-[color:var(--accent-character)]/55 bg-[color:var(--accent-character)]/22 text-[color:var(--accent-character-glow)]'
+                          : 'border-white/14 bg-white/[0.05] text-white/75 hover:text-white'
+                      }`}
+                    >
+                      {isSavedRiff ? '★ Saved' : '☆ Save'}
+                    </button>
+                  ) : null}
+                </div>
+              )}
+            </>
           )}
         </div>
 
@@ -646,15 +729,17 @@ export function ExerciseBar({
             ⤢<span className="hidden xl:inline"> Fullscreen</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setTabCollapsed((v) => !v)}
-            aria-expanded={!tabCollapsed}
-            title={tabCollapsed ? 'Show Guitar TAB' : 'Hide Guitar TAB'}
-            className="hidden lg:inline-flex px-2 py-1 rounded-lg border border-white/12 bg-white/[0.05] hover:bg-white/12 text-[11px] font-semibold text-white/80 cursor-pointer transition-colors"
-          >
-            {tabCollapsed ? 'Show TAB' : 'TAB ▾'}
-          </button>
+          {!isDesktopWorkspace ? (
+            <button
+              type="button"
+              onClick={() => setTabCollapsed((v) => !v)}
+              aria-expanded={!tabCollapsed}
+              title={tabCollapsed ? 'Show Guitar TAB' : 'Hide Guitar TAB'}
+              className="hidden lg:inline-flex px-2 py-1 rounded-lg border border-white/12 bg-white/[0.05] hover:bg-white/12 text-[11px] font-semibold text-white/80 cursor-pointer transition-colors"
+            >
+              {tabCollapsed ? 'Show TAB' : 'TAB ▾'}
+            </button>
+          ) : null}
 
           <button
             type="button"
@@ -668,13 +753,55 @@ export function ExerciseBar({
         </div>
       </div>
 
+      {/* Desktop Studio Info Strip: composer, time signature & musical coaching tip */}
+      {isDesktopWorkspace ? (
+        <div className="shrink-0 flex items-center justify-between gap-3 px-1 text-[11px] text-white/60">
+          <div className="flex items-center gap-2 min-w-0">
+            {exercise.composer ? (
+              <span className="font-semibold text-white/85 shrink-0">
+                {exercise.composer}
+              </span>
+            ) : null}
+            {exercise.timeSignature ? (
+              <span className="font-mono font-bold px-1.5 py-0.5 rounded bg-[color:var(--accent-character)]/16 text-[color:var(--accent-character-glow)] border border-[color:var(--accent-character)]/35 shrink-0">
+                {exercise.timeSignature}
+              </span>
+            ) : null}
+            <span className="truncate" title={exercise.whyItSounds}>
+              {exercise.whyItSounds}
+            </span>
+          </div>
+          <div className="hidden xl:flex items-center gap-2.5 shrink-0 font-mono text-[10.5px] text-white/45">
+            {exercise.polyphonic ? (
+              <span>
+                <strong className="text-[#f8bc54]">p</strong> Thumb ·{' '}
+                <strong className="text-[#7ef0f4]">i m a</strong> Fingers
+              </span>
+            ) : (
+              <span>
+                <strong className="text-[#7ef0f4]">H/P</strong> Legato ·{' '}
+                <strong className="text-[#f8bc54]">P.M.</strong> Mute
+              </span>
+            )}
+            <span className="text-white/25">|</span>
+            <span>Space Play · ←/→ Step · M Click</span>
+          </div>
+        </div>
+      ) : null}
+
       {/* Row 2: Auto-fit Engraved 6-string Interactive Guitar TAB */}
       {!tabCollapsed ? (
-        <div data-tour="tab-strip">
+        <div
+          data-tour="tab-strip"
+          className={
+            isDesktopWorkspace ? 'flex-1 min-h-0 flex flex-col' : undefined
+          }
+        >
           <TabViewer
             exercise={exercise}
             activeStepIndex={safeIdx}
             isPlaying={isPlaying}
+            multiRow={isDesktopWorkspace}
             onSelectStep={onSelectStep}
           />
         </div>

@@ -14,10 +14,13 @@ import {
 
 export type JamDrummerBarProps = {
   snapshot: JamPlaybackSnapshot
+  isDesktopWorkspace?: boolean
   onTogglePlay: () => void
   onGenreChange: (genreId: GenreId) => void
   onBpmChange: (bpm: number) => void
   onToggleBass: () => void
+  onToggleLoopSection?: () => void
+  onMatchNeckToGenre?: (genreId: GenreId) => void
   onSelectSection: (index: number) => void
   onOpenStage: () => void
   onClose: () => void
@@ -167,10 +170,13 @@ export function JamCountdownOverlay({
 
 export function JamDrummerBar({
   snapshot,
+  isDesktopWorkspace = false,
   onTogglePlay,
   onGenreChange,
   onBpmChange,
   onToggleBass,
+  onToggleLoopSection,
+  onMatchNeckToGenre,
   onSelectSection,
   onOpenStage,
   onClose,
@@ -186,6 +192,243 @@ export function JamDrummerBar({
     snapshot.nextSectionName !== null &&
     snapshot.barsRemainingInSection === 1 &&
     (!snapshot.loopSection || snapshot.queuedSectionIndex !== null)
+
+  if (isDesktopWorkspace) {
+    return (
+      <section
+        aria-label="Desktop Virtual Drummer Arrangement Console"
+        className="shrink-0 mt-2.5 fm-glass-panel rounded-2xl px-3.5 py-2.5 flex flex-col gap-2.5"
+      >
+        {/* Top DAW Transport Row */}
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onTogglePlay}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
+                isPlaying || isCountdown
+                  ? 'border-rose-400/65 bg-rose-500/24 text-rose-100'
+                  : 'border-[#3ce2e8]/45 bg-gradient-to-b from-[#2cd4da] to-[#1aa3a8] text-[#041418]'
+              }`}
+            >
+              {isPlaying || isCountdown ? <StopIcon /> : <PlayIcon />}
+              <span>
+                {isCountdown
+                  ? `Count ${snapshot.countdownNumber}`
+                  : isPlaying
+                    ? 'Pause'
+                    : isPaused
+                      ? 'Resume'
+                      : 'Play Jam'}
+              </span>
+            </button>
+
+            <select
+              aria-label="Virtual drummer genre"
+              value={snapshot.genreId}
+              onChange={(e) => onGenreChange(e.target.value as GenreId)}
+              className="rounded-lg border border-white/14 bg-[#070d16]/90 px-2.5 py-1.5 text-xs font-semibold text-white cursor-pointer focus:outline-none"
+            >
+              {GENRE_PRESETS.map((g) => (
+                <option key={g.id} value={g.id} className="bg-[#0b1320]">
+                  {g.name}
+                </option>
+              ))}
+            </select>
+
+            <div className="inline-flex items-center gap-2 rounded-lg border border-white/12 bg-[#070d16]/90 px-2.5 py-1">
+              <span className="font-mono text-xs font-bold text-white min-w-[54px] text-center">
+                {snapshot.bpm} BPM
+              </span>
+              <input
+                type="range"
+                aria-label="Virtual drummer BPM slider"
+                min={song.minBpm}
+                max={song.maxBpm}
+                step={1}
+                value={snapshot.bpm}
+                onChange={(e) => onBpmChange(Number(e.target.value))}
+                className="w-28 xl:w-36 accent-[color:var(--accent-root)] cursor-pointer"
+              />
+            </div>
+
+            {onMatchNeckToGenre ? (
+              <button
+                type="button"
+                onClick={() => onMatchNeckToGenre(snapshot.genreId)}
+                title="Sync fretboard key, scale & tuning to this drum genre"
+                className="px-2.5 py-1.5 rounded-lg border border-[color:var(--accent-character)]/40 bg-[color:var(--accent-character)]/12 hover:bg-[color:var(--accent-character)]/22 text-[11px] font-semibold text-[color:var(--accent-character-glow)] cursor-pointer transition-colors"
+              >
+                Sync Neck
+              </button>
+            ) : null}
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <span
+              className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-extrabold uppercase tracking-wider ${getRoleBadgeClass(snapshot.sectionRole)}`}
+            >
+              {snapshot.sectionName} · Bar {snapshot.barInSection}/
+              {snapshot.totalBarsInSection}
+            </span>
+
+            <div
+              className="inline-flex items-center gap-1.5"
+              aria-label={`Beat ${snapshot.beatInBar} of 4`}
+            >
+              {[1, 2, 3, 4].map((b) => {
+                const lit = isPlaying && snapshot.beatInBar === b
+                return (
+                  <span
+                    key={b}
+                    className={`w-2.5 h-2.5 rounded-full transition-all ${
+                      lit
+                        ? snapshot.isFillBar
+                          ? 'bg-[color:var(--accent-character-glow)] scale-125'
+                          : b === 1
+                            ? 'bg-[#28d3d9] scale-125'
+                            : 'bg-white'
+                        : 'bg-white/20'
+                    }`}
+                  />
+                )
+              })}
+            </div>
+
+            <span
+              className={`text-xs font-bold px-2.5 py-1 rounded-md border ${
+                isUrgentChange
+                  ? 'border-[color:var(--accent-character-glow)] bg-[color:var(--accent-character)]/28 text-[#ffe29e] animate-pulse'
+                  : 'border-white/10 bg-white/[0.04] text-white/70'
+              }`}
+            >
+              {isUrgentChange
+                ? `FILL → ${snapshot.nextSectionName}`
+                : `Up Next: ${snapshot.nextSectionName ?? 'End'}`}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            {onToggleLoopSection ? (
+              <button
+                type="button"
+                onClick={onToggleLoopSection}
+                aria-pressed={snapshot.loopSection}
+                className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                  snapshot.loopSection
+                    ? 'border-[color:var(--accent-character)]/60 bg-[color:var(--accent-character)]/20 text-[color:var(--accent-character-glow)]'
+                    : 'border-white/12 bg-white/[0.05] text-white/65 hover:text-white'
+                }`}
+              >
+                {snapshot.loopSection ? '↻ Looping Part' : '↻ Loop Part'}
+              </button>
+            ) : null}
+
+            <button
+              type="button"
+              onClick={onToggleBass}
+              aria-pressed={snapshot.bassEnabled}
+              className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                snapshot.bassEnabled
+                  ? 'border-[color:var(--accent-root)]/55 bg-[color:var(--accent-root)]/18 text-[#8ef5f8]'
+                  : 'border-white/12 bg-white/[0.05] text-white/60 hover:text-white'
+              }`}
+            >
+              Bass{' '}
+              {snapshot.bassEnabled
+                ? (snapshot.currentBassNote ?? 'ON')
+                : 'OFF'}
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenStage}
+              title="Expand to Fullscreen Visual Jam Stage"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[color:var(--accent-root)]/55 bg-[color:var(--accent-root)]/18 hover:bg-[color:var(--accent-root)]/28 text-xs font-bold text-[#8ef5f8] transition-colors cursor-pointer"
+            >
+              <ExpandStageIcon />
+              <span>Fullscreen Stage</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close Virtual Drummer"
+              title="Close Virtual Drummer"
+              className={`${clsBtn} !px-2 !py-1.5 text-xs cursor-pointer`}
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+
+        {/* DAW Arrangement Section Timeline Blocks */}
+        <div className="flex items-stretch gap-1.5">
+          {song.sections.map((sec, idx) => {
+            const isCurrent = idx === snapshot.sectionIndex
+            const isPast =
+              (isPlaying || isPaused) && idx < snapshot.sectionIndex
+            const isQueued = idx === snapshot.queuedSectionIndex
+            const color = getRoleColor(sec.role)
+            const fillPct = isCurrent
+              ? isPlaying || isPaused
+                ? Math.min(
+                    100,
+                    Math.round(
+                      (((snapshot.barInSection - 1) * 4 + snapshot.beatInBar) /
+                        (sec.bars * 4)) *
+                        100,
+                    ),
+                  )
+                : 15
+              : isPast
+                ? 100
+                : 0
+
+            return (
+              <button
+                key={sec.id}
+                type="button"
+                onClick={() => onSelectSection(idx)}
+                style={{ flexGrow: sec.bars }}
+                title={`Jump to ${sec.name} (${sec.bars} bars)`}
+                className={`relative rounded-xl border px-2.5 py-2 text-left transition-all cursor-pointer overflow-hidden flex flex-col justify-between gap-1 ${
+                  isCurrent
+                    ? 'border-[color:var(--accent-root)]/70 bg-[color:var(--accent-root)]/14 shadow-[0_0_16px_rgba(40,211,217,0.16)]'
+                    : isQueued
+                      ? 'border-[color:var(--accent-character)]/70 bg-[color:var(--accent-character)]/14'
+                      : 'border-white/10 bg-[#070d16]/75 hover:border-white/25 hover:bg-white/[0.06]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span
+                    className={`text-[11px] font-bold uppercase tracking-wider truncate ${
+                      isCurrent ? 'text-white' : 'text-white/75'
+                    }`}
+                  >
+                    {sec.name}
+                  </span>
+                  <span className="text-[10px] font-mono text-white/45 shrink-0">
+                    {sec.bars}b
+                  </span>
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all duration-150"
+                    style={{
+                      width: `${fillPct}%`,
+                      backgroundColor: isQueued ? '#fbbf49' : color,
+                      opacity: isPast ? 0.5 : 1,
+                    }}
+                  />
+                </div>
+              </button>
+            )
+          })}
+        </div>
+      </section>
+    )
+  }
 
   return (
     <section

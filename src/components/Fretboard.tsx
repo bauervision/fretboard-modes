@@ -32,13 +32,13 @@ const MARKER_FRETS = new Set([3, 5, 7, 9, 12, 15, 17, 19, 21, 24])
 function getDotSizeClass(frets: number, isInPattern: boolean): string {
   if (frets > 20) {
     return isInPattern
-      ? 'h-[min(26px,84%)] aspect-square text-[10px]'
-      : 'h-[min(22px,74%)] aspect-square text-[9px]'
+      ? 'h-[min(26px,84%)] lg:h-[min(29px,84%)] aspect-square text-[10px] lg:text-[11px]'
+      : 'h-[min(22px,74%)] lg:h-[min(24px,74%)] aspect-square text-[9px] lg:text-[10px]'
   }
   if (frets > 15) {
     return isInPattern
-      ? 'h-[min(31px,86%)] aspect-square text-[10px] sm:text-[11px]'
-      : 'h-[min(25px,76%)] aspect-square text-[9px] sm:text-[10px]'
+      ? 'h-[min(31px,86%)] lg:h-[min(33px,86%)] aspect-square text-[10px] sm:text-[11px] lg:text-xs'
+      : 'h-[min(25px,76%)] lg:h-[min(27px,76%)] aspect-square text-[9px] sm:text-[10px] lg:text-[11px]'
   }
   return isInPattern
     ? 'h-[min(36px,88%)] aspect-square text-xs'
