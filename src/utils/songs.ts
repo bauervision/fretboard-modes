@@ -7,6 +7,7 @@
 import type { GuitarToneId } from './audio'
 import type {
   ExerciseDifficulty,
+  ExerciseFeel,
   GuitarTechnique,
   PickingFinger,
   PolyphonicStepNote,
@@ -70,6 +71,7 @@ export type SongDef = {
   songCategory: SongCategoryId
   difficulty: ExerciseDifficulty
   bpm: number
+  feel?: ExerciseFeel
   timeSignature: TimeSignatureId
   root: KeyName
   scale: ScaleKey
@@ -1112,6 +1114,442 @@ export const SONGBOOK_DEFS: readonly SongDef[] = [
     ],
   },
 
+  {
+    id: 'song-away-in-a-manger',
+    title: 'Away in a Manger',
+    composer: 'James R. Murray (1887)',
+    songCategory: 'christmas',
+    difficulty: 'beginner',
+    bpm: 92,
+    timeSignature: '3/4',
+    root: 'G',
+    scale: 'major',
+    tuning: 'standard',
+    defaultTone: 'acoustic',
+    whyItSounds:
+      'Gentle 3/4 Christmas lullaby in open G Major. Relaxed quarter-note melody over warm ringing G, C, and D7 bass roots — perfect for beginners.',
+    steps: [
+      // Bar 1: G — A-way in a
+      p2(1, 3, 'm', 5, 3, 1, 'G', 3),
+      n(1, 3, 'm', 1),
+      n(1, 1, 'm', 1),
+      // Bar 2: G — man-ger, no
+      p2(1, 0, 'm', 5, 3, 1, 'G', 3),
+      n(1, 0, 'm', 1),
+      n(2, 2, 'i', 1),
+      // Bar 3: C -> D — crib for a
+      p2(2, 0, 'i', 4, 3, 1, 'C', 2),
+      n(2, 0, 'i', 1),
+      p2(3, 4, 'i', 4, 0, 1, 'D', 2),
+      // Bar 4: C -> G — bed, The
+      p2(3, 2, 'i', 4, 3, 2, 'C', 2),
+      p2(3, 0, 'i', 5, 3, 1, 'G', 2),
+      // Bar 5: D7 — lit-tle Lord
+      p2(3, 0, 'i', 4, 0, 1, 'D7', 3),
+      n(3, 2, 'i', 1),
+      n(3, 0, 'i', 1),
+      // Bar 6: D7 — Je-sus laid
+      p2(3, 0, 'i', 4, 0, 1, 'D7', 3),
+      n(2, 2, 'i', 1),
+      p2(3, 4, 'i', 4, 0, 1, undefined, 2),
+      // Bar 7: G -> D7 — down His sweet
+      p2(2, 0, 'i', 5, 3, 1, 'G', 2),
+      n(1, 0, 'm', 1),
+      p2(2, 2, 'i', 3, 0, 1, 'D7', 2),
+      // Bar 8: G — head.
+      p3([2, 0, 'i', 3], [1, 0, 'm', 3], [5, 3, 'p', 3], 3, 'G'),
+    ],
+  },
+
+  {
+    id: 'song-first-noel',
+    title: 'The First Noel',
+    composer: 'Traditional English (1833)',
+    songCategory: 'christmas',
+    difficulty: 'beginner',
+    bpm: 102,
+    timeSignature: '3/4',
+    root: 'D',
+    scale: 'major',
+    tuning: 'standard',
+    defaultTone: 'acoustic',
+    whyItSounds:
+      'Soaring 3/4 carol climbing smoothly up the high e string in D Major over open D, A, and G bass strings.',
+    steps: [
+      // Bar 1: D — The first No-el, the
+      p2(0, 2, 'a', 3, 0, 0.5, 'D', 3),
+      n(0, 0, 'a', 0.5),
+      p2(1, 3, 'm', 3, 0, 1.5, undefined, 2),
+      n(0, 0, 'a', 0.5),
+      // Bar 2: A -> D — an-gels did say
+      p2(0, 2, 'a', 4, 0, 1, 'A', 2),
+      n(0, 3, 'a', 1),
+      p2(0, 5, 'a', 3, 0, 1, 'D', 2),
+      // Bar 3: G -> D -> A — was to cer-tain poor
+      p2(0, 7, 'a', 5, 3, 0.5, 'G', 2),
+      n(0, 9, 'a', 0.5),
+      p2(0, 10, 'a', 3, 0, 1, 'D', 2),
+      p2(0, 9, 'a', 4, 0, 1, 'A', 2),
+      // Bar 4: G -> D — shep-herds
+      p2(0, 7, 'a', 5, 3, 1, 'G', 2),
+      p2(0, 5, 'a', 3, 0, 2, 'D', 2),
+      // Bar 5: G -> D -> A — No-el, No-el,
+      p2(0, 7, 'a', 5, 3, 0.5, 'G', 2),
+      n(0, 9, 'a', 0.5),
+      p2(0, 10, 'a', 3, 0, 1, 'D', 2),
+      p2(0, 9, 'a', 4, 0, 1, 'A', 2),
+      // Bar 6: G -> A -> G — born is the
+      p2(0, 7, 'a', 5, 3, 1, 'G', 1.5),
+      p2(0, 5, 'a', 4, 0, 1, 'A', 1.5),
+      p2(0, 7, 'a', 5, 3, 1, 'G', 1.5),
+      // Bar 7: D -> G -> A7 — King of Is-ra-
+      p2(0, 5, 'a', 3, 0, 1, 'D', 1.5),
+      p2(0, 3, 'a', 5, 3, 1, 'G', 1.5),
+      p2(0, 2, 'a', 4, 0, 1, 'A7', 1.5),
+      // Bar 8: D — el!
+      p3([0, 2, 'a', 3], [1, 3, 'm', 3], [3, 0, 'p', 3], 3, 'D'),
+    ],
+  },
+
+  {
+    id: 'song-o-little-town',
+    title: 'O Little Town of Bethlehem',
+    composer: 'Lewis Redner (1868)',
+    songCategory: 'christmas',
+    difficulty: 'beginner',
+    bpm: 94,
+    timeSignature: '4/4',
+    root: 'G',
+    scale: 'major',
+    tuning: 'standard',
+    defaultTone: 'acoustic',
+    whyItSounds:
+      'Rich romantic chord-melody featuring the signature half-step chromatic dip (B → A# → B) over warm open G, C, Em, and D7 voicings.',
+    steps: [
+      // Bar 1: G — O lit-tle town of
+      p2(1, 0, 'm', 5, 3, 1, 'G', 3),
+      n(1, 0, 'm', 1),
+      p2(1, 0, 'm', 5, 3, 1, undefined, 2),
+      n(2, 3, 'i', 1),
+      // Bar 2: G -> C — Beth-le-hem, how
+      p2(1, 0, 'm', 5, 3, 1, 'G', 2),
+      n(1, 3, 'm', 1),
+      p2(1, 1, 'm', 4, 3, 1, 'C', 2),
+      n(3, 2, 'p', 1),
+      // Bar 3: D7 -> G — still we see thee
+      p2(2, 2, 'i', 3, 0, 1, 'D7', 2),
+      p2(2, 0, 'i', 5, 3, 1.5, 'G', 2),
+      p2(3, 4, 'i', 4, 0, 0.5, 'D', 1),
+      n(2, 0, 'i', 0.5),
+      n(2, 2, 'i', 0.5),
+      // Bar 4: D7 -> G — lie;
+      p2(3, 0, 'i', 4, 0, 1, 'D7', 2),
+      p2(1, 0, 'm', 5, 3, 3, 'G', 3),
+      // Bar 5: Em -> B7 — Yet in thy dark streets
+      p2(1, 0, 'm', 5, 0, 1, 'Em', 2),
+      n(1, 0, 'm', 1),
+      p2(0, 0, 'a', 5, 0, 1, undefined, 2),
+      p2(1, 3, 'm', 4, 2, 1, 'B7', 2),
+      // Bar 6: C -> Am — shi-neth the ev-er-
+      p2(1, 1, 'm', 4, 3, 1, 'C', 2),
+      n(1, 0, 'm', 1),
+      p2(2, 2, 'i', 4, 0, 1, 'Am', 2),
+      n(2, 0, 'i', 1),
+      // Bar 7: G -> D7 — last-ing
+      p2(1, 0, 'm', 5, 3, 1, 'G', 1.5),
+      p2(2, 2, 'i', 3, 0, 1, 'D7', 1.5),
+      p2(2, 0, 'i', 5, 3, 1, 'G', 1.5),
+      p2(3, 4, 'i', 4, 0, 1, 'D7', 1.5),
+      // Bar 8: G — light!
+      p3([2, 0, 'i', 4], [1, 0, 'm', 4], [5, 3, 'p', 4], 4, 'G'),
+    ],
+  },
+
+  {
+    id: 'song-midnight-clear',
+    title: 'It Came Upon the Midnight Clear',
+    composer: 'Richard Storrs Willis (1850)',
+    songCategory: 'christmas',
+    difficulty: 'beginner',
+    bpm: 84,
+    timeSignature: '6/8',
+    root: 'G',
+    scale: 'major',
+    tuning: 'standard',
+    defaultTone: 'acoustic',
+    whyItSounds:
+      'Dreamy, swaying 6/8 lullaby in G Major with gentle chord-melody rolls — an effortless companion to Silent Night.',
+    steps: [
+      // Bar 1: G — It came u-pon the
+      p2(1, 0, 'm', 5, 3, 1, 'G', 3),
+      n(2, 0, 'i', 0.5),
+      n(2, 2, 'i', 1),
+      n(2, 0, 'i', 0.5),
+      // Bar 2: C -> G — mid-night clear,
+      p2(3, 2, 'i', 4, 3, 1, 'C', 2),
+      n(2, 0, 'i', 0.5),
+      p2(3, 0, 'i', 5, 3, 1.5, 'G', 2),
+      // Bar 3: G -> C — That glo-rious song of
+      p2(2, 0, 'i', 5, 3, 1, 'G', 2),
+      n(2, 2, 'i', 0.5),
+      p2(1, 0, 'm', 4, 3, 1, 'C', 2),
+      n(1, 1, 'm', 0.5),
+      // Bar 4: D7 — old,
+      p2(2, 2, 'i', 3, 0, 2.5, 'D7', 3),
+      n(3, 0, 'p', 0.5),
+      // Bar 5: G — From an-gels bend-ing
+      p2(1, 0, 'm', 5, 3, 1, 'G', 3),
+      n(2, 0, 'i', 0.5),
+      n(2, 2, 'i', 1),
+      n(2, 0, 'i', 0.5),
+      // Bar 6: C -> Am — near the earth
+      p2(3, 2, 'i', 4, 3, 1, 'C', 2),
+      n(2, 0, 'i', 0.5),
+      p2(1, 1, 'm', 4, 0, 1.5, 'Am', 2),
+      // Bar 7: G -> D7 — To touch their harps of
+      p2(1, 0, 'm', 5, 3, 1, 'G', 1.5),
+      n(2, 2, 'i', 0.5),
+      p2(2, 0, 'i', 3, 0, 1, 'D7', 1.5),
+      p2(3, 4, 'i', 4, 0, 0.5, undefined, 1),
+      // Bar 8: G — gold.
+      p3([2, 0, 'i', 3], [1, 0, 'm', 3], [5, 3, 'p', 3], 3, 'G'),
+    ],
+  },
+
+  {
+    id: 'song-good-king-wenceslas',
+    title: 'Good King Wenceslas',
+    composer: 'Piae Cantiones (1582)',
+    songCategory: 'christmas',
+    difficulty: 'beginner',
+    bpm: 122,
+    timeSignature: '4/4',
+    root: 'G',
+    scale: 'major',
+    tuning: 'standard',
+    defaultTone: 'acoustic',
+    whyItSounds:
+      'Punchy medieval folk march with bright high-e melody and sturdy alternating G, C, and D bass roots.',
+    steps: [
+      // Bar 1: G — Good King Wen-ces-
+      p2(0, 3, 'a', 5, 3, 1, 'G', 2),
+      n(0, 3, 'a', 1),
+      p2(0, 3, 'a', 3, 0, 1, undefined, 2),
+      n(0, 5, 'a', 1),
+      // Bar 2: G -> D — las looked out
+      p2(0, 3, 'a', 5, 3, 1, 'G', 2),
+      n(0, 3, 'a', 1),
+      p2(1, 3, 'm', 3, 0, 2, 'D', 2),
+      // Bar 3: C -> D — On the Feast of
+      p2(0, 0, 'a', 4, 3, 1, 'C', 2),
+      n(1, 3, 'm', 1),
+      p2(0, 0, 'a', 4, 3, 1, 'C', 1.5),
+      p2(0, 2, 'a', 3, 0, 1, 'D', 1.5),
+      // Bar 4: G — Ste-phen,
+      p2(0, 3, 'a', 5, 3, 2, 'G', 2),
+      p2(0, 3, 'a', 3, 0, 2, undefined, 2),
+      // Bar 5: D -> C -> Em -> D — Bright-ly shone the
+      p2(0, 10, 'a', 3, 0, 1, 'D', 1.5),
+      p2(0, 8, 'a', 4, 3, 1, 'C', 1.5),
+      p2(0, 7, 'a', 5, 0, 1, 'Em', 1.5),
+      p2(0, 5, 'a', 3, 0, 1, 'D', 1.5),
+      // Bar 6: G — moon that night,
+      p2(0, 7, 'a', 5, 3, 1, 'G', 2),
+      n(0, 5, 'a', 1),
+      p2(0, 3, 'a', 5, 3, 2, undefined, 2),
+      // Bar 7: C -> D7 — Though the frost was
+      p2(0, 0, 'a', 4, 3, 1, 'C', 2),
+      n(1, 3, 'm', 1),
+      p2(0, 0, 'a', 4, 3, 1, 'C', 1.5),
+      p2(0, 2, 'a', 3, 0, 1, 'D7', 1.5),
+      // Bar 8: G — cru-el!
+      p3([0, 3, 'a', 4], [1, 0, 'm', 4], [5, 3, 'p', 4], 4, 'G'),
+    ],
+  },
+
+  {
+    id: 'song-up-on-the-housetop',
+    title: 'Up on the Housetop',
+    composer: 'Benjamin Hanby (1864)',
+    songCategory: 'christmas',
+    difficulty: 'beginner',
+    bpm: 128,
+    timeSignature: '4/4',
+    root: 'G',
+    scale: 'major',
+    tuning: 'standard',
+    defaultTone: 'acoustic',
+    whyItSounds:
+      'Bouncy, energetic American holiday favorite ("Ho, ho, ho! Who wouldn\'t go! Click, click, click!") with crisp Travis-style thumb bass.',
+    steps: [
+      // Bar 1: G — Up on the house-top
+      p2(1, 3, 'm', 5, 3, 1, 'G', 2),
+      n(1, 3, 'm', 0.5),
+      n(0, 0, 'a', 0.5),
+      p2(1, 3, 'm', 3, 0, 1, undefined, 2),
+      n(1, 0, 'm', 1),
+      // Bar 2: G — rein-deer pause,
+      p2(2, 0, 'i', 5, 3, 1, 'G', 2),
+      n(1, 0, 'm', 1),
+      p2(1, 3, 'm', 3, 0, 2, undefined, 2),
+      // Bar 3: C -> G — Out jumps good old
+      p2(1, 1, 'm', 4, 3, 1, 'C', 2),
+      n(1, 1, 'm', 1),
+      p2(1, 0, 'm', 5, 3, 1, 'G', 2),
+      n(1, 0, 'm', 1),
+      // Bar 4: D7 — San-ta Claus!
+      p2(2, 2, 'i', 3, 0, 1, 'D7', 2),
+      n(1, 3, 'm', 1),
+      p2(1, 3, 'm', 4, 0, 2, undefined, 2),
+      // Bar 5: C — Ho, ho, ho!
+      p2(1, 1, 'm', 4, 3, 1, 'C', 2),
+      n(1, 1, 'm', 1),
+      p2(0, 0, 'a', 4, 3, 2, undefined, 2),
+      // Bar 6: G — Who would-n't go!
+      p2(1, 3, 'm', 5, 3, 1, 'G', 2),
+      n(1, 3, 'm', 0.5),
+      n(1, 0, 'm', 0.5),
+      p2(2, 0, 'i', 3, 0, 2, undefined, 2),
+      // Bar 7: C -> G -> D7 — Click, click, click!
+      p2(1, 1, 'm', 4, 3, 1, 'C', 1.5),
+      p2(1, 0, 'm', 5, 3, 1, 'G', 1.5),
+      p2(2, 2, 'i', 3, 0, 1, 'D7', 1.5),
+      n(1, 3, 'm', 1),
+      // Bar 8: G — Down through the chim-ney!
+      p3([2, 0, 'i', 4], [1, 0, 'm', 4], [5, 3, 'p', 4], 4, 'G'),
+    ],
+  },
+
+  {
+    id: 'song-jolly-old-st-nick',
+    title: 'Jolly Old Saint Nicholas',
+    composer: 'Traditional American (1865)',
+    songCategory: 'christmas',
+    difficulty: 'beginner',
+    bpm: 118,
+    timeSignature: '4/4',
+    root: 'G',
+    scale: 'major',
+    tuning: 'standard',
+    defaultTone: 'acoustic',
+    whyItSounds:
+      'Cheerful campfire fingerstyle classic sitting completely in frets 0–3 — awesome for practicing clean G → D7 → C chord switches.',
+    steps: [
+      // Bar 1: G — Jol-ly old Saint
+      p2(1, 0, 'm', 5, 3, 1, 'G', 2),
+      n(1, 0, 'm', 1),
+      p2(1, 0, 'm', 3, 0, 1, undefined, 2),
+      n(1, 0, 'm', 1),
+      // Bar 2: D7 — Ni-cho-las,
+      p2(2, 2, 'i', 3, 0, 1, 'D7', 2),
+      n(2, 2, 'i', 1),
+      p2(2, 2, 'i', 4, 0, 2, undefined, 2),
+      // Bar 3: G — Lean your ear this
+      p2(2, 0, 'i', 5, 3, 1, 'G', 2),
+      n(2, 0, 'i', 1),
+      p2(2, 0, 'i', 3, 0, 1, undefined, 2),
+      n(2, 0, 'i', 1),
+      // Bar 4: G — way!
+      p2(1, 0, 'm', 5, 3, 2, 'G', 3),
+      n(3, 0, 'p', 1),
+      n(2, 0, 'i', 1),
+      // Bar 5: C — Don't you tell a
+      p2(1, 1, 'm', 4, 3, 1, 'C', 2),
+      n(1, 1, 'm', 1),
+      p2(1, 1, 'm', 2, 0, 1, undefined, 2),
+      n(1, 1, 'm', 1),
+      // Bar 6: G — sin-gle soul
+      p2(1, 0, 'm', 5, 3, 1, 'G', 2),
+      n(1, 0, 'm', 1),
+      p2(1, 0, 'm', 3, 0, 2, undefined, 2),
+      // Bar 7: D7 — What I'm going to
+      p2(2, 2, 'i', 3, 0, 1, 'D7', 2),
+      n(1, 0, 'm', 1),
+      p2(2, 2, 'i', 4, 0, 1, undefined, 2),
+      n(2, 0, 'i', 1),
+      // Bar 8: G — say!
+      p3([2, 0, 'i', 4], [1, 0, 'm', 4], [5, 3, 'p', 4], 4, 'G'),
+    ],
+  },
+
+  {
+    id: 'song-sleigh-bell-rockabilly',
+    title: 'Sleigh Bell Rockabilly (50s Swing)',
+    composer: 'Fretboard Studio Original',
+    songCategory: 'christmas',
+    difficulty: 'intermediate',
+    bpm: 132,
+    feel: 'swing',
+    timeSignature: '4/4',
+    root: 'C',
+    scale: 'major',
+    tuning: 'standard',
+    defaultTone: 'funk',
+    whyItSounds:
+      'Original 1950s holiday rock-and-roll swing guitar romp! Pairs a swung boogie-woogie walking thumb bass with sparkly double-stop sleigh-bell licks and a classic rockabilly turnaround.',
+    steps: [
+      // Bar 1: C — Sparkly swung sleigh-bell double-stops over C boogie bass
+      p3([0, 0, 'a', 1], [1, 1, 'm', 1], [4, 3, 'p', 1.5], 0.5, 'C'),
+      n(0, 3, 'a', 0.5),
+      p2(0, 0, 'a', 3, 2, 0.5, undefined, 1),
+      n(1, 1, 'm', 0.5),
+      p2(0, 3, 'a', 3, 5, 0.5, undefined, 1),
+      n(0, 0, 'a', 0.5),
+      p2(1, 1, 'm', 3, 2, 1, undefined, 1.5),
+      // Bar 2: Cmaj7 -> C6 — Classic 50s descending chime voices
+      p3([0, 3, 'a', 1], [1, 0, 'm', 1], [4, 3, 'p', 1.5], 0.5, 'Cmaj7'),
+      n(0, 3, 'a', 0.5),
+      p2(1, 3, 'm', 3, 2, 0.5, 'C6', 1),
+      n(0, 0, 'a', 0.5),
+      p2(1, 1, 'm', 3, 5, 0.5, undefined, 1),
+      n(0, 3, 'a', 0.5),
+      p2(0, 0, 'a', 3, 2, 1, undefined, 1.5),
+      // Bar 3: Dm7 -> G7 — Bouncy ii-V rockabilly walkup
+      p2(0, 1, 'a', 3, 0, 0.5, 'Dm7', 1.5),
+      n(1, 3, 'm', 0.5),
+      p2(0, 5, 'a', 4, 0, 0.5, undefined, 1),
+      n(0, 3, 'a', 0.5),
+      p2(0, 1, 'a', 5, 3, 0.5, 'G7', 1.5),
+      n(1, 3, 'm', 0.5),
+      p2(1, 0, 'm', 3, 0, 1, undefined, 1.5),
+      // Bar 4: C — Chuck-Berry-style chord-melody answer
+      p2(0, 3, 'a', 4, 3, 0.5, 'C', 1.5),
+      n(0, 5, 'a', 0.5),
+      p2(0, 3, 'a', 3, 2, 0.5, undefined, 1),
+      n(0, 0, 'a', 0.5),
+      p2(1, 1, 'm', 4, 3, 1, undefined, 1.5),
+      n(2, 0, 'i', 0.5),
+      n(1, 1, 'm', 0.5),
+      // Bar 5: F — Bright IV-chord rock-and-roll lift
+      p3([0, 1, 'a', 1], [1, 1, 'm', 1], [5, 1, 'p', 1.5], 0.5, 'F'),
+      n(0, 5, 'a', 0.5),
+      p2(0, 3, 'a', 3, 3, 0.5, undefined, 1),
+      n(0, 1, 'a', 0.5),
+      p2(1, 1, 'm', 5, 1, 0.5, undefined, 1),
+      n(0, 5, 'a', 0.5),
+      p2(0, 3, 'a', 3, 3, 1, undefined, 1.5),
+      // Bar 6: C -> A7 — Turnaround setup
+      p2(0, 0, 'a', 4, 3, 0.5, 'C', 1.5),
+      n(0, 3, 'a', 0.5),
+      p2(0, 0, 'a', 3, 2, 1, undefined, 1.5),
+      p2(0, 5, 'a', 4, 0, 0.5, 'A7', 1.5),
+      n(0, 3, 'a', 0.5),
+      p2(1, 2, 'm', 3, 2, 1, undefined, 1.5),
+      // Bar 7: D7 -> G7 — Classic 50s walking turnaround
+      p2(0, 2, 'a', 3, 0, 0.5, 'D7', 1.5),
+      n(1, 3, 'm', 0.5),
+      p2(0, 5, 'a', 4, 0, 1, undefined, 1.5),
+      p2(0, 3, 'a', 5, 3, 0.5, 'G7', 1.5),
+      n(0, 1, 'a', 0.5),
+      p2(1, 3, 'm', 3, 0, 1, undefined, 1.5),
+      // Bar 8: C6 — Swanky 1950s C6 chord-stinger finale!
+      p3([0, 0, 'a', 1], [1, 1, 'm', 1], [4, 3, 'p', 1.5], 1, 'C'),
+      n(2, 2, 'i', 0.5),
+      n(1, 1, 'm', 0.5),
+      p3([0, 3, 'a', 2], [1, 1, 'm', 2], [4, 3, 'p', 2], 2, 'C6'),
+    ],
+  },
+
   // =========================================================================
   // CLASSICAL & TRADITIONAL FINGERSTYLE (4 Public-Domain Repertoire Pieces)
   // =========================================================================
@@ -1686,7 +2124,7 @@ export function resolveSongExercise(def: SongDef): ResolvedExercise {
     defaultTone: def.defaultTone,
     difficulty: def.difficulty,
     bpm: def.bpm,
-    feel: 'straight',
+    feel: def.feel ?? 'straight',
     root: def.root,
     scale: def.scale,
     tuning: def.tuning,
