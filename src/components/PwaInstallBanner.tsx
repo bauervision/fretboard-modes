@@ -80,7 +80,7 @@ export function PwaInstallBanner({
 
   return (
     <aside
-      aria-label="Install Fretboard Modes app"
+      aria-label="Install Fretboard Studio app"
       className="shrink-0 rounded-2xl border border-[color:var(--accent-root)]/35 bg-gradient-to-r from-[color:var(--accent-root)]/14 via-[#0d1828]/92 to-[color:var(--accent-character)]/10 px-4 py-2.5 flex items-center justify-between gap-3 shadow-[0_8px_28px_rgba(0,0,0,0.28)]"
     >
       <div className="flex items-center gap-3 min-w-0">
@@ -90,7 +90,7 @@ export function PwaInstallBanner({
 
         <div className="min-w-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <span className="text-xs sm:text-sm font-semibold text-white whitespace-nowrap">
-            Install Fretboard Modes
+            Install Fretboard Studio
           </span>
           {mode === 'native' ? (
             <span className="text-xs text-white/65 truncate">

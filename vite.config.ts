@@ -13,10 +13,10 @@ export default defineConfig({
       registerType: 'autoUpdate',
       manifest: {
         id: '/',
-        name: 'Fretboard Modes',
+        name: 'Fretboard Studio',
         short_name: 'Fretboard',
         description:
-          'Interactive guitar fretboard modes, genre licks, technique drills, SVG TAB, and built-in studio drum kit.',
+          'Fretboard Studio — Interactive guitar fretboard, 12-key chords, SVG TAB lessons, daily riffs, and fullscreen Virtual Drummer jam stage.',
         theme_color: '#070d16',
         background_color: '#070d16',
         display: 'standalone',

@@ -5,6 +5,7 @@ import Fretboard from './components/Fretboard'
 import { SettingsDialog, type SettingsTab } from './components/SettingsDialog'
 import { HeaderBar } from './components/HeaderBar'
 import { BackingTrackDialog } from './components/BackingTrackDialog'
+import { AppSplashScreen } from './components/AppSplashScreen'
 import { HomeScreen, type HomeLaunchConfig } from './components/HomeScreen'
 import {
   ExerciseBar,
@@ -21,7 +22,6 @@ import { usePwaInstall } from './hooks/usePwaInstall'
 import { useWakeLock } from './hooks/useWakeLock'
 import {
   BEGINNER_START_PRESET,
-  hasSeenOnboarding,
   hasSeenStudioTour,
   markOnboardingSeen,
   markStudioTourSeen,
@@ -82,7 +82,7 @@ import {
   type LabelType,
 } from './utils/storage'
 
-type AppView = 'home' | 'studio' | 'chords' | 'jam'
+type AppView = 'splash' | 'home' | 'studio' | 'chords' | 'jam'
 
 type ActiveExerciseSelection =
   | { kind: 'lick'; lick: CuratedLickDef }
@@ -120,11 +120,9 @@ function computeStepDurationSec(
 }
 
 export default function App() {
-  const [view, setView] = useState<AppView>('home')
+  const [view, setView] = useState<AppView>('splash')
   const [isLandscape, setIsLandscape] = useState<boolean>(true)
-  const [guideOpen, setGuideOpen] = useState<boolean>(
-    () => !hasSeenOnboarding(),
-  )
+  const [guideOpen, setGuideOpen] = useState<boolean>(false)
   const [studioTourOpen, setStudioTourOpen] = useState<boolean>(false)
   const pwaInstall = usePwaInstall()
 
@@ -1037,12 +1035,33 @@ export default function App() {
       open={guideOpen}
       onClose={handleCloseGuide}
       onStartBeginner={handleStartBeginner}
+      onStartDailyJam={() => {
+        markOnboardingSeen()
+        setGuideOpen(false)
+        handleStartJamOutFromHome()
+      }}
       onStartStudioTour={handleStartStudioTour}
       onExploreHome={handleCloseGuide}
       clsBtn={clsBtn}
       clsBtnPrimary={clsBtnPrimary}
     />
   )
+
+  if (view === 'splash') {
+    return (
+      <AppSplashScreen
+        onStartOnboarding={() => {
+          setView('home')
+          setGuideOpen(true)
+        }}
+        onEnterStudio={() => {
+          markOnboardingSeen()
+          setGuideOpen(false)
+          setView('home')
+        }}
+      />
+    )
+  }
 
   const backingTrackDialog = (
     <BackingTrackDialog
@@ -1077,7 +1096,7 @@ export default function App() {
                 Rotate your device
               </div>
               <div className="text-white/70">
-                Fretboard Modes runs in landscape only.
+                Fretboard Studio runs in landscape only.
               </div>
             </div>
           </div>
@@ -1165,7 +1184,7 @@ export default function App() {
                 Rotate your device
               </div>
               <div className="text-white/70">
-                Fretboard Modes runs in landscape only.
+                Fretboard Studio runs in landscape only.
               </div>
             </div>
           </div>

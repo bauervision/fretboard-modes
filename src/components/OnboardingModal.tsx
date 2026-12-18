@@ -8,6 +8,7 @@ export type OnboardingModalProps = {
   open: boolean
   onClose: () => void
   onStartBeginner: () => void
+  onStartDailyJam: () => void
   onStartStudioTour: () => void
   onExploreHome: () => void
   clsBtn: string
@@ -15,9 +16,9 @@ export type OnboardingModalProps = {
 }
 
 const STEPS = [
-  { id: 0, shortLabel: '1. Welcome' },
-  { id: 1, shortLabel: '2. Read the Neck' },
-  { id: 2, shortLabel: '3. TAB & Play' },
+  { id: 0, shortLabel: '1. Studio' },
+  { id: 1, shortLabel: '2. Neck & TAB' },
+  { id: 2, shortLabel: '3. Jam Stage' },
   { id: 3, shortLabel: '4. Start Playing' },
 ] as const
 
@@ -230,10 +231,94 @@ function MiniTabDiagram() {
   )
 }
 
+function MiniJamStageDiagram() {
+  const segments = [
+    { label: 'Intro', color: '#28d3d9', fill: 100, grow: 4 },
+    { label: 'Verse', color: '#1fa4a9', fill: 72, grow: 8 },
+    { label: 'Pre', color: '#f2a541', fill: 0, grow: 4 },
+    { label: 'Chorus', color: '#fbbf49', fill: 0, grow: 8 },
+    { label: 'Brkdn', color: '#f43f5e', fill: 0, grow: 4 },
+  ]
+
+  return (
+    <div className="rounded-xl border border-white/12 bg-[#060c15] p-2.5 flex flex-col justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 text-[10px]">
+        <span className="font-mono font-semibold text-[#7ef0f4]">
+          ← Home · Neck
+        </span>
+        <span className="rounded-md border border-white/12 bg-white/[0.05] px-2 py-0.5 font-mono text-white/75">
+          BPM Slider · ↻ New Jam · Bass
+        </span>
+      </div>
+
+      {/* Mini left / center / right touch-zone schematic */}
+      <div className="grid grid-cols-[1fr_1.45fr_1fr] gap-1.5 items-stretch">
+        <div className="rounded-xl border border-[#3ce2e8]/30 bg-[#1fa4a9]/10 px-2 py-2.5 flex flex-col items-center justify-center text-center">
+          <span className="text-xs font-bold text-[#8ef5f8]">❚❚</span>
+          <span className="mt-0.5 text-[10px] font-bold uppercase tracking-wider text-white/90">
+            Left / Center
+          </span>
+          <span className="text-[9px] text-white/55">Pause / Resume</span>
+        </div>
+
+        <div className="rounded-xl border border-white/10 bg-[#0a1322] px-2 py-2 flex flex-col items-center justify-center text-center">
+          <span className="text-[9px] font-bold uppercase tracking-widest text-[color:var(--accent-character-glow)]">
+            Daily Jam
+          </span>
+          <span className="text-base font-black tracking-tight text-[#7ef0f4] leading-tight">
+            VERSE
+          </span>
+          <span className="font-mono text-[10px] text-white/75">
+            BAR 6/8 · ● ○ ○ ○
+          </span>
+          <span className="mt-1 rounded-full border border-[color:var(--accent-character)]/55 bg-[color:var(--accent-character)]/18 px-2 py-0.5 text-[9px] font-bold text-[color:var(--accent-character-glow)]">
+            FILL! → Pre-Chorus
+          </span>
+        </div>
+
+        <div className="rounded-xl border border-[color:var(--accent-character)]/35 bg-[color:var(--accent-character)]/10 px-2 py-2.5 flex flex-col items-center justify-center text-center">
+          <span className="text-xs font-bold text-[color:var(--accent-character-glow)]">
+            ↻
+          </span>
+          <span className="mt-0.5 text-[10px] font-bold uppercase tracking-wider text-white/90">
+            Right Zone
+          </span>
+          <span className="text-[9px] text-white/55">Loop Section</span>
+        </div>
+      </div>
+
+      {/* Discreet bottom segmented song meter */}
+      <div className="flex items-end gap-1 pt-0.5">
+        {segments.map((seg) => (
+          <div
+            key={seg.label}
+            style={{ flexGrow: seg.grow }}
+            className="flex flex-col gap-0.5"
+          >
+            <span className="text-[9px] font-bold uppercase tracking-wider text-white/55 truncate">
+              {seg.label}
+            </span>
+            <div className="h-1.5 rounded-full bg-white/12 overflow-hidden">
+              <div
+                className="h-full rounded-full"
+                style={{
+                  width: `${seg.fill}%`,
+                  backgroundColor: seg.color,
+                }}
+              />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export function OnboardingModal({
   open,
   onClose,
   onStartBeginner,
+  onStartDailyJam,
   onStartStudioTour,
   onExploreHome,
   clsBtn,
@@ -354,121 +439,117 @@ export function OnboardingModal({
         <div className="space-y-2.5">
           <div>
             <h3 className="text-sm sm:text-base font-bold text-white">
-              Welcome to Fretboard Modes — Your Interactive Guitar Neck
+              Welcome to{' '}
+              <span className="fm-brand-font text-lg sm:text-xl font-normal text-[#8ef5f8]">
+                Fretboard Studio
+              </span>{' '}
+              — Your Complete Guitar Practice Suite
             </h3>
             <p className="mt-0.5 text-xs text-white/70 leading-snug">
-              See exactly where to put your fingers on the guitar neck, tap any
-              note to hear it, and practice at your own pace — no music theory
-              required.
+              Everything you need to learn the neck, master chords, build speed
+              with animated TAB, and jam live over a real acoustic studio
+              drummer.
             </p>
           </div>
 
-          <div className="grid grid-cols-3 gap-2.5">
-            <div className="rounded-xl border border-[color:var(--accent-root)]/30 bg-[color:var(--accent-root)]/[0.08] p-2.5">
+          <div className="grid grid-cols-2 gap-2">
+            <div className="rounded-xl border border-[color:var(--accent-root)]/35 bg-[color:var(--accent-root)]/[0.08] p-2.5">
               <div className="text-xs font-bold text-[#7ef0f4]">
-                1. Follow the Dots
+                1. Interactive Neck &amp; 7 Modes
               </div>
-              <p className="mt-1 text-[11px] text-white/70 leading-snug">
-                Every glowing dot belongs to the key. Stay on the lit dots and
-                everything sounds good together.
+              <p className="mt-0.5 text-[11px] text-white/70 leading-snug">
+                Tap any glowing dot to hear electric guitar notes across 14
+                keys, Standard or Drop D, 1–4 boxes, or Full Neck.
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-[color:var(--accent-character)]/35 bg-[color:var(--accent-character)]/[0.08] p-2.5">
+              <div className="text-xs font-bold text-[color:var(--accent-character-glow)]">
+                2. Fullscreen Virtual Drummer &amp; Daily Jam
+              </div>
+              <p className="mt-0.5 text-[11px] text-white/70 leading-snug">
+                Real studio WAV drums with 5-4-3-2-1 count-in, Intro → Verse →
+                Chorus → Breakdown fills, key-locked bass &amp; rotating BPMs.
               </p>
             </div>
 
             <div className="rounded-xl border border-white/12 bg-white/[0.04] p-2.5">
               <div className="text-xs font-bold text-white">
-                2. Tap Any Dot to Hear It
+                3. 12-Key Chords Explorer
               </div>
-              <p className="mt-1 text-[11px] text-white/70 leading-snug">
-                Click or tap any glowing note on the neck to hear how it sounds
-                on an electric guitar.
+              <p className="mt-0.5 text-[11px] text-white/70 leading-snug">
+                Basic C–B chords up the neck plus CAGED barre shapes, 7ths,
+                m7add9 &amp; jazz voicings with finger or note labels.
               </p>
             </div>
 
-            <div className="rounded-xl border border-[color:var(--accent-character)]/30 bg-[color:var(--accent-character)]/[0.08] p-2.5">
-              <div className="text-xs font-bold text-[color:var(--accent-character-glow)]">
-                3. Slow Down &amp; Jam
+            <div className="rounded-xl border border-white/12 bg-white/[0.04] p-2.5">
+              <div className="text-xs font-bold text-white">
+                4. Daily Riff &amp; 55+ TAB Lessons
               </div>
-              <p className="mt-1 text-[11px] text-white/70 leading-snug">
-                Hit Play on any exercise, drop speed to 50%, and turn on the
-                built-in drummer when ready.
+              <p className="mt-0.5 text-[11px] text-white/70 leading-snug">
+                Animated SVG TAB with 50%–125% speed, guitar amp tones, daily
+                riff rolls, and saved favorites.
               </p>
             </div>
-          </div>
-
-          <div className="rounded-xl border border-white/10 bg-[#070d16]/75 px-3 py-2 text-[11px] text-white/70">
-            <strong className="text-white">
-              Already know your way around?
-            </strong>{' '}
-            Skip anytime — you can reopen this guide whenever you want using the{' '}
-            <strong className="text-[#7ef0f4]">? Guide</strong> button.
           </div>
         </div>
       ) : null}
 
       {step === 1 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-[1.28fr_1fr] gap-2.5 items-stretch">
-          <MiniFretboardDiagram />
+        <div className="grid grid-cols-1 sm:grid-cols-[1.22fr_1fr] gap-2.5 items-stretch">
+          <div className="flex flex-col justify-between gap-2">
+            <MiniFretboardDiagram />
+            <div className="rounded-xl border border-white/10 bg-[#070d16]/80 px-2.5 py-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px]">
+              <span className="font-semibold uppercase tracking-wider text-white/45">
+                TAB Symbols:
+              </span>
+              {TAB_SYMBOL_CHEATSHEET.map((item) => (
+                <span key={item.symbol} className="text-white/70">
+                  <strong className="font-mono text-[#7ef0f4]">
+                    {item.symbol}
+                  </strong>{' '}
+                  {item.name}
+                </span>
+              ))}
+            </div>
+          </div>
 
           <div className="flex flex-col justify-between gap-1.5">
-            <div className="rounded-xl border border-[color:var(--accent-root)]/30 bg-[color:var(--accent-root)]/[0.08] px-2.5 py-1.5 flex items-center gap-2.5">
-              <span
-                className="w-3.5 h-3.5 rounded-full shrink-0"
-                style={{
-                  background: 'linear-gradient(135deg, #35dfe5, #179da2)',
-                  boxShadow: '0 0 8px rgba(40,211,217,0.55)',
-                }}
-              />
-              <div className="min-w-0 leading-tight">
-                <div className="text-xs font-bold text-[#7ef0f4]">
-                  Home Note (Root)
-                </div>
-                <div className="text-[11px] text-white/65">
-                  Your anchor — start &amp; end phrases here.
+            <MiniTabDiagram />
+
+            <div className="grid grid-cols-2 gap-1.5">
+              <div className="rounded-lg border border-[color:var(--accent-root)]/30 bg-[color:var(--accent-root)]/[0.08] px-2 py-1.5 flex items-center gap-2">
+                <span
+                  className="w-3 h-3 rounded-full shrink-0"
+                  style={{
+                    background: 'linear-gradient(135deg, #35dfe5, #179da2)',
+                  }}
+                />
+                <div className="min-w-0 leading-tight">
+                  <div className="text-[11px] font-bold text-[#7ef0f4]">
+                    Root Note
+                  </div>
+                  <div className="text-[10px] text-white/60 truncate">
+                    Home anchor
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div className="rounded-xl border border-[color:var(--accent-character)]/30 bg-[color:var(--accent-character)]/[0.08] px-2.5 py-1.5 flex items-center gap-2.5">
-              <span
-                className="w-3.5 h-3.5 rounded-full shrink-0"
-                style={{
-                  background: 'linear-gradient(135deg, #fcc558, #e58e26)',
-                  boxShadow: '0 0 8px rgba(242,165,65,0.5)',
-                }}
-              />
-              <div className="min-w-0 leading-tight">
-                <div className="text-xs font-bold text-[color:var(--accent-character-glow)]">
-                  Flavor Note
-                </div>
-                <div className="text-[11px] text-white/65">
-                  Gives each style or mode its signature mood.
-                </div>
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-white/10 bg-white/[0.04] px-2.5 py-1.5 flex items-center gap-2.5">
-              <span
-                className="w-3.5 h-3.5 rounded-full shrink-0"
-                style={{ backgroundColor: 'var(--brand-primary)' }}
-              />
-              <div className="min-w-0 leading-tight">
-                <div className="text-xs font-bold text-white">
-                  Safe Scale Notes (Hand Box)
-                </div>
-                <div className="text-[11px] text-white/65">
-                  Notes right under your hand — play these first.
-                </div>
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-1.5 flex items-center gap-2.5">
-              <span className="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0" />
-              <div className="min-w-0 leading-tight">
-                <div className="text-xs font-bold text-white/80">
-                  Dimmed Notes (Rest of Neck)
-                </div>
-                <div className="text-[11px] text-white/60">
-                  Same scale on other frets when you roam.
+              <div className="rounded-lg border border-[color:var(--accent-character)]/30 bg-[color:var(--accent-character)]/[0.08] px-2 py-1.5 flex items-center gap-2">
+                <span
+                  className="w-3 h-3 rounded-full shrink-0"
+                  style={{
+                    background: 'linear-gradient(135deg, #fcc558, #e58e26)',
+                  }}
+                />
+                <div className="min-w-0 leading-tight">
+                  <div className="text-[11px] font-bold text-[color:var(--accent-character-glow)]">
+                    Flavor Note
+                  </div>
+                  <div className="text-[10px] text-white/60 truncate">
+                    Mode signature
+                  </div>
                 </div>
               </div>
             </div>
@@ -477,51 +558,43 @@ export function OnboardingModal({
       ) : null}
 
       {step === 2 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-[1.22fr_1fr] gap-2.5 items-stretch">
-          <div className="flex flex-col justify-between gap-2">
-            <MiniTabDiagram />
+        <div className="grid grid-cols-1 sm:grid-cols-[1.24fr_1fr] gap-2.5 items-stretch">
+          <MiniJamStageDiagram />
 
-            <div className="grid grid-cols-3 gap-1.5 text-[11px]">
-              <div className="rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5 leading-tight">
-                <div className="font-bold text-[#7ef0f4]">▶ Slow Down</div>
-                <div className="text-white/60 mt-0.5">
-                  Drop to 50%–75% speed
-                </div>
+          <div className="flex flex-col justify-between gap-1.5">
+            <div className="rounded-xl border border-[color:var(--accent-root)]/30 bg-[color:var(--accent-root)]/[0.08] px-2.5 py-1.5">
+              <div className="text-xs font-bold text-[#7ef0f4]">
+                One-Handed Pause &amp; Loop Hotspots
               </div>
-              <div className="rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5 leading-tight">
-                <div className="font-bold text-white">🥁 Drums</div>
-                <div className="text-white/60 mt-0.5">Jam or mute Gtr part</div>
-              </div>
-              <div className="rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5 leading-tight">
-                <div className="font-bold text-white">1 Pos Box</div>
-                <div className="text-white/60 mt-0.5">
-                  Stay in one 4-fret area
-                </div>
-              </div>
+              <p className="text-[11px] text-white/70 leading-snug">
+                Tap the left third or center to <strong>Pause / Resume</strong>{' '}
+                where you are. Tap the right third to hold{' '}
+                <strong>Loop Section</strong> — unlooping finishes the bar &amp;
+                fill smoothly into the next part.
+              </p>
             </div>
-          </div>
 
-          <div className="rounded-xl border border-white/10 bg-[#070d16]/80 px-3 py-2.5 flex flex-col justify-between">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-white/50 mb-1.5">
-              Quick TAB Symbols Cheat Sheet
+            <div className="rounded-xl border border-[color:var(--accent-character)]/30 bg-[color:var(--accent-character)]/[0.08] px-2.5 py-1.5">
+              <div className="text-xs font-bold text-[color:var(--accent-character-glow)]">
+                Daily Jam &amp; Live Controls
+              </div>
+              <p className="text-[11px] text-white/70 leading-snug">
+                Rotates genres &amp; BPMs throughout the day. Slide the top{' '}
+                <strong>BPM bar</strong>, roll <strong>↻ New Jam</strong>,
+                toggle key-locked <strong>Bass</strong>, or tap any bottom
+                section to jump.
+              </p>
             </div>
-            <div className="flex-1 flex flex-col justify-between gap-1.5">
-              {TAB_SYMBOL_CHEATSHEET.map((item) => (
-                <div
-                  key={item.symbol}
-                  className="flex items-baseline gap-2 text-[11px] leading-snug"
-                >
-                  <span className="w-8 font-mono font-bold text-[#7ef0f4] shrink-0">
-                    {item.symbol}
-                  </span>
-                  <div className="min-w-0">
-                    <span className="text-white font-semibold">
-                      {item.name}
-                    </span>{' '}
-                    <span className="text-white/55">— {item.plain}</span>
-                  </div>
-                </div>
-              ))}
+
+            <div className="rounded-xl border border-white/10 bg-white/[0.04] px-2.5 py-1.5">
+              <div className="text-xs font-bold text-white">
+                Instant Neck ↔ Stage Toggle + Wake Lock
+              </div>
+              <p className="text-[11px] text-white/65 leading-snug">
+                Flip top-left between <strong>Neck</strong> and{' '}
+                <strong>Stage</strong> without stopping the drums. Your screen
+                stays awake automatically while jamming.
+              </p>
             </div>
           </div>
         </div>
@@ -529,45 +602,32 @@ export function OnboardingModal({
 
       {step === 3 ? (
         <div className="space-y-2.5">
-          <div className="flex items-baseline justify-between gap-2">
+          <div className="flex items-baseline justify-between gap-2 flex-wrap">
             <h3 className="text-sm sm:text-base font-bold text-white">
               Choose How You&apos;d Like to Start
             </h3>
             <span className="text-[11px] text-white/55">
-              Not sure what to pick? Beginner Start sets everything up for you.
+              Reopen this guide anytime with the{' '}
+              <strong className="text-[#7ef0f4]">? Guide</strong> button.
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div className="rounded-2xl border border-[color:var(--accent-root)]/45 bg-gradient-to-b from-[color:var(--accent-root)]/15 to-[#0b1422] p-3 flex flex-col justify-between gap-2.5">
               <div>
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center justify-between gap-1.5">
                   <span className="text-sm font-bold text-white">
                     Beginner Start
                   </span>
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[color:var(--accent-root)]/25 text-[#7ef0f4] border border-[color:var(--accent-root)]/45">
-                    Recommended
+                  <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-[color:var(--accent-root)]/25 text-[#7ef0f4] border border-[color:var(--accent-root)]/45">
+                    Guided
                   </span>
                 </div>
 
-                <p className="mt-1.5 text-xs text-white/75 leading-snug">
-                  Starts on{' '}
-                  <strong className="text-white">A Minor Pentatonic</strong> —
-                  the #1 easiest guitar scale (just 2 notes per string in frets
-                  5–8) with a slow, clean up-and-down walk.
+                <p className="mt-1 text-xs text-white/75 leading-snug">
+                  A Minor Pentatonic in 1 easy box (frets 5–8) slowed to 75%
+                  with an interactive Studio Tour.
                 </p>
-
-                <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-semibold">
-                  <span className="px-2 py-0.5 rounded-md bg-white/8 text-white/80">
-                    Standard Tuning
-                  </span>
-                  <span className="px-2 py-0.5 rounded-md bg-white/8 text-white/80">
-                    1 Hand Box (Frets 5–8)
-                  </span>
-                  <span className="px-2 py-0.5 rounded-md bg-white/8 text-[#7ef0f4]">
-                    Slowed to 75%
-                  </span>
-                </div>
               </div>
 
               <button
@@ -575,19 +635,44 @@ export function OnboardingModal({
                 onClick={onStartBeginner}
                 className={`${clsBtnPrimary} w-full justify-center py-1.5 text-xs cursor-pointer`}
               >
-                Launch Beginner Start →
+                Beginner Start →
+              </button>
+            </div>
+
+            <div className="rounded-2xl border border-[color:var(--accent-character)]/45 bg-gradient-to-b from-[color:var(--accent-character)]/14 to-[#0b1422] p-3 flex flex-col justify-between gap-2.5">
+              <div>
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="text-sm font-bold text-white">
+                    Daily Jam Stage
+                  </span>
+                  <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-[color:var(--accent-character)]/20 text-[color:var(--accent-character-glow)] border border-[color:var(--accent-character)]/45">
+                    Drummer
+                  </span>
+                </div>
+
+                <p className="mt-1 text-xs text-white/75 leading-snug">
+                  Jump straight into the fullscreen Virtual Drummer with
+                  5-4-3-2-1 countdown, real studio kit &amp; fills.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={onStartDailyJam}
+                className="w-full inline-flex items-center justify-center rounded-xl border border-[color:var(--accent-character-glow)]/55 bg-[color:var(--accent-character)]/20 hover:bg-[color:var(--accent-character)]/30 px-3 py-1.5 text-xs font-bold text-[color:var(--accent-character-glow)] transition-colors cursor-pointer"
+              >
+                Launch Daily Jam →
               </button>
             </div>
 
             <div className="rounded-2xl border border-white/12 bg-white/[0.03] p-3 flex flex-col justify-between gap-2.5">
               <div>
                 <div className="text-sm font-bold text-white">
-                  Explore the Home Screen
+                  Enter Studio Home
                 </div>
-                <p className="mt-1.5 text-xs text-white/70 leading-snug">
-                  Browse all 7 genre jams (Classic Rock, Jazz, Funk, Metalcore,
-                  Grunge, 80s Rock, Nu Metal), try the Technique Lab, or pick
-                  any of the 7 guitar modes directly.
+                <p className="mt-1 text-xs text-white/70 leading-snug">
+                  Browse 12-key Chords, Daily Riff, 55+ Lessons &amp; Drills,
+                  all 7 music styles, and the 7 guitar modes.
                 </p>
               </div>
 
@@ -596,7 +681,7 @@ export function OnboardingModal({
                 onClick={onExploreHome}
                 className={`${clsBtn} w-full justify-center py-1.5 text-xs cursor-pointer`}
               >
-                Go to Home Screen
+                Enter Studio Home
               </button>
             </div>
           </div>

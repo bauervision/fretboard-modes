@@ -121,14 +121,14 @@ export const STUDIO_TOUR_STEPS: readonly StudioTourStep[] = [
   },
   {
     id: 'licks-and-tools',
-    title: 'Browse Licks, Drills, Help & Focus Mode',
-    body: 'Open Licks & Drills for 35+ genre riffs, technique exercises, and saved favorites. Tap ? anytime to replay this guide, the gear for settings, or Focus for a bigger fretboard.',
+    title: 'Jam Track, Licks, Drills & Focus Mode',
+    body: 'Tap Jam Track to launch the Fullscreen Virtual Drummer Stage (real studio drums, fills & bass), open Licks & Drills for 55+ genre riffs & exercises, ? for help, or Focus for a bigger fretboard.',
     preferredPlacement: 'below',
   },
   {
     id: 'home-btn',
     title: 'Return Home Anytime',
-    body: 'Tap the Home button anytime to go back to the start screen, pick a new genre or mode, try today’s Daily Riff, or launch Beginner Start again.',
+    body: 'Tap Home anytime to visit the Fretboard Studio hub — launch today’s Daily Jam or Daily Riff, explore 12-key Chords, switch modes, or restart Beginner Start.',
     preferredPlacement: 'below',
   },
 ] as const

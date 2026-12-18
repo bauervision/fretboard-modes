@@ -257,7 +257,7 @@ export function HomeScreen({
               <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl overflow-hidden border border-white/15 bg-[#070d16] shadow-[0_0_20px_rgba(31,164,169,0.28)] shrink-0">
                 <img
                   src="/Icon.png"
-                  alt="Fretboard Modes"
+                  alt="Fretboard Studio"
                   className="w-full h-full object-cover"
                   draggable={false}
                 />
@@ -265,16 +265,16 @@ export function HomeScreen({
 
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <h1 className="text-base sm:text-lg font-bold tracking-tight text-white truncate">
-                    Fretboard Modes
+                  <h1 className="fm-brand-font text-xl sm:text-2xl font-medium tracking-wide text-white truncate leading-none">
+                    Fretboard Studio
                   </h1>
                   <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-full border border-white/12 bg-white/[0.05] text-white/55 shrink-0">
                     v{__APP_VERSION__}
                   </span>
                 </div>
                 <p className="mt-0.5 text-xs text-white/60 truncate">
-                  Interactive guitar neck, basic chords, step-by-step TAB
-                  lessons, daily riffs &amp; studio drums.
+                  Interactive guitar neck, 12-key chords, TAB lessons, daily
+                  riffs &amp; fullscreen virtual drummer.
                 </p>
               </div>
             </div>
@@ -300,7 +300,7 @@ export function HomeScreen({
                     }
                   }}
                   disabled={pwaInstall.isInstalling}
-                  title="Install Fretboard Modes for offline fullscreen practice"
+                  title="Install Fretboard Studio for offline fullscreen practice"
                   className="inline-flex items-center gap-1.5 rounded-xl border border-[color:var(--accent-root)]/40 bg-[color:var(--accent-root)]/12 hover:bg-[color:var(--accent-root)]/22 hover:border-[color:var(--accent-root)]/65 px-3 py-2 text-xs font-semibold text-[#7ef0f4] transition-all cursor-pointer shrink-0 whitespace-nowrap"
                 >
                   <svg
