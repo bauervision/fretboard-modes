@@ -38,6 +38,7 @@ export type HomeScreenProps = {
   onLaunchPreset: (config: HomeLaunchConfig) => void
   onStartBeginner: () => void
   onOpenChords: () => void
+  onOpenTranscribe: () => void
   onOpenLessons: () => void
   onOpenSongbook: () => void
   onLaunchSongCategory: (category: SongCategoryId) => void
@@ -219,6 +220,7 @@ export function HomeScreen({
   onLaunchPreset,
   onStartBeginner,
   onOpenChords,
+  onOpenTranscribe,
   onOpenLessons,
   onOpenSongbook,
   onLaunchSongCategory,
@@ -326,6 +328,36 @@ export function HomeScreen({
                   <span>Install</span>
                 </button>
               ) : null}
+
+              <button
+                type="button"
+                onClick={onOpenTranscribe}
+                title="Transcribe an isolated Suno guitar stem into chords & shiftable TAB"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[color:var(--accent-root)]/50 bg-[color:var(--accent-root)]/15 hover:bg-[color:var(--accent-root)]/25 hover:border-[color:var(--accent-root)]/75 px-3 py-2 text-xs font-semibold text-[#7ef0f4] hover:text-white transition-all cursor-pointer shrink-0 whitespace-nowrap"
+              >
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M2 12h2" />
+                  <path d="M6 8v8" />
+                  <path d="M10 5v14" />
+                  <path d="M14 9v6" />
+                  <path d="M18 7v10" />
+                  <path d="M22 12h-2" />
+                </svg>
+                <span>Audio → Tab</span>
+                <span className="text-[9px] font-bold uppercase tracking-wider px-1 py-0.5 rounded bg-[color:var(--accent-root)]/25 text-[#9ff7fa]">
+                  Lab
+                </span>
+              </button>
 
               <button
                 type="button"

@@ -20,6 +20,7 @@ import { TabSheetOverlay } from './components/TabSheetOverlay'
 import { JamCountdownOverlay, JamDrummerBar } from './components/JamDrummerBar'
 import { JamStageView } from './components/JamStageView'
 import { ChordsView } from './components/ChordsView'
+import { TranscribeView } from './components/TranscribeView'
 import { DesktopLibrarySidebar } from './components/DesktopLibrarySidebar'
 import { DesktopStudioDeck } from './components/DesktopStudioDeck'
 import { OnboardingModal } from './components/OnboardingModal'
@@ -95,7 +96,7 @@ import {
   type LabelType,
 } from './utils/storage'
 
-type AppView = 'splash' | 'home' | 'studio' | 'chords' | 'jam'
+type AppView = 'splash' | 'home' | 'studio' | 'chords' | 'jam' | 'transcribe'
 
 type ActiveExerciseSelection =
   | { kind: 'lick'; lick: CuratedLickDef }
@@ -1008,6 +1009,19 @@ export default function App() {
     setView('chords')
   }, [])
 
+  const handleOpenTranscribeFromHome = useCallback(() => {
+    setIsPlaying(false)
+    setDrumJamPlaying(false)
+    jamDrummer.stop()
+    drumEngine.stop()
+    guitarAudio.stopAll()
+    setFocusMode(false)
+    setSettingsOpen(false)
+    setBtOpen(false)
+    setStudioTourOpen(false)
+    setView('transcribe')
+  }, [])
+
   const handleOpenLessonsFromHome = useCallback(() => {
     setIsPlaying(false)
     guitarAudio.stopAll()
@@ -1266,12 +1280,38 @@ export default function App() {
           onLaunchPreset={handleLaunchPreset}
           onStartBeginner={handleStartBeginner}
           onOpenChords={handleOpenChordsFromHome}
+          onOpenTranscribe={handleOpenTranscribeFromHome}
           onOpenLessons={handleOpenLessonsFromHome}
           onOpenSongbook={handleOpenSongbookFromHome}
           onLaunchSongCategory={handleLaunchSongCategoryFromHome}
           onStartJamOut={handleStartJamOutFromHome}
           onOpenSavedRiffs={handleOpenSavedRiffsFromHome}
           onOpenGuide={handleOpenGuide}
+        />
+        {onboardingModal}
+      </>
+    )
+  }
+
+  if (view === 'transcribe') {
+    return (
+      <>
+        {!isLandscape && (
+          <div className="fixed inset-0 z-50 fm-studio-bg text-white flex items-center justify-center p-6">
+            <div className="max-w-sm text-center">
+              <div className="text-2xl font-semibold mb-2">
+                Rotate your device
+              </div>
+              <div className="text-white/70">
+                Fretboard Studio runs in landscape only.
+              </div>
+            </div>
+          </div>
+        )}
+        <TranscribeView
+          onGoHome={() => setView('home')}
+          clsBtn={clsBtn}
+          clsBtnPrimary={clsBtnPrimary}
         />
         {onboardingModal}
       </>
